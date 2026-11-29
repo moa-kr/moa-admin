@@ -20,7 +20,7 @@
   /* 「페이지·탭별 체류시간」은 한 번에 5개씩 — 더보기·접기의 단위(2026-11-26 v=56). */
   const STATS_PAGES_STEP = 5;
   /* 화면·자산 버전 — index.html 의 ?v= 와 같게 맞춘다. 빌드 배지에 보여 캐시 여부를 바로 알 수 있게 한다. */
-  const BUILD = "v=76";
+  const BUILD = "v=77";
   /* 개인 재무(여조원 님 전용) — 로그인한 운영자에게만 헤더 오른쪽 ‘💰 개인 재무’ 버튼으로 연다(v=52: 사이트별 탭 정리로 탭 줄에서는 빠짐).
      자료는 공개 정적 파일이 아니라 복지모아 서버(/api/admin/personal-finance)에만 있고,
      로그인 토큰이 있어야 읽고 쓸 수 있다. finance.js 가 표·저장을 맡는다. */
@@ -4355,16 +4355,19 @@
     const latest = summary.latest || {};
     const delta = summary.delta || {};
     const stamp = latest.date ? `${latest.date} 기준` : "기록 없음";
-    /* 값이 비어 있는 칸은 ‘기준일’이 아니라 ‘기록 없음’이라고 적는다(없는 값을 있는 것처럼 보이지 않게). */
-    const subOf = (value, deltaValue) => {
+    /* 값이 비어 있는 칸은 ‘기준일’이 아니라 ‘기록 없음’이라고 적는다(없는 값을 있는 것처럼 보이지 않게).
+       값이 하루치뿐이면 ‘변화 없음’이 아니라 ‘첫 기록’이라고 적는다(비교할 전날이 없다). */
+    const subOf = (value, deltaValue, field) => {
       if (value === null || value === undefined) return "기록 없음 — 직접 기록에서 추가";
+      const filledDays = field && summary.filled ? summary.filled[field] : null;
+      if (filledDays !== null && filledDays !== undefined && filledDays < 2) return `${stamp} · 첫 기록`;
       if (deltaValue === null || deltaValue === undefined) return stamp;
       return `${socialDelta(deltaValue)} · ${stamp}`;
     };
     const cards = [
-      ["📸 인스타 팔로워", socialValue(latest.igFollowers), subOf(latest.igFollowers, delta.igFollowers)],
-      ["📸 인스타 게시물", socialValue(latest.igMediaCount), subOf(latest.igMediaCount, delta.igMediaCount)],
-      ["🖼 최근 게시물 조회수", socialValue(latest.igRecentViews), subOf(latest.igRecentViews, delta.igRecentViews)],
+      ["📸 인스타 팔로워", socialValue(latest.igFollowers), subOf(latest.igFollowers, delta.igFollowers, "igFollowers")],
+      ["📸 인스타 게시물", socialValue(latest.igMediaCount), subOf(latest.igMediaCount, delta.igMediaCount, "igMediaCount")],
+      ["🖼 최근 게시물 조회수", socialValue(latest.igRecentViews), subOf(latest.igRecentViews, delta.igRecentViews, "igRecentViews")],
       ["❤️ 좋아요 · 댓글", `${socialValue(latest.igLikes)} · ${socialValue(latest.igComments)}`,
         (latest.igLikes === null && latest.igComments === null) ? "기록 없음 — 직접 기록에서 추가" : "최근 10개 게시물 합"]
     ];
