@@ -552,6 +552,20 @@ input::placeholder, textarea::placeholder { color: #a9b1c3; }
 .stats-table td.row-actions .btn:last-child { margin-right: 0; }
 .people-mod-row { flex-wrap: wrap; }
 .people-mod-row input[type="text"] { min-width: 220px; flex: 1 1 220px; }
+
+/* 회사별 가입자 · 수동 승인 수합 (2026-11-29 v=74) — 요약 배지와 누를 수 있는 회사 행 */
+.company-badges { display: flex; flex-wrap: wrap; gap: 6px; margin: 2px 0 8px; }
+.company-badges .badge { font-size: 11.5px; padding: 4px 10px; }
+.company-badges .badge b { font-weight: 800; margin-left: 3px; }
+.company-badges .badge.empty { background: #f2f5fb; color: var(--ink-soft); }
+#company-stats-table tbody tr.company-row { cursor: pointer; }
+#company-stats-table tbody tr.company-row:hover td { background: #f7f9ff; }
+#company-stats-table tbody tr.company-row.is-active td { background: #eef2fe; }
+#company-stats-table tbody tr.company-row.is-active td:first-child { box-shadow: inset 3px 0 0 var(--brand); }
+#company-stats-table tbody tr.company-row td { transition: background .12s ease; }
+#company-stats-table .company-name { font-weight: 700; }
+#company-stats-table .num-cell { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+#company-stats-table th.num-cell { text-align: right; }
 .stats-table code { font-size: 11.5px; white-space: nowrap; }
 
 /* 「페이지·탭별 체류시간」 5개씩 더보기·접기 (2026-11-26 v=56) — 목록 하단의 보기 버튼 */

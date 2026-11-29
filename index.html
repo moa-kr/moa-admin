@@ -15,8 +15,8 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%23d6342c'/%3E%3Crect x='7' y='7' width='7.5' height='7.5' rx='2.2' fill='%23ffe0da'/%3E%3Crect x='17.5' y='7' width='7.5' height='7.5' rx='2.2' fill='%23ffe0da' opacity='.7'/%3E%3Crect x='7' y='17.5' width='7.5' height='7.5' rx='2.2' fill='%23ffe0da' opacity='.7'/%3E%3Crect x='17.5' y='17.5' width='7.5' height='7.5' rx='2.2' fill='%23ffe0da'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="assets/css/admin.css?v=73">
-<link rel="stylesheet" href="assets/css/finance.css?v=73">
+<link rel="stylesheet" href="assets/css/admin.css?v=74">
+<link rel="stylesheet" href="assets/css/finance.css?v=74">
 </head>
 <body>
 
@@ -88,7 +88,7 @@
       </span>
       <span class="topbar-title">모아 어드민</span>
       <span class="mode-chip" id="mode-chip">데모 모드</span>
-      <span class="build-chip" id="build-chip" title="지금 보고 있는 화면의 빌드 번호입니다. 이 번호가 다르면 새로고침해 주세요.">v=73</span>
+      <span class="build-chip" id="build-chip" title="지금 보고 있는 화면의 빌드 번호입니다. 이 번호가 다르면 새로고침해 주세요.">v=74</span>
     </div>
 
     <div class="site-switch" role="tablist" aria-label="사이트 선택">
@@ -861,6 +861,35 @@
           </div>
         </div>
 
+        <!-- 회사별 가입자 · 수동 승인 수합 (2026-11-29 v=74) — 복지모아 GET /api/admin/users 의 companyStats.
+             회사명(행)을 누르면 아래 ‘가입자’ 목록 검색창에 그 회사명이 들어가 그 회사 가입자만 추려 본다. -->
+        <div class="card" id="company-stats-card">
+          <div class="card-head">
+            <h3>회사별 가입자 · 수동 승인 수합 <span class="tag">companyStats</span></h3>
+            <span class="muted small" id="company-stats-count"></span>
+          </div>
+          <div class="card-body">
+            <div class="inline-row stats-controls">
+              <div class="seg" id="company-stats-filter" role="group" aria-label="회사 수합 필터">
+                <button type="button" data-company-filter="all" class="is-active">전체</button>
+                <button type="button" data-company-filter="pending">수동승인 대기</button>
+                <button type="button" data-company-filter="manual">수동승인 이력</button>
+              </div>
+              <button type="button" class="btn btn-sm btn-ghost" id="company-stats-clear" title="회사 필터를 풀고 가입자 목록을 전체로 돌립니다">전체 보기</button>
+            </div>
+            <p class="company-badges" id="company-stats-badges"></p>
+            <p class="note" id="company-stats-msg">회사명을 누르면 아래 ‘가입자’ 목록이 그 회사만 보여 줍니다. 다시 누르거나 ‘전체 보기’를 누르면 풀립니다.</p>
+            <div class="stats-table-wrap">
+              <table class="stats-table" id="company-stats-table">
+                <thead>
+                  <tr><th>회사명</th><th>전체</th><th>인증</th><th>미인증(대기)</th><th>수동승인</th><th>최근 가입</th></tr>
+                </thead>
+                <tbody><tr><td colspan="6" class="muted small">아직 불러오지 않았습니다.</td></tr></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
         <div class="card">
           <div class="card-head">
             <h3>가입자 <span class="tag">users</span></h3>
@@ -1318,9 +1347,9 @@
 
 <div class="toast" id="toast" hidden></div>
 
-<script src="assets/js/sites.js?v=73"></script>
-<script src="assets/js/finance.js?v=73"></script>
-<script src="assets/js/app.js?v=73"></script>
+<script src="assets/js/sites.js?v=74"></script>
+<script src="assets/js/finance.js?v=74"></script>
+<script src="assets/js/app.js?v=74"></script>
 <script src="assets/js/pwa.js?v=1"></script>
 </body>
 </html>

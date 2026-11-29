@@ -20,7 +20,7 @@
   /* 「페이지·탭별 체류시간」은 한 번에 5개씩 — 더보기·접기의 단위(2026-11-26 v=56). */
   const STATS_PAGES_STEP = 5;
   /* 화면·자산 버전 — index.html 의 ?v= 와 같게 맞춘다. 빌드 배지에 보여 캐시 여부를 바로 알 수 있게 한다. */
-  const BUILD = "v=73";
+  const BUILD = "v=74";
   /* 개인 재무(여조원 님 전용) — 로그인한 운영자에게만 헤더 오른쪽 ‘💰 개인 재무’ 버튼으로 연다(v=52: 사이트별 탭 정리로 탭 줄에서는 빠짐).
      자료는 공개 정적 파일이 아니라 복지모아 서버(/api/admin/personal-finance)에만 있고,
      로그인 토큰이 있어야 읽고 쓸 수 있다. finance.js 가 표·저장을 맡는다. */
@@ -207,7 +207,7 @@
     preview: { site: "", ready: false, appliedAt: 0, slowTimer: 0, failTimer: 0 },
     inquiries: { loading: false, error: "", list: [], byStatus: null, total: 0, operatorEmail: "", loadedAt: "" },
     // 👥 가입자·글 — 복지모아 서버의 가입자 목록과 사용자 작성 글·팁
-    people: { loading: false, error: "", users: null, subs: null, filter: "", selected: [], loadedAt: "" },
+    people: { loading: false, error: "", users: null, subs: null, filter: "", selected: [], companyView: "all", loadedAt: "" },
     // 🧾 회원가입 시도 로그 — 회사명·@도메인·결과·사유·시각(이메일 원문 없음)
     attempts: { loading: false, error: "", data: null, filter: "", loadedAt: "" },
     // 🔌 태블릿 중계 서버 상태 — 마지막으로 본 /health 결과
@@ -1083,6 +1083,18 @@
     if (peopleUsers) {
       peopleUsers.addEventListener("change", handlePeopleUsersChange);
     }
+    // 📊 회사별 가입자 · 수동 승인 수합 (2026-11-29 v=74)
+    const companyFilterSeg = $("#company-stats-filter");
+    if (companyFilterSeg) {
+      companyFilterSeg.addEventListener("click", (event) => {
+        const btn = event.target.closest("button[data-company-filter]");
+        if (btn) setCompanyView(btn.dataset.companyFilter);
+      });
+    }
+    const companyStatsTable = $("#company-stats-table");
+    if (companyStatsTable) companyStatsTable.addEventListener("click", handleCompanyStatsClick);
+    const companyClear = $("#company-stats-clear");
+    if (companyClear) companyClear.addEventListener("click", clearCompanyFilter);
     const peopleCheckAll = $("#people-checkall");
     if (peopleCheckAll) peopleCheckAll.addEventListener("change", handlePeopleCheckAll);
     const peopleItems = $("#people-items");
@@ -2573,8 +2585,27 @@
   /* ───────────── 👥 가입자·글 (2026-11-24) ─────────────
      복지모아 서버의 GET /api/admin/users · GET /api/admin/submissions 를 그대로 그린다.
      서버가 비밀번호·솔트·카카오 ID 원문을 보내지 않으므로 화면에도 인증 여부만 남는다. */
+  const COMPANY_UNASSIGNED = "(미지정)";
+  const COMPANY_VIEWS = { all: "전체", pending: "수동승인 대기", manual: "수동승인 이력" };
+
   function peopleFilterText() {
     return String(state.people.filter || "").trim().toLowerCase();
+  }
+
+  /* 검색어가 회사명과 정확히 같으면 그 회사를 보는 중으로 친다(회사별 수합 표의 강조·토글 기준).
+     ‘(미지정)’ 은 회사명이 빈 회원을 모은 칸이라 글자로는 걸리지 않으므로 따로 맞춘다. */
+  function peopleMatchesFilter(row, needle) {
+    if (!needle) return true;
+    if (needle === COMPANY_UNASSIGNED) return !String(row.company || "").trim();
+    return `${row.email || ""} ${row.company || ""} ${row.kakaoNickname || ""}`.toLowerCase().includes(needle);
+  }
+
+  function setPeopleFilterValue(value) {
+    const next = String(value == null ? "" : value);
+    const input = $("#people-filter");
+    if (input) input.value = next;
+    state.people.filter = next;
+    renderPeople();
   }
 
   /* 체크한 회원 — 화면을 다시 그려도 선택이 유지되도록 id 배열로만 들고 있는다. */
@@ -2917,6 +2948,129 @@
     loadPeople();
   }
 
+  /* ───────────── 📊 회사별 가입자 · 수동 승인 수합 (2026-11-29 v=74) ─────────────
+     복지모아 GET /api/admin/users 가 함께 내려주는 companyStats 를 그대로 그린다.
+     회사명(행)을 누르면 아래 ‘가입자’ 목록 검색창에 그 회사명이 들어가 그 회사만 추려 보고,
+     같은 행을 다시 누르거나 ‘전체 보기’를 누르면 풀린다. 서버를 다시 부르지 않고 화면에서만 거른다. */
+
+  function companyStatsList() {
+    const data = state.people.users || {};
+    const rows = Array.isArray(data.companyStats) ? data.companyStats : [];
+    return rows.map((row) => ({
+      company: String(row.company || COMPANY_UNASSIGNED),
+      total: Number(row.total) || 0,
+      verified: Number(row.verified) || 0,
+      unverified: Number(row.unverified) || 0,
+      manualVerified: Number(row.manualVerified) || 0,
+      lastSignupAt: row.lastSignupAt || null
+    }));
+  }
+
+  function companyView() {
+    const view = String(state.people.companyView || "all");
+    return Object.prototype.hasOwnProperty.call(COMPANY_VIEWS, view) ? view : "all";
+  }
+
+  function companyViewRows(rows) {
+    const view = companyView();
+    if (view === "pending") return rows.filter((row) => row.unverified > 0);
+    if (view === "manual") return rows.filter((row) => row.manualVerified > 0);
+    return rows;
+  }
+
+  /* 지금 아래 목록이 보고 있는 회사 — 검색창 글자가 회사명과 정확히 같을 때만. */
+  function activeCompanyName(rows) {
+    const needle = peopleFilterText();
+    if (!needle) return "";
+    const hit = (Array.isArray(rows) ? rows : companyStatsList()).find((row) => row.company.toLowerCase() === needle);
+    return hit ? hit.company : "";
+  }
+
+  function setCompanyView(view) {
+    state.people.companyView = Object.prototype.hasOwnProperty.call(COMPANY_VIEWS, view) ? view : "all";
+    renderCompanyStats();
+  }
+
+  function handleCompanyStatsClick(event) {
+    const row = event.target.closest("tr[data-company]");
+    if (!row) return;
+    const company = row.dataset.company || "";
+    if (!company) return;
+    setPeopleFilterValue(activeCompanyName() === company ? "" : company);
+  }
+
+  function clearCompanyFilter() {
+    state.people.companyView = "all";
+    setPeopleFilterValue("");
+  }
+
+  function renderCompanyStats() {
+    const table = $("#company-stats-table");
+    if (!table) return;
+    const tbody = table.querySelector("tbody");
+    const badges = $("#company-stats-badges");
+    const msg = $("#company-stats-msg");
+    const count = $("#company-stats-count");
+    const data = state.people.users;
+
+    $$("#company-stats-filter button[data-company-filter]").forEach((btn) => {
+      btn.classList.toggle("is-active", btn.dataset.companyFilter === companyView());
+    });
+
+    if (!data || !Array.isArray(data.companyStats)) {
+      if (badges) { badges.hidden = true; badges.innerHTML = ""; }
+      if (count) count.textContent = "";
+      const note = !signedIn()
+        ? "아이디로 로그인하면 회사별 수합을 불러옵니다."
+        : (state.people.error || (state.people.loading ? "불러오는 중…" : "‘새로고침’을 눌러 불러와 주세요."));
+      if (tbody) tbody.innerHTML = `<tr><td colspan="6" class="muted small">${esc(note)}</td></tr>`;
+      if (msg) msg.textContent = "회사명을 누르면 아래 ‘가입자’ 목록이 그 회사만 보여 줍니다.";
+      return;
+    }
+
+    const rows = companyStatsList();
+    const pendingRows = rows.filter((row) => row.unverified > 0);
+    const manualRows = rows.filter((row) => row.manualVerified > 0);
+    const sum = (list, key) => list.reduce((total, row) => total + row[key], 0);
+
+    if (badges) {
+      badges.innerHTML = [
+        `<span class="badge">전체 회사 <b>${esc(fmtCount(rows.length))}</b>곳</span>`,
+        `<span class="badge ${pendingRows.length ? "read" : "empty"}">수동승인 대기(미인증) <b>${esc(fmtCount(pendingRows.length))}</b>곳 · <b>${esc(fmtCount(sum(pendingRows, "unverified")))}</b>명</span>`,
+        `<span class="badge ${manualRows.length ? "new" : "empty"}">수동승인 완료 이력 <b>${esc(fmtCount(manualRows.length))}</b>곳 · <b>${esc(fmtCount(sum(manualRows, "manualVerified")))}</b>명</span>`
+      ].join("");
+      badges.hidden = false;
+    }
+
+    const shown = companyViewRows(rows);
+    const active = activeCompanyName(rows);
+    if (count) count.textContent = shown.length === rows.length
+      ? `${fmtCount(rows.length)}곳`
+      : `${fmtCount(shown.length)} / ${fmtCount(rows.length)}곳`;
+    if (tbody) {
+      tbody.innerHTML = shown.length
+        ? shown.map((row) => `
+        <tr class="company-row${row.company === active ? " is-active" : ""}" data-company="${esc(row.company)}" title="누르면 아래 가입자 목록을 ‘${esc(row.company)}’ 가입자만 보여 줍니다">
+          <td><span class="company-name">${esc(row.company)}</span>${row.company === active ? '<span class="cell-sub">아래 목록에 적용 중 · 다시 누르면 해제</span>' : ""}</td>
+          <td class="num-cell">${esc(fmtCount(row.total))}</td>
+          <td class="num-cell">${esc(fmtCount(row.verified))}</td>
+          <td class="num-cell">${row.unverified ? `<span class="badge read">${esc(fmtCount(row.unverified))}</span>` : '<span class="muted">0</span>'}</td>
+          <td class="num-cell">${row.manualVerified ? `<span class="badge new">${esc(fmtCount(row.manualVerified))}</span>` : '<span class="muted">0</span>'}</td>
+          <td>${esc(fmtDateTime(row.lastSignupAt))}</td>
+        </tr>`).join("")
+        : `<tr><td colspan="6" class="muted small">${companyView() === "all" ? "아직 가입자가 있는 회사가 없습니다." : `‘${esc(COMPANY_VIEWS[companyView()])}’에 해당하는 회사가 없습니다.`}</td></tr>`;
+    }
+
+    if (msg) {
+      const head = companyView() === "all"
+        ? "회사명을 누르면 아래 ‘가입자’ 목록이 그 회사만 보여 줍니다."
+        : `‘${COMPANY_VIEWS[companyView()]}’ 회사만 모았습니다.`;
+      msg.textContent = active
+        ? `${head} 지금 ‘${active}’ 가입자만 보고 있습니다 — 다시 누르거나 ‘전체 보기’를 누르면 풀립니다.`
+        : `${head} 다시 누르거나 ‘전체 보기’를 누르면 풀립니다.`;
+    }
+  }
+
   function peopleCards() {
     const u = state.people.users || {};
     const s = state.people.subs || {};
@@ -2967,13 +3121,14 @@
       tipsTbody.innerHTML = `<tr><td colspan="4" class="muted small">${note}</td></tr>`;
       [usersCount, itemsCount, tipsCount].forEach((el) => { if (el) el.textContent = ""; });
       syncPeopleSelectionUi();
+      renderCompanyStats();
       return;
     }
 
     const needle = peopleFilterText();
     const allUsers = (u.users || []).slice().sort((a, b) => String(b.createdAt || "").localeCompare(String(a.createdAt || "")));
     const users = needle
-      ? allUsers.filter((row) => `${row.email || ""} ${row.company || ""} ${row.kakaoNickname || ""}`.toLowerCase().includes(needle))
+      ? allUsers.filter((row) => peopleMatchesFilter(row, needle))
       : allUsers;
     if (usersCount) usersCount.textContent = needle
       ? `${fmtCount(users.length)} / ${fmtCount(u.total)}명`
@@ -3047,6 +3202,8 @@
           <td>${esc(fmtDateTime(row.createdAt))}</td>
         </tr>`).join("")
       : '<tr><td colspan="4" class="muted small">한 줄 팁이 아직 없습니다.</td></tr>';
+
+    renderCompanyStats();
   }
 
   /* ───────────── 📊 통계 카드 순서 (2026-11-26 v=54) ─────────────
