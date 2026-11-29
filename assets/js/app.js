@@ -22,7 +22,7 @@
   /* 「기간별 트렌드」 일별 표는 최근 5일만 먼저 보여 주고, 6일 이상이면 버튼으로 전체를 펼친다(2026-11-29 v=78). */
   const STATS_TREND_STEP = 5;
   /* 화면·자산 버전 — index.html 의 ?v= 와 같게 맞춘다. 빌드 배지에 보여 캐시 여부를 바로 알 수 있게 한다. */
-  const BUILD = "v=82";
+  const BUILD = "v=83";
   /* 개인 재무(여조원 님 전용) — 로그인한 운영자에게만 헤더 오른쪽 ‘💰 개인 재무’ 버튼으로 연다(v=52: 사이트별 탭 정리로 탭 줄에서는 빠짐).
      자료는 공개 정적 파일이 아니라 복지모아 서버(/api/admin/personal-finance)에만 있고,
      로그인 토큰이 있어야 읽고 쓸 수 있다. finance.js 가 표·저장을 맡는다. */
@@ -3613,7 +3613,7 @@
     if (reset) reset.addEventListener("click", resetStatsOrder);
   }
 
-  /* ───────────── 💰·📊 카드 접기/펼치기 (2026-11-29 v=80~82) ─────────────
+  /* ───────────── 💰·📊 카드 접기/펼치기 (2026-11-29 v=80~83) ─────────────
      `💰 개인 재무`와 `📊 통계`의 카드마다 머리 오른쪽 끝에 접기 버튼(▾ 접기)을 붙인다.
      접으면 제목·개수(뱃지)·핵심 합계 한 줄만 남고 본문이 사라지며, 다시 누르면 그 자리에서 펼쳐진다.
      접힘 상태는 localStorage(moa-admin.cards.collapsed)에만 저장한다 — 운영자 화면의 보기 방식이라
@@ -3629,16 +3629,23 @@
     statsCards().forEach((card) => {
       const head = card.querySelector(".card-head");
       if (!card.dataset.statsCard || !head) return;
-      out.push({ key: `stats:${card.dataset.statsCard}`, card: card, head: head });
+      out.push({ key: `stats:${card.dataset.statsCard}`, kind: "card", card: card, head: head });
     });
     const fin = document.getElementById("finance-root");
     if (fin) {
       $$(".fin-card[data-fin-card]", fin).forEach((card) => {
         const head = card.querySelector(".fin-card-head");
         if (!head || !card.dataset.finCard) return;
-        out.push({ key: `fin:${card.dataset.finCard}`, card: card, head: head });
+        out.push({ key: `fin:${card.dataset.finCard}`, kind: "card", card: card, head: head });
       });
     }
+    /* 화면 맨 위 설명글(v=83) — 카드가 아니라 패널 머리의 긴 안내 문단이라 같은 저장값·같은 접힘 규칙을 쓴다. */
+    [["stats", statsPanel()], ["fin", document.querySelector('[data-panel="finance"]')]].forEach((pair) => {
+      const panel = pair[1];
+      const head = panel ? panel.querySelector(":scope > .panel-head") : null;
+      const text = head ? head.querySelector(":scope > p") : null;
+      if (head && text) out.push({ key: `${pair[0]}:intro`, kind: "intro", card: text, head: head });
+    });
     return out;
   }
 
@@ -3660,6 +3667,9 @@
   }
 
   function collapseTitle(item) {
+    if (item.kind === "intro") {
+      return item.key.indexOf("stats:") === 0 ? "방문 통계 화면 설명" : "개인 재무 화면 설명";
+    }
     if (item.key.indexOf("stats:") === 0) return statsCardTitle(item.card) || item.key.slice(6);
     const h3 = item.head.querySelector("h3");
     return (h3 && h3.textContent ? h3.textContent : "").replace(/\s+/g, " ").trim() || item.key.slice(4);
@@ -3758,21 +3768,26 @@
     }
   }
 
-  /* 카드마다 ‘요약칸 + 접기 버튼’ 한 벌을 머리 끝에 붙인다(이미 있으면 건드리지 않는다). */
+  /* 카드마다 ‘요약칸 + 접기 버튼’ 한 벌을 머리 끝에 붙인다(이미 있으면 건드리지 않는다).
+     화면 설명글은 머리 끝이 아니라 제목 옆(.panel-title-row)에 작은 버튼만 붙인다. */
   function ensureCollapseControls() {
     collapseItems().forEach((item) => {
       if (item.head.querySelector("[data-collapse-toggle]")) return;
-      const summary = document.createElement("span");
-      summary.className = "cc-summary";
-      summary.setAttribute("aria-hidden", "true");
-      item.head.appendChild(summary);
+      if (item.kind !== "intro") {
+        const summary = document.createElement("span");
+        summary.className = "cc-summary";
+        summary.setAttribute("aria-hidden", "true");
+        item.head.appendChild(summary);
+      }
+      const host = item.kind === "intro" ? (item.head.querySelector(".panel-title-row") || item.head) : item.head;
       const btn = document.createElement("button");
       btn.type = "button";
-      btn.className = "cc-btn";
+      btn.className = item.kind === "intro" ? "cc-btn cc-btn-intro" : "cc-btn";
       btn.dataset.collapseToggle = item.key;
       btn.innerHTML = '<span class="cc-chev" aria-hidden="true">▾</span><span class="cc-text">접기</span>';
       btn.setAttribute("aria-expanded", "true");
-      item.head.appendChild(btn);
+      if (item.kind === "intro") btn.title = `${collapseTitle(item)}를 접어 둡니다`;
+      host.appendChild(btn);
     });
   }
 
@@ -3811,11 +3826,14 @@
       const title = collapseTitle(item);
       const btn = item.head.querySelector("[data-collapse-toggle]");
       if (btn) {
+        const openText = item.kind === "intro" ? "설명 접기" : "접기";
+        const shutText = item.kind === "intro" ? "설명 보기" : "펼치기";
         btn.setAttribute("aria-expanded", on ? "false" : "true");
-        btn.setAttribute("aria-label", `${title} 카드 ${on ? "펼치기" : "접기"}`);
-        btn.title = `${title} 카드를 ${on ? "펼칩니다" : "접습니다"}`;
+        btn.setAttribute("aria-label", `${title} ${on ? shutText : openText}`);
+        btn.title = `${title}를 ${on ? "다시 보여 줍니다" : "접어 둡니다"}`;
         const label = btn.querySelector(".cc-text");
-        if (label && label.textContent !== (on ? "펼치기" : "접기")) label.textContent = on ? "펼치기" : "접기";
+        const next = on ? shutText : openText;
+        if (label && label.textContent !== next) label.textContent = next;
       }
       const summary = item.head.querySelector(".cc-summary");
       if (summary) {

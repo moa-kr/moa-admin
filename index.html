@@ -15,8 +15,8 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%23d6342c'/%3E%3Crect x='7' y='7' width='7.5' height='7.5' rx='2.2' fill='%23ffe0da'/%3E%3Crect x='17.5' y='7' width='7.5' height='7.5' rx='2.2' fill='%23ffe0da' opacity='.7'/%3E%3Crect x='7' y='17.5' width='7.5' height='7.5' rx='2.2' fill='%23ffe0da' opacity='.7'/%3E%3Crect x='17.5' y='17.5' width='7.5' height='7.5' rx='2.2' fill='%23ffe0da'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="assets/css/admin.css?v=82">
-<link rel="stylesheet" href="assets/css/finance.css?v=82">
+<link rel="stylesheet" href="assets/css/admin.css?v=83">
+<link rel="stylesheet" href="assets/css/finance.css?v=83">
 </head>
 <body>
 
@@ -88,7 +88,7 @@
       </span>
       <span class="topbar-title">모아 어드민</span>
       <span class="mode-chip" id="mode-chip">데모 모드</span>
-      <span class="build-chip" id="build-chip" title="지금 보고 있는 화면의 빌드 번호입니다. 이 번호가 다르면 새로고침해 주세요.">v=82</span>
+      <span class="build-chip" id="build-chip" title="지금 보고 있는 화면의 빌드 번호입니다. 이 번호가 다르면 새로고침해 주세요.">v=83</span>
     </div>
 
     <div class="site-switch" role="tablist" aria-label="사이트 선택">
@@ -561,8 +561,8 @@
       <!-- 📊 통계 -->
       <section class="panel" data-panel="stats" hidden>
         <div class="panel-head">
-          <h2>방문 통계</h2>
-          <p>포켓몬카드모아·회사복지모아 방문자의 <b>화면별 체류시간</b>과 <b>유입 경로·기기·접속 시간대</b>를 봅니다. IP·쿠키·개인 식별 정보는 저장하지 않고 <b>익명 세션</b>으로만 셉니다.</p>
+          <div class="panel-title-row"><h2>방문 통계</h2></div>
+          <p id="stats-intro">포켓몬카드모아·회사복지모아 방문자의 <b>화면별 체류시간</b>과 <b>유입 경로·기기·접속 시간대</b>를 봅니다. IP·쿠키·개인 식별 정보는 저장하지 않고 <b>익명 세션</b>으로만 셉니다.</p>
           <!-- 카드 순서 바꾸기(2026-11-26 v=54) — 각 카드 머리 오른쪽 위 ↑ / ↓ 로 옮기면
                이 브라우저(localStorage)에 바로 저장되어 새로고침·재접속 뒤에도 그 순서로 보인다. -->
           <div class="stats-order-bar">
@@ -1028,8 +1028,8 @@
            공개 저장소 코드에는 어떤 개인 수치도 두지 않는다. -->
       <section class="panel" data-panel="finance" hidden>
         <div class="panel-head">
-          <h2>개인 재무</h2>
-          <p>엑셀 가계부 그대로 — <b>고정지출·수입·카드·부채·자산·초과근로·퇴직금 DC</b>를 표로 관리하고, 표를 고칠 때마다 <b>자동 분석 리포트</b>가 바로 다시 계산됩니다. <b>③ 카드 금액은 ② 의 같은 카드 행으로, ⑥ 초과근로 합계는 ③ 수입의 OT 로 자동으로 이어집니다.</b> <b>개별 보유주식과 DC 퇴직연금 ETF</b>는 종목·수량으로 따로 적고 <b>「🔄 호가 새로고침」</b>으로 현재가를 받으면 평가금액·총자산·순자산이 즉시 다시 계산됩니다. 고친 내용은 <b>관리자 계정에 묶인 클라우드(복지모아 PostgreSQL)</b>에 저장되어 폰·PC 어디서 열어도 같습니다.</p>
+          <div class="panel-title-row"><h2>개인 재무</h2></div>
+          <p id="fin-intro">엑셀 가계부 그대로 — <b>고정지출·수입·카드·부채·자산·초과근로·퇴직금 DC</b>를 표로 관리하고, 표를 고칠 때마다 <b>자동 분석 리포트</b>가 바로 다시 계산됩니다. <b>③ 카드 금액은 ② 의 같은 카드 행으로, ⑥ 초과근로 합계는 ③ 수입의 OT 로 자동으로 이어집니다.</b> <b>개별 보유주식과 DC 퇴직연금 ETF</b>는 종목·수량으로 따로 적고 <b>「🔄 호가 새로고침」</b>으로 현재가를 받으면 평가금액·총자산·순자산이 즉시 다시 계산됩니다. 고친 내용은 <b>관리자 계정에 묶인 클라우드(복지모아 PostgreSQL)</b>에 저장되어 폰·PC 어디서 열어도 같습니다.</p>
         </div>
 
         <div id="finance-root">
@@ -1409,9 +1409,9 @@
 
 <div class="toast" id="toast" hidden></div>
 
-<script src="assets/js/sites.js?v=82"></script>
-<script src="assets/js/finance.js?v=82"></script>
-<script src="assets/js/app.js?v=82"></script>
-<script src="assets/js/pwa.js?v=82"></script>
+<script src="assets/js/sites.js?v=83"></script>
+<script src="assets/js/finance.js?v=83"></script>
+<script src="assets/js/app.js?v=83"></script>
+<script src="assets/js/pwa.js?v=83"></script>
 </body>
 </html>
