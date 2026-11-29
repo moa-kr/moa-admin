@@ -1,12 +1,17 @@
-/* 모아 어드민 서비스 워커(2026-11-29 v=77 · 🚨 신고 접수 · 임시 숨김 관리 · 2026-11-28 v=65 · 📊 일별 트렌드 · 📱 SNS 자동 수집·카드 숨기기 · 2026-11-26 v=60 · 🔧 태블릿 점검 공지 — 시작~종료 시각 · ①·⑤ 카드 연동 · 「페이지·탭별 체류시간」 5개씩 더보기(v=58) · ④ 문의 상태 버튼 (v=55) · 📊 통계 카드 순서 ↑↓ (v=54))
+/* 모아 어드민 서비스 워커(2026-11-29 v=78 · 📊 통계 헤더 이동 · 일별 트렌드 최근 5일 · 새 배포 자동 반영
+ *   · 2026-11-29 v=77 · 🚨 신고 접수 · 임시 숨김 관리 · 2026-11-28 v=65 · 📊 일별 트렌드 · 📱 SNS 자동 수집·카드 숨기기
+ *   · 2026-11-26 v=60 · 🔧 태블릿 점검 공지 — 시작~종료 시각 · ①·⑤ 카드 연동 · 「페이지·탭별 체류시간」 5개씩 더보기(v=58)
+ *   · ④ 문의 상태 버튼 (v=55) · 📊 통계 카드 순서 ↑↓ (v=54))
  *
- * 하는 일은 하나다 — 폰 홈 화면에 설치한 어드민이 인터넷이 잠깐 끊겨도 '연결 없음' 안내로 열리게 하고,
- * 그 밖의 모든 요청은 브라우저 기본 동작(fetch pass-through)에 맡긴다. 저장(PUT)·로그인 요청은 건드리지 않는다.
- *  - 화면 이동(navigate): 네트워크 우선 → 성공한 첫 화면을 복사 → 실패하면 그 화면(없으면 안내).
- *  - 그 밖의 요청: 가로채지 않는다(스크립트·아이콘·복지모아 API 모두 항상 최신·실시간).
+ * 하는 일은 두 가지다.
+ *  1) 폰 홈 화면에 설치한 어드민이 인터넷이 잠깐 끊겨도 '연결 없음' 안내로 열리게 한다.
+ *  2) 화면 이동(navigate)은 언제나 **네트워크 우선**이고, 받아 올 때 브라우저 HTTP 캐시도 건너뛴다
+ *     (GitHub Pages 가 HTML 을 10분간 캐시해 예전 판이 열리는 일을 막는다, v=78).
+ * 그 밖의 요청(스크립트·아이콘·복지모아 API)은 가로채지 않는다 — 저장(PUT)·로그인 요청도 건드리지 않는다.
  * 캐시에는 어드민 화면 한 장만 들어간다(개인 재무 표·토큰·아이디는 서비스 워커가 저장하지 않는다).
  */
-const CACHE = "moa-admin-shell-v26";
+const VERSION = 78;
+const CACHE = "moa-admin-shell-v27";
 const SHELL = new URL("./", self.location.href).href;
 const OFFLINE_HTML =
   "<!doctype html><html lang=\"ko\"><head><meta charset=\"utf-8\">" +
@@ -23,6 +28,7 @@ const OFFLINE_HTML =
   "<a href=\"./\">다시 시도</a></div></body></html>";
 
 self.addEventListener("install", (event) => {
+  // 새 판은 기다리지 않고 바로 대기열로 — pwa.js 가 새 판을 받으면 화면을 한 번 새로고침한다.
   event.waitUntil(self.skipWaiting());
 });
 
@@ -31,7 +37,19 @@ self.addEventListener("activate", (event) => {
     const keys = await caches.keys();
     await Promise.all(keys.filter((key) => key !== CACHE).map((key) => caches.delete(key)));
     await self.clients.claim();
+    // 열려 있는 화면들에 '서비스 워커가 새 판으로 바뀌었다'고 알린다(pwa.js 가 알맞게 새로고침).
+    try {
+      const clients = await self.clients.matchAll({ type: "window" });
+      clients.forEach((client) => {
+        try { client.postMessage({ type: "moa-admin-activated", version: VERSION }); } catch (err) { /* 무시 */ }
+      });
+    } catch (err) { /* matchAll 미지원 */ }
   })());
+});
+
+self.addEventListener("message", (event) => {
+  const data = event.data || {};
+  if (data.type === "SKIP_WAITING") self.skipWaiting();
 });
 
 self.addEventListener("fetch", (event) => {
@@ -45,7 +63,13 @@ self.addEventListener("fetch", (event) => {
 
   event.respondWith((async () => {
     try {
-      const fresh = await fetch(request);
+      // no-store — 브라우저의 HTTP 캐시(10분)에 남은 예전 화면 대신 배포된 최신 화면을 받는다.
+      let fresh = null;
+      try {
+        fresh = await fetch(request, { cache: "no-store" });
+      } catch (err) {
+        fresh = await fetch(request);   // no-store 를 거부하는 환경은 기본 요청으로 한 번 더
+      }
       if (fresh && fresh.ok) {
         const copy = fresh.clone();
         caches.open(CACHE).then((cache) => cache.put(SHELL, copy)).catch(() => {});

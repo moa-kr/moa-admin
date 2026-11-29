@@ -19,8 +19,10 @@
   const REMEMBER_DAYS = 90;
   /* 「페이지·탭별 체류시간」은 한 번에 5개씩 — 더보기·접기의 단위(2026-11-26 v=56). */
   const STATS_PAGES_STEP = 5;
+  /* 「기간별 트렌드」 일별 표는 최근 5일만 먼저 보여 주고, 6일 이상이면 버튼으로 전체를 펼친다(2026-11-29 v=78). */
+  const STATS_TREND_STEP = 5;
   /* 화면·자산 버전 — index.html 의 ?v= 와 같게 맞춘다. 빌드 배지에 보여 캐시 여부를 바로 알 수 있게 한다. */
-  const BUILD = "v=77";
+  const BUILD = "v=78";
   /* 개인 재무(여조원 님 전용) — 로그인한 운영자에게만 헤더 오른쪽 ‘💰 개인 재무’ 버튼으로 연다(v=52: 사이트별 탭 정리로 탭 줄에서는 빠짐).
      자료는 공개 정적 파일이 아니라 복지모아 서버(/api/admin/personal-finance)에만 있고,
      로그인 토큰이 있어야 읽고 쓸 수 있다. finance.js 가 표·저장을 맡는다. */
@@ -215,7 +217,7 @@
     // 🔌 태블릿 중계 서버 상태 — 마지막으로 본 /health 결과
     relay: { online: false, version: "", at: 0 },
     // 📊 방문 통계 — 사이트 필터·기간별로 서버에서 집계해 온다. dailyDays 는 ‘일별 트렌드’의 기간(14/30/90).
-    stats: { site: "all", days: 7, dailyDays: 30, loading: false, error: "", data: null, loadedAt: "", trend: "monthly", pagesVisible: STATS_PAGES_STEP },
+    stats: { site: "all", days: 7, dailyDays: 30, loading: false, error: "", data: null, loadedAt: "", trend: "monthly", pagesVisible: STATS_PAGES_STEP, trendVisible: STATS_TREND_STEP },
     // 📱 인스타 · 네이버 블로그 성장 트렌드 — 두 사이트 공통 채널이라 사이트 필터가 없다.
     social: { days: 30, mode: "daily", loading: false, error: "", data: null, loadedAt: "", saving: false, autoTried: false,
       live: { loading: false, data: null, error: "", fetchedAt: "", savingToken: false, queuedRefresh: false } },
@@ -725,6 +727,13 @@
       financeBtn.classList.toggle("is-on", financeMode);
       financeBtn.setAttribute("aria-pressed", financeMode ? "true" : "false");
     }
+    // 📊 통계는 아래 탭 줄이 아니라 헤더 버튼으로 열리므로(v=78), 그 버튼도 같은 방식으로 눌린 모양을 맞춘다.
+    const statsBtn = $("#btn-stats");
+    if (statsBtn) {
+      const onStats = state.tab === "stats";
+      statsBtn.classList.toggle("is-on", onStats);
+      statsBtn.setAttribute("aria-pressed", onStats ? "true" : "false");
+    }
     $$(".tab").forEach((btn) => btn.classList.toggle("is-active", btn.dataset.tab === state.tab));
     $$(".panel").forEach((panel) => { panel.hidden = panel.dataset.panel !== state.tab; });
     // 개인 재무 표는 넓게 쓴다(모바일 미리보기 레일을 접는다).
@@ -806,6 +815,9 @@
         setTab(FINANCE_TAB);
       });
     }
+    // 헤더의 ‘📊 통계’ 버튼(v=78) — 아래 탭 줄에서 올라온 바로가기. 같은 화면의 통계 패널을 연다.
+    const statsBtn = $("#btn-stats");
+    if (statsBtn) statsBtn.addEventListener("click", () => setTab("stats"));
 
     // 포케모아 팝업 버튼 동작(재고 찾기 · 탭 열기 · 링크 열기 · 닫기만)
     const figureAction = $("#figure-popup-action");
@@ -867,6 +879,7 @@
       if (!btn) return;
       const wanted = btn.dataset.trend;
       state.stats.trend = wanted === "yearly" ? "yearly" : wanted === "daily" ? "daily" : "monthly";
+      state.stats.trendVisible = STATS_TREND_STEP;   // 단위를 바꾸면 일별 표는 다시 최근 5일부터(v=78)
       syncStatsControls();
       renderStatsTrend();
     });
@@ -877,8 +890,17 @@
       const days = Number(btn.dataset.daily) || 30;
       if (days === Number(state.stats.dailyDays)) return;
       state.stats.dailyDays = days;
+      state.stats.trendVisible = STATS_TREND_STEP;   // 기간을 바꿔 다시 부를 때도 최근 5일부터
       syncStatsControls();
       loadStats();
+    });
+    // 📊 기간별 트렌드 — 일별 표의 「전체 보기 (N일)」 / 「숨기기」(v=78)
+    const statsTrendToggle = $("#stats-trend-toggle");
+    if (statsTrendToggle) statsTrendToggle.addEventListener("click", () => {
+      const rows = state.stats.data && Array.isArray(state.stats.data.daily) ? state.stats.data.daily.length : 0;
+      const shown = statsTrendShown(rows);
+      state.stats.trendVisible = shown >= rows ? STATS_TREND_STEP : rows;
+      renderStatsTrend();
     });
 
     // 📱 인스타 · 네이버 블로그 성장 트렌드 — 기간·단위 전환, 새로고침, 빠른 입력(저장)
@@ -3696,6 +3718,7 @@
       if (emptyNote) emptyNote.hidden = false;
       if (body) body.innerHTML = '<tr><td colspan="5" class="muted small">아직 자료가 없습니다.</td></tr>';
       if (note) note.textContent = "기간(days) 조건과 상관없이 그 사이트에 쌓인 전체 기록을 셉니다.";
+      renderStatsTrendMore(0, 0);
       return;
     }
     chart.hidden = false;
@@ -3743,7 +3766,11 @@
         : '<th>기간</th><th class="num">조회수</th><th class="num">세션</th><th class="num">이벤트</th><th class="num">평균 체류</th>';
     }
     if (body) {
-      body.innerHTML = rows.slice().reverse().map((row) => {
+      /* 일별 표는 최근 5일만 먼저(v=78) — 날짜가 많은 모바일에서 표가 너무 길어지지 않게 한다.
+         월별·연도별은 칸이 몇 개뿐이라 그대로 전부 그린다. */
+      const newestFirst = rows.slice().reverse();
+      const shownRows = isDaily ? newestFirst.slice(0, statsTrendShown(newestFirst.length)) : newestFirst;
+      body.innerHTML = shownRows.map((row) => {
         const views = Number(row.views) || 0;
         const sessions = Number(row.sessions) || 0;
         const events = Number(row.events) || 0;
@@ -3758,6 +3785,28 @@
         </tr>`;
       }).join("");
     }
+    renderStatsTrendMore(isDaily ? rows.length : 0, isDaily ? statsTrendShown(rows.length) : rows.length);
+  }
+
+  /* 일별 표를 몇 줄 보여 줄지 — 기본 5일, 펼치면 전부. */
+  function statsTrendShown(total) {
+    const want = Number(state.stats.trendVisible) || STATS_TREND_STEP;
+    return Math.max(STATS_TREND_STEP, Math.min(want, total));
+  }
+
+  /* 일별 표 아래 「전체 보기 (N일)」 / 「숨기기」 버튼 — 5일 이하면 버튼을 숨긴다. */
+  function renderStatsTrendMore(total, shown) {
+    const box = $("#stats-trend-more");
+    const btn = $("#stats-trend-toggle");
+    if (!box || !btn) return;
+    box.hidden = !total || total <= STATS_TREND_STEP;
+    if (box.hidden) return;
+    const expanded = shown >= total;
+    btn.textContent = expanded ? "숨기기" : `전체 보기 (${total}일)`;
+    btn.setAttribute("aria-expanded", expanded ? "true" : "false");
+    btn.setAttribute("aria-label", expanded
+      ? `일별 트렌드 표 ${total}일을 최근 ${STATS_TREND_STEP}일만 보이게 숨기기`
+      : `일별 트렌드 표 전체 ${total}일 보기 — 지금은 최근 ${shown}일만 보입니다`);
   }
 
   /* 「페이지·탭별 체류시간」 — 기본 5개만 보여 주고, 더보기를 누를 때마다 5개씩 늘린다.
@@ -4994,6 +5043,15 @@
   }
 
   /* ───────────── 부팅 ───────────── */
+  /* 상단 바가 폰에서 두 줄 이상으로 접혀도 아래 탭 줄(.topbar2, sticky)이 그 바로 밑에 붙게
+     실제 높이를 CSS 변수 --topbar-h 로 알린다(v=78). 고정값(top: 96px)에 기대지 않는다. */
+  function syncTopbarHeight() {
+    const bar = $(".topbar");
+    if (!bar) return;
+    const height = Math.round(bar.getBoundingClientRect().height);
+    if (height > 0) document.documentElement.style.setProperty("--topbar-h", height + "px");
+  }
+
   function boot() {
     const build = $("#build-chip");
     if (build) build.textContent = BUILD;
@@ -5013,6 +5071,13 @@
 
     bindGate();
     restoreUi();
+    syncTopbarHeight();
+    window.addEventListener("resize", syncTopbarHeight);
+    // 폰에서 버튼이 한 줄 더 접히거나 로그인 칩이 생겨도 탭 줄이 바로 아래에 붙도록 높이를 계속 맞춘다.
+    if (window.ResizeObserver) {
+      const bar = $(".topbar");
+      if (bar) new ResizeObserver(syncTopbarHeight).observe(bar);
+    }
 
     const session = loadSession();
     if (session && (session.token || session.key || session.mode === "demo")) {
