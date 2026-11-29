@@ -15,8 +15,8 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%23d6342c'/%3E%3Crect x='7' y='7' width='7.5' height='7.5' rx='2.2' fill='%23ffe0da'/%3E%3Crect x='17.5' y='7' width='7.5' height='7.5' rx='2.2' fill='%23ffe0da' opacity='.7'/%3E%3Crect x='7' y='17.5' width='7.5' height='7.5' rx='2.2' fill='%23ffe0da' opacity='.7'/%3E%3Crect x='17.5' y='17.5' width='7.5' height='7.5' rx='2.2' fill='%23ffe0da'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="assets/css/admin.css?v=78">
-<link rel="stylesheet" href="assets/css/finance.css?v=78">
+<link rel="stylesheet" href="assets/css/admin.css?v=79">
+<link rel="stylesheet" href="assets/css/finance.css?v=79">
 </head>
 <body>
 
@@ -88,7 +88,7 @@
       </span>
       <span class="topbar-title">모아 어드민</span>
       <span class="mode-chip" id="mode-chip">데모 모드</span>
-      <span class="build-chip" id="build-chip" title="지금 보고 있는 화면의 빌드 번호입니다. 이 번호가 다르면 새로고침해 주세요.">v=78</span>
+      <span class="build-chip" id="build-chip" title="지금 보고 있는 화면의 빌드 번호입니다. 이 번호가 다르면 새로고침해 주세요.">v=79</span>
     </div>
 
     <div class="site-switch" role="tablist" aria-label="사이트 선택">
@@ -109,7 +109,7 @@
       <button type="button" class="btn btn-sm btn-ghost app-install" id="app-install" hidden title="모아 어드민을 폰 홈 화면에 앱처럼 설치합니다"><span aria-hidden="true">📲</span> <span class="btn-install-label">앱 설치</span></button>
       <!-- 개인 재무 바로가기 — 로그인한 뒤에만 app.js 가 hidden 을 풉니다(데모·비로그인 화면 미노출) -->
       <a class="btn btn-sm btn-finance" id="btn-finance" href="#" role="button" aria-pressed="false" data-auth-only hidden title="개인 자산·현금흐름 표 — 같은 화면의 ‘💰 개인 재무’ 탭을 엽니다"><span aria-hidden="true">💰</span> <span class="fin-long">개인 재무</span><span class="fin-short">재무</span></a>
-      <!-- 📊 방문 통계 — 아래 탭 줄에 있던 ‘📊 통계’를 헤더의 「💰 개인 재무」 바로 오른쪽으로 올렸습니다(v=78, 2026-11-29).
+      <!-- 📊 방문 통계 — 아래 탭 줄에 있던 ‘📊 통계’를 헤더의 「💰 개인 재무」 바로 오른쪽으로 올렸습니다(v=79, 2026-11-29).
            누르면 같은 화면의 통계 패널을 열고, 통계 화면을 보는 동안은 눌린 모양(.is-on)으로 남습니다. -->
       <button type="button" class="btn btn-sm btn-ghost btn-stats" id="btn-stats" aria-pressed="false" title="방문 통계 — 화면·탭별 체류시간 · 유입 경로 · 기기 비율 · 기간별 트렌드" aria-label="방문 통계"><span class="btn-stats-ico" aria-hidden="true">📊</span><span class="btn-stats-label">통계</span></button>
       <a class="btn btn-sm btn-ghost" id="btn-open-live" href="#" target="_blank" rel="noreferrer">사이트 열기</a>
@@ -126,7 +126,7 @@
       <button type="button" class="tab" data-tab="copy">③ 문구</button>
       <button type="button" class="tab" data-tab="inquiry" data-only-site="bokjimoa">④ 문의</button>
       <button type="button" class="tab" data-tab="deploy">⑤ 저장·배포</button>
-      <!-- 📊 통계는 v=78 부터 이 탭 줄이 아니라 위 헤더의 버튼(#btn-stats)으로 엽니다. -->
+      <!-- 📊 통계는 v=79 부터 이 탭 줄이 아니라 위 헤더의 버튼(#btn-stats)으로 엽니다. -->
       <!-- 💰 개인 재무 — 사이트와 무관한 운영자 개인 자료라 탭 줄에는 두지 않고(항상 hidden),
            헤더 오른쪽 「💰 개인 재무」 버튼(#btn-finance)으로만 엽니다. app.js 의 syncTabs() 가 이 규칙을 지킵니다. -->
       <button type="button" class="tab" data-tab="finance" data-auth-only hidden>💰 개인 재무</button>
@@ -652,7 +652,7 @@
                 <tbody><tr><td colspan="5" class="muted small">아직 자료가 없습니다.</td></tr></tbody>
               </table>
             </div>
-            <!-- 일별 표는 최근 5일만 먼저 보여 줍니다(v=78). 6일 이상이면 이 버튼으로 전체를 펼치고 접습니다. -->
+            <!-- 일별 표는 최근 5일만 먼저 보여 줍니다(v=79). 6일 이상이면 이 버튼으로 전체를 펼치고 접습니다. -->
             <div class="stats-more" id="stats-trend-more" hidden>
               <button type="button" class="btn btn-ghost btn-sm" id="stats-trend-toggle"
                 aria-controls="stats-trend" aria-expanded="false">전체 보기</button>
@@ -1407,9 +1407,9 @@
 
 <div class="toast" id="toast" hidden></div>
 
-<script src="assets/js/sites.js?v=78"></script>
-<script src="assets/js/finance.js?v=78"></script>
-<script src="assets/js/app.js?v=78"></script>
-<script src="assets/js/pwa.js?v=78"></script>
+<script src="assets/js/sites.js?v=79"></script>
+<script src="assets/js/finance.js?v=79"></script>
+<script src="assets/js/app.js?v=79"></script>
+<script src="assets/js/pwa.js?v=79"></script>
 </body>
 </html>
