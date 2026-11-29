@@ -15,8 +15,8 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%23d6342c'/%3E%3Crect x='7' y='7' width='7.5' height='7.5' rx='2.2' fill='%23ffe0da'/%3E%3Crect x='17.5' y='7' width='7.5' height='7.5' rx='2.2' fill='%23ffe0da' opacity='.7'/%3E%3Crect x='7' y='17.5' width='7.5' height='7.5' rx='2.2' fill='%23ffe0da' opacity='.7'/%3E%3Crect x='17.5' y='17.5' width='7.5' height='7.5' rx='2.2' fill='%23ffe0da'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="assets/css/admin.css?v=74">
-<link rel="stylesheet" href="assets/css/finance.css?v=74">
+<link rel="stylesheet" href="assets/css/admin.css?v=75">
+<link rel="stylesheet" href="assets/css/finance.css?v=75">
 </head>
 <body>
 
@@ -88,7 +88,7 @@
       </span>
       <span class="topbar-title">모아 어드민</span>
       <span class="mode-chip" id="mode-chip">데모 모드</span>
-      <span class="build-chip" id="build-chip" title="지금 보고 있는 화면의 빌드 번호입니다. 이 번호가 다르면 새로고침해 주세요.">v=74</span>
+      <span class="build-chip" id="build-chip" title="지금 보고 있는 화면의 빌드 번호입니다. 이 번호가 다르면 새로고침해 주세요.">v=75</span>
     </div>
 
     <div class="site-switch" role="tablist" aria-label="사이트 선택">
@@ -960,6 +960,38 @@
             </div>
           </div>
         </div>
+
+        <!-- 🚨 신고 접수 · 임시 숨김 관리 (2026-11-29 v=75) — 복지모아 GET /api/admin/reports ·
+             POST /api/admin/reports/:id/resolve. 신고가 들어오면 글이 곧바로 임시 숨김되고, 여기서
+             내용·사유를 보고 ✓ 문제없음(다시 노출) / 🚫 숨김 유지 중 하나를 고른다. -->
+        <div class="card" id="reports-card">
+          <div class="card-head">
+            <h3>🚨 신고 접수 · 임시 숨김 관리 <span class="tag">reports</span></h3>
+            <span class="muted small" id="reports-count"></span>
+          </div>
+          <div class="card-body">
+            <p class="note" id="reports-msg">‘👥 가입자·글’ 탭을 열면 신고 내역을 불러옵니다. 신고된 글은 이미 사이트에서 임시 숨김 상태이고, 아래 버튼으로 <b>다시 노출</b>하거나 <b>숨김 유지</b>를 정합니다.</p>
+            <div class="inline-row stats-controls">
+              <div class="seg" id="reports-filter" role="group" aria-label="신고 상태 필터">
+                <button type="button" data-report-filter="" class="is-active">전체</button>
+                <button type="button" data-report-filter="pending">검토 대기</button>
+                <button type="button" data-report-filter="restored">다시 노출</button>
+                <button type="button" data-report-filter="confirmed_hidden">숨김 유지</button>
+              </div>
+              <input type="text" id="reports-note" placeholder="심사 메모(선택) — 예: 광고 링크만 있어 숨김 유지" maxlength="300" aria-label="신고 심사 메모">
+              <button type="button" class="btn btn-sm btn-ghost" id="reports-refresh">새로고침</button>
+            </div>
+            <p class="company-badges" id="reports-badges"></p>
+            <div class="stats-table-wrap">
+              <table class="stats-table" id="reports-table">
+                <thead>
+                  <tr><th>유형</th><th>글 내용</th><th>작성자</th><th>신고 사유</th><th>상태</th><th>신고 시각</th><th>심사</th></tr>
+                </thead>
+                <tbody><tr><td colspan="7" class="muted small">아직 불러오지 않았습니다.</td></tr></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
       </section>
 
       <!-- 💰 개인 재무 — 로그인한 운영자에게만 보인다. 아래 표는 모두 빈 상태에서 시작하고,
@@ -1347,9 +1379,9 @@
 
 <div class="toast" id="toast" hidden></div>
 
-<script src="assets/js/sites.js?v=74"></script>
-<script src="assets/js/finance.js?v=74"></script>
-<script src="assets/js/app.js?v=74"></script>
+<script src="assets/js/sites.js?v=75"></script>
+<script src="assets/js/finance.js?v=75"></script>
+<script src="assets/js/app.js?v=75"></script>
 <script src="assets/js/pwa.js?v=1"></script>
 </body>
 </html>

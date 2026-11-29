@@ -20,7 +20,7 @@
   /* 「페이지·탭별 체류시간」은 한 번에 5개씩 — 더보기·접기의 단위(2026-11-26 v=56). */
   const STATS_PAGES_STEP = 5;
   /* 화면·자산 버전 — index.html 의 ?v= 와 같게 맞춘다. 빌드 배지에 보여 캐시 여부를 바로 알 수 있게 한다. */
-  const BUILD = "v=74";
+  const BUILD = "v=75";
   /* 개인 재무(여조원 님 전용) — 로그인한 운영자에게만 헤더 오른쪽 ‘💰 개인 재무’ 버튼으로 연다(v=52: 사이트별 탭 정리로 탭 줄에서는 빠짐).
      자료는 공개 정적 파일이 아니라 복지모아 서버(/api/admin/personal-finance)에만 있고,
      로그인 토큰이 있어야 읽고 쓸 수 있다. finance.js 가 표·저장을 맡는다. */
@@ -210,6 +210,8 @@
     people: { loading: false, error: "", users: null, subs: null, filter: "", selected: [], companyView: "all", loadedAt: "" },
     // 🧾 회원가입 시도 로그 — 회사명·@도메인·결과·사유·시각(이메일 원문 없음)
     attempts: { loading: false, error: "", data: null, filter: "", loadedAt: "" },
+    // 🚨 신고 접수 · 임시 숨김 관리 (2026-11-29 v=75) — 복지모아 GET /api/admin/reports
+    reports: { loading: false, error: "", data: null, filter: "", loadedAt: "" },
     // 🔌 태블릿 중계 서버 상태 — 마지막으로 본 /health 결과
     relay: { online: false, version: "", at: 0 },
     // 📊 방문 통계 — 사이트 필터·기간별로 서버에서 집계해 온다. dailyDays 는 ‘일별 트렌드’의 기간(14/30/90).
@@ -1111,6 +1113,21 @@
     }
     const attemptsClear = $("#attempts-clear");
     if (attemptsClear) attemptsClear.addEventListener("click", () => clearAttempts(attemptsClear));
+    // 🚨 신고 접수 · 임시 숨김 관리 (2026-11-29 v=75)
+    const reportsFilter = $("#reports-filter");
+    if (reportsFilter) {
+      reportsFilter.addEventListener("click", (event) => {
+        const btn = event.target.closest("button[data-report-filter]");
+        if (btn) {
+          state.reports.filter = btn.dataset.reportFilter || "";
+          loadReports();
+        }
+      });
+    }
+    const reportsRefresh = $("#reports-refresh");
+    if (reportsRefresh) reportsRefresh.addEventListener("click", () => loadReports());
+    const reportsTable = $("#reports-table");
+    if (reportsTable) reportsTable.addEventListener("click", handleReportsClick);
     if (peopleUsers) {
       peopleUsers.addEventListener("click", handlePeopleUsersClick);
     }
@@ -2767,6 +2784,7 @@
       pill.className = "status-pill wait";
       msg.textContent = "아이디로 로그인하면 가입자와 새로 올라온 글을 서버에서 불러옵니다.";
       renderPeople();
+      renderReports();
       return;
     }
     if (state.people.loading) return;
@@ -2799,6 +2817,8 @@
     state.people.loadedAt = new Date().toISOString();
     // 가입 시도 로그는 따로 읽는다(이 엔드포인트가 아직 없는 서버여도 가입자 목록은 보이게).
     loadAttempts();
+    // 신고 접수도 따로 읽는다(서버 버전이 낮으면 카드만 안내로 남는다).
+    loadReports();
     // 목록에서 사라진 회원은 선택에서도 뺀다(제재 직후 새로고침 대비).
     const alive = new Set((usersRes.data && usersRes.data.users || []).map((user) => Number(user.id)));
     state.people.selected = peopleSelection().filter((id) => alive.has(Number(id)));
@@ -3204,6 +3224,130 @@
       : '<tr><td colspan="4" class="muted small">한 줄 팁이 아직 없습니다.</td></tr>';
 
     renderCompanyStats();
+  }
+
+  /* ───────────── 🚨 신고 접수 · 임시 숨김 관리 (2026-11-29 v=75) ─────────────
+     복지모아 GET /api/admin/reports · POST /api/admin/reports/:id/resolve 를 그대로 그린다.
+     신고가 들어오면 복지모아가 그 글을 곧바로 임시 숨김하므로, 여기서는 글 내용·사유를 보고
+     ✓ 문제없음(다시 노출) 또는 🚫 숨김 유지 를 고른다. 서버가 준 AI 사전 심사 힌트도 함께 보여 준다. */
+  const REPORT_STATUS_LABELS = {
+    pending: { text: "검토 대기", badge: "read" },
+    restored: { text: "다시 노출", badge: "new" },
+    confirmed_hidden: { text: "숨김 유지", badge: "done" }
+  };
+
+  function renderReports() {
+    const body = $("#reports-table tbody");
+    const count = $("#reports-count");
+    const badges = $("#reports-badges");
+    const msg = $("#reports-msg");
+    if (!body) return;
+    const r = state.reports || {};
+    $$("#reports-filter button[data-report-filter]").forEach((btn) => {
+      btn.classList.toggle("is-active", (btn.dataset.reportFilter || "") === (r.filter || ""));
+    });
+    if (!r.data) {
+      const note = r.error ? esc(r.error) : (signedIn() ? "‘새로고침’을 눌러 불러와 주세요." : "아이디로 로그인하면 불러옵니다.");
+      body.innerHTML = `<tr><td colspan="7" class="muted small">${note}</td></tr>`;
+      if (count) count.textContent = "";
+      if (badges) badges.innerHTML = "";
+      return;
+    }
+    const counts = r.data.counts || {};
+    const list = Array.isArray(r.data.reports) ? r.data.reports : [];
+    if (count) count.textContent = `전체 ${fmtCount(r.data.total)}건 · 검토 대기 ${fmtCount(counts.pending)}건`;
+    if (badges) {
+      badges.innerHTML = [
+        ["pending", "검토 대기", counts.pending],
+        ["restored", "다시 노출", counts.restored],
+        ["confirmed_hidden", "숨김 유지", counts.confirmed_hidden]
+      ].map(([key, label, value]) => `<button type="button" class="badge ${REPORT_STATUS_LABELS[key].badge}" data-report-jump="${key}" title="이 상태만 보기">${esc(label)} ${fmtCount(value)}</button>`).join(" ");
+    }
+    if (msg) {
+      msg.textContent = list.length
+        ? `신고 ${fmtCount(list.length)}건을 보여 줍니다. 신고된 글은 이미 사이트에서 임시 숨김 상태입니다.`
+        : (r.filter ? "이 상태의 신고가 없습니다." : "접수된 신고가 없습니다. 신고가 들어오면 여기에 바로 나옵니다.");
+    }
+    body.innerHTML = list.length
+      ? list.map((row) => {
+        const status = REPORT_STATUS_LABELS[row.status] || REPORT_STATUS_LABELS.pending;
+        const title = row.title || (row.body ? String(row.body).slice(0, 40) : `#${row.targetId}`);
+        const detail = row.body && row.title ? String(row.body).slice(0, 90) : "";
+        const hint = row.aiHint && row.aiHint.note
+          ? `<span class="cell-sub">🤖 ${esc(row.aiHint.note)}</span>`
+          : "";
+        const actions = row.status === "pending" || row.status === "confirmed_hidden"
+          ? `<button type="button" class="btn btn-sm btn-ghost" data-report-action="restore" data-id="${row.id}" title="문제가 없다고 판단하면 다시 노출합니다">✓ 문제없음 (다시 노출)</button>`
+          : `<button type="button" class="btn btn-sm btn-ghost" data-report-action="restore" data-id="${row.id}">✓ 다시 노출</button>`;
+        const keep = row.status === "confirmed_hidden"
+          ? ""
+          : `<button type="button" class="btn btn-sm btn-danger" data-report-action="keep_hidden" data-id="${row.id}">🚫 숨김 유지</button>`;
+        return `
+        <tr>
+          <td><span class="badge">${esc(row.targetLabel || row.targetType)}</span><span class="cell-sub">#${row.targetId}${row.company ? ` · ${esc(row.company)}` : ""}</span></td>
+          <td><b>${esc(title)}</b>${detail ? `<span class="cell-sub">${esc(detail)}${String(row.body).length > 90 ? "…" : ""}</span>` : ""}${hint}</td>
+          <td>${row.authorEmail ? esc(row.authorEmail) : "<span class=\"muted\">작성자 없음</span>"}${row.authorCompany ? `<span class="cell-sub">${esc(row.authorCompany)}</span>` : ""}</td>
+          <td>${esc(row.reason || "-")}${row.reporterEmail ? `<span class="cell-sub">신고자 ${esc(row.reporterEmail)}</span>` : ""}</td>
+          <td><span class="badge ${status.badge}">${esc(status.text)}</span>${row.aiNote ? `<span class="cell-sub">메모: ${esc(row.aiNote)}</span>` : ""}</td>
+          <td>${esc(fmtDateTime(row.createdAt))}${row.reviewedAt ? `<span class="cell-sub">심사 ${esc(fmtDateTime(row.reviewedAt))}</span>` : ""}</td>
+          <td class="row-actions">${actions}${keep}</td>
+        </tr>`;
+      }).join("")
+      : `<tr><td colspan="7" class="muted small">${r.filter ? "이 상태의 신고가 없습니다." : "아직 접수된 신고가 없습니다."}</td></tr>`;
+  }
+
+  async function loadReports() {
+    const r = state.reports;
+    if (!r || r.loading) return;
+    if (!signedIn()) { r.data = null; renderReports(); return; }
+    r.loading = true;
+    const query = r.filter ? `?status=${encodeURIComponent(r.filter)}` : "";
+    const res = await apiRequest(`/api/admin/reports${query}`);
+    r.loading = false;
+    if (!res.ok) {
+      r.data = null;
+      r.error = res.status === 404 ? "복지모아 서버가 아직 신고 API 를 모릅니다(배포 대기)." : (res.error || "불러오지 못했습니다.");
+      renderReports();
+      return;
+    }
+    r.error = "";
+    r.data = res.data || null;
+    r.loadedAt = new Date().toISOString();
+    renderReports();
+  }
+
+  async function resolveReport(id, action, button) {
+    if (!id) return;
+    const label = action === "restore" ? "문제없음(다시 노출)" : "숨김 유지";
+    if (!window.confirm(`신고 #${id} 을(를) ‘${label}’로 처리할까요?`)) return;
+    const noteInput = $("#reports-note");
+    const note = noteInput ? noteInput.value.trim() : "";
+    if (button) button.disabled = true;
+    const res = await apiRequest(`/api/admin/reports/${id}/resolve`, {
+      method: "POST",
+      json: true,
+      body: JSON.stringify(note ? { action, note } : { action })
+    });
+    if (button) button.disabled = false;
+    if (!res.ok) { toast(res.error || "처리하지 못했습니다.", true); return; }
+    addLog(`신고 #${id} ${label}`);
+    toast(action === "restore"
+      ? `신고 #${id} — 문제없음으로 처리해 글을 다시 노출했습니다.`
+      : `신고 #${id} — 숨김을 유지했습니다.`);
+    if (noteInput) noteInput.value = "";
+    await loadReports();
+  }
+
+  function handleReportsClick(event) {
+    const jump = event.target.closest("button[data-report-jump]");
+    if (jump) {
+      state.reports.filter = jump.dataset.reportJump || "";
+      loadReports();
+      return;
+    }
+    const btn = event.target.closest("button[data-report-action]");
+    if (!btn) return;
+    resolveReport(Number(btn.dataset.id), btn.dataset.reportAction, btn);
   }
 
   /* ───────────── 📊 통계 카드 순서 (2026-11-26 v=54) ─────────────
