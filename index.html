@@ -15,8 +15,8 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%23d6342c'/%3E%3Crect x='7' y='7' width='7.5' height='7.5' rx='2.2' fill='%23ffe0da'/%3E%3Crect x='17.5' y='7' width='7.5' height='7.5' rx='2.2' fill='%23ffe0da' opacity='.7'/%3E%3Crect x='7' y='17.5' width='7.5' height='7.5' rx='2.2' fill='%23ffe0da' opacity='.7'/%3E%3Crect x='17.5' y='17.5' width='7.5' height='7.5' rx='2.2' fill='%23ffe0da'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="assets/css/admin.css?v=75">
-<link rel="stylesheet" href="assets/css/finance.css?v=75">
+<link rel="stylesheet" href="assets/css/admin.css?v=76">
+<link rel="stylesheet" href="assets/css/finance.css?v=76">
 </head>
 <body>
 
@@ -88,7 +88,7 @@
       </span>
       <span class="topbar-title">모아 어드민</span>
       <span class="mode-chip" id="mode-chip">데모 모드</span>
-      <span class="build-chip" id="build-chip" title="지금 보고 있는 화면의 빌드 번호입니다. 이 번호가 다르면 새로고침해 주세요.">v=75</span>
+      <span class="build-chip" id="build-chip" title="지금 보고 있는 화면의 빌드 번호입니다. 이 번호가 다르면 새로고침해 주세요.">v=76</span>
     </div>
 
     <div class="site-switch" role="tablist" aria-label="사이트 선택">
@@ -671,6 +671,21 @@
               </div>
               <div class="stat-cards" id="social-live-cards" hidden></div>
               <p class="note" id="social-live-msg">통계 탭을 열 때 오늘 기록이 비어 있으면 자동으로 한 번 남기고, ‘새로고침’을 누르면 지금 값을 다시 읽어 오늘 기록도 갱신합니다.</p>
+              <!-- 최근 게시물별 조회수(2026-11-29 v=76) — Graph 게시물 인사이트(views·reach·saved·shares). -->
+              <div class="social-live-posts" id="social-live-posts" hidden>
+                <div class="social-live-head">
+                  <b>최근 게시물 조회수</b>
+                  <span class="muted small">최근 5개 · 게시물별 인사이트(Graph API)</span>
+                </div>
+                <div class="stats-table-wrap">
+                  <table class="stats-table" id="social-live-posts-table">
+                    <thead>
+                      <tr><th>게시</th><th>유형</th><th class="num">조회수</th><th class="num">도달</th><th class="num">저장</th><th class="num">공유</th></tr>
+                    </thead>
+                    <tbody></tbody>
+                  </table>
+                </div>
+              </div>
               <details class="social-token" id="social-token-box">
                 <summary>인스타그램 Graph API 토큰 등록</summary>
                 <div class="social-token-row">
@@ -678,7 +693,7 @@
                   <button type="button" class="btn btn-sm btn-dark" id="social-token-save">토큰 저장</button>
                   <button type="button" class="btn btn-sm btn-ghost" id="social-token-remove">등록 해제</button>
                 </div>
-                <p class="note">토큰은 복지모아 서버에만 암호화해 보관하고, 화면·응답에는 다시 보내지 않습니다. 조회수(인사이트)는 <b>instagram_manage_insights</b> 권한이 있어야 읽을 수 있어, 없으면 0이 아니라 ‘미지원’으로 표시합니다.</p>
+                <p class="note">토큰은 복지모아 서버에만 암호화해 보관하고, 화면·응답에는 다시 보내지 않습니다. <b>instagram_manage_insights</b> 권한이 있으면 오늘 조회수·도달·프로필 방문·28일 도달과 최근 게시물별 조회수까지 읽고, 권한이 없으면 0 이 아니라 ‘—’로 표시합니다.</p>
               </details>
             </div>
 
@@ -707,13 +722,17 @@
                   <h4>📸 인스타그램 — 팔로워 <span class="muted">(막대 높이 = 팔로워, 위 숫자 = 그날 팔로워)</span></h4>
                   <div class="trend-chart" id="social-chart-ig" role="img" aria-label="인스타그램 팔로워 추이"></div>
                 </div>
+                <div class="social-chart-box">
+                  <h4>👀 최근 게시물 조회수 <span class="muted">(최근 10개 게시물 조회수 합)</span></h4>
+                  <div class="trend-chart" id="social-chart-views" role="img" aria-label="인스타그램 최근 게시물 조회수 추이"></div>
+                </div>
               </div>
               <div class="stats-table-wrap">
                 <table class="stats-table" id="social-table">
                   <thead>
-                    <tr><th>기간</th><th class="num">팔로워</th><th class="num">게시물</th><th class="num">좋아요</th><th class="num">댓글</th></tr>
+                    <tr><th>기간</th><th class="num">팔로워</th><th class="num">게시물</th><th class="num">조회수</th><th class="num">좋아요</th><th class="num">댓글</th></tr>
                   </thead>
-                  <tbody><tr><td colspan="5" class="muted small">아직 기록이 없습니다.</td></tr></tbody>
+                  <tbody><tr><td colspan="6" class="muted small">아직 기록이 없습니다.</td></tr></tbody>
                 </table>
               </div>
               <details class="social-form-wrap">
@@ -727,6 +746,7 @@
                     <label>날짜<input type="date" id="social-date" required></label>
                     <label>인스타 팔로워<input type="text" inputmode="numeric" id="social-ig-followers" placeholder="예: 112" spellcheck="false"></label>
                     <label>인스타 게시물<input type="text" inputmode="numeric" id="social-ig-media" placeholder="예: 21" spellcheck="false"></label>
+                    <label>최근 게시물 조회수<input type="text" inputmode="numeric" id="social-ig-views" placeholder="최근 10개 합" spellcheck="false"></label>
                     <label>최근 게시물 좋아요<input type="text" inputmode="numeric" id="social-ig-likes" placeholder="최근 10개 합" spellcheck="false"></label>
                     <label>최근 게시물 댓글<input type="text" inputmode="numeric" id="social-ig-comments" placeholder="최근 10개 합" spellcheck="false"></label>
                     <label class="wide">비고<input type="text" id="social-note" maxlength="240" placeholder="어디서 잰 값인지 (예: 인스타 앱에서 직접 확인)"></label>
@@ -1379,9 +1399,9 @@
 
 <div class="toast" id="toast" hidden></div>
 
-<script src="assets/js/sites.js?v=75"></script>
-<script src="assets/js/finance.js?v=75"></script>
-<script src="assets/js/app.js?v=75"></script>
+<script src="assets/js/sites.js?v=76"></script>
+<script src="assets/js/finance.js?v=76"></script>
+<script src="assets/js/app.js?v=76"></script>
 <script src="assets/js/pwa.js?v=1"></script>
 </body>
 </html>

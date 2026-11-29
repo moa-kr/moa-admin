@@ -20,7 +20,7 @@
   /* 「페이지·탭별 체류시간」은 한 번에 5개씩 — 더보기·접기의 단위(2026-11-26 v=56). */
   const STATS_PAGES_STEP = 5;
   /* 화면·자산 버전 — index.html 의 ?v= 와 같게 맞춘다. 빌드 배지에 보여 캐시 여부를 바로 알 수 있게 한다. */
-  const BUILD = "v=75";
+  const BUILD = "v=76";
   /* 개인 재무(여조원 님 전용) — 로그인한 운영자에게만 헤더 오른쪽 ‘💰 개인 재무’ 버튼으로 연다(v=52: 사이트별 탭 정리로 탭 줄에서는 빠짐).
      자료는 공개 정적 파일이 아니라 복지모아 서버(/api/admin/personal-finance)에만 있고,
      로그인 토큰이 있어야 읽고 쓸 수 있다. finance.js 가 표·저장을 맡는다. */
@@ -3939,10 +3939,12 @@
     if (!match) return String(text || "");
     return `${Number(match[2])}/${Number(match[3])}`;
   }
-  /* ISO 시각 → ‘11/28 17:10’(KST). 값이 없으면 ‘—’. 기기 시간대와 상관없이 한국 시각으로 적는다. */
+  /* ISO 시각 → ‘11/28 17:10’(KST). 값이 없으면 ‘—’. 기기 시간대와 상관없이 한국 시각으로 적는다.
+     Graph API 는 ‘2026-11-29T03:19:24+0000’처럼 콜론 없는 시간대를 주므로 먼저 ISO 모양으로 고친다. */
   function kstStamp(value) {
     if (!value) return "—";
-    const time = Date.parse(value);
+    const text = String(value).replace(/([+-]\d{2})(\d{2})$/, "$1:$2");
+    const time = Date.parse(text);
     if (!Number.isFinite(time)) return "—";
     const kst = new Date(time + 9 * 3600 * 1000);
     const mm = String(kst.getUTCMonth() + 1).padStart(2, "0");
@@ -4039,11 +4041,19 @@
 
     const list = [];
     if (ig && ig.ok) {
+      const insightsOn = Boolean(ig.insights && ig.insights.supported);
       list.push(["📸 인스타 팔로워", socialValue(ig.followers), "@acewoni_ · Graph API"]);
       list.push(["📸 인스타 게시물", socialValue(ig.mediaCount), `최근 30일 ${socialValue(ig.posts30)}개 발행`]);
+      if (insightsOn) {
+        list.push(["👀 오늘 조회수", socialValue(ig.views), `오늘 도달 ${socialValue(ig.reach)} · 프로필 방문 ${socialValue(ig.profileViews)}`]);
+        list.push(["🧭 최근 28일 도달", socialValue(ig.reach28), `오늘 참여 계정 ${socialValue(ig.accountsEngaged)}`]);
+        list.push(["🖼 최근 게시물 조회수", socialValue(ig.recentViews),
+          `최근 ${fmtCount(ig.insights.mediaSupported || 0)}개 게시물 합 · 도달 ${socialValue(ig.recentReach)}`]);
+      } else {
+        list.push(["👀 인스타 조회수", "—", "인사이트(insights) 권한 없음"]);
+      }
       list.push(["❤️ 좋아요 · 댓글", `${socialValue(ig.likes)} · ${socialValue(ig.comments)}`,
         `최근 ${fmtCount(ig.sampleSize)}개 게시물 합`]);
-      list.push(["📸 인스타 조회수", "미지원", "인사이트(insights) 권한 없음"]);
     }
     if (blog && blog.ok) {
       list.push(["📝 블로그 전체 글", socialValue(blog.totalPosts), blog.totalSource === "rss" ? "RSS 기준" : "blog.naver.com 기준"]);
@@ -4059,6 +4069,7 @@
       cards.hidden = true;
       cards.innerHTML = "";
     }
+    renderSocialLivePosts(ig);
 
     if (ig && ig.ok) {
       lines.push(`인스타그램 @${ig.username || "acewoni_"} 값을 읽었습니다. ‘새로고침’을 누를 때마다 오늘 날짜 기록도 함께 남깁니다.`);
@@ -4076,8 +4087,11 @@
     } else if (blog && blog.error) {
       lines.push(`네이버 블로그: ${blog.error}`);
     }
-    if (ig && ig.ok && ig.insights && ig.insights.supported === false) {
-      lines.push("참고 — " + (ig.insights.reason || "인사이트 권한이 없어 조회수는 읽지 못합니다.") + " Meta 앱 구성에서 권한을 더한 뒤 토큰을 다시 발급하면 읽을 수 있습니다.");
+    if (ig && ig.ok && ig.insights && ig.insights.supported) {
+      lines.push("인사이트(instagram_manage_insights)로 계정 오늘 조회수·도달과 게시물별 조회수까지 읽었습니다.");
+    } else if (ig && ig.ok) {
+      lines.push("참고 — " + (ig.insights && ig.insights.reason ? ig.insights.reason : "인사이트 권한이 없어 조회수는 읽지 못합니다.") +
+        " Meta 앱 구성에서 instagram_manage_insights 권한을 더한 뒤 토큰을 다시 발급하면 읽을 수 있습니다.");
     }
     lines.push("블로그 일 방문자·조회수는 네이버 로그인이 필요한 값이라 자동으로 읽지 않고 화면에서도 뺐습니다.");
     if (msg) msg.textContent = lines.join(" ");
@@ -4088,6 +4102,40 @@
         ? "인스타그램 Graph API 토큰 (등록됨 · 다시 등록하려면 펼치기)"
         : "인스타그램 Graph API 토큰 등록";
       box.open = !configured;
+    }
+  }
+
+  /* 최근 게시물별 조회수·도달 표(2026-11-29 v=76) — 게시물 인사이트가 읽힌 것만 그린다.
+     한 게시물이 거절됐으면 그 줄만 ‘—’로 두고, title 에 Graph 가 준 이유를 남긴다(0 으로 적지 않는다). */
+  function renderSocialLivePosts(ig) {
+    const box = $("#social-live-posts");
+    if (!box) return;
+    const posts = ig && ig.ok && Array.isArray(ig.recentPosts) ? ig.recentPosts : [];
+    const insightsOn = Boolean(ig && ig.insights && ig.insights.supported);
+    const body = box.querySelector("tbody");
+    if (!insightsOn || !posts.length) {
+      box.hidden = true;
+      if (body) body.innerHTML = "";
+      return;
+    }
+    const kindOf = (post) => {
+      if (post.productType === "REELS" || post.mediaType === "REELS") return "릴스";
+      if (post.mediaType === "CAROUSEL_ALBUM") return "캐러셀";
+      if (post.mediaType === "VIDEO") return "동영상";
+      if (post.mediaType === "IMAGE") return "이미지";
+      return "게시물";
+    };
+    box.hidden = false;
+    if (body) {
+      body.innerHTML = posts.map((post) => {
+        const when = kstStamp(post.timestamp);
+        const whenCell = post.permalink
+          ? `<a href="${esc(post.permalink)}" target="_blank" rel="noreferrer">${esc(when)}</a>`
+          : esc(when);
+        const dash = post.ok ? "" : ` title="${esc(post.error || "이 게시물은 인사이트를 읽지 못했습니다.")}"`;
+        const cell = (value) => `<td class="num"${dash}>${post.ok ? socialValue(value) : "—"}</td>`;
+        return `<tr><td class="social-when">${whenCell}</td><td>${esc(kindOf(post))}</td>${cell(post.views)}${cell(post.reach)}${cell(post.saved)}${cell(post.shares)}</tr>`;
+      }).join("");
     }
   }
 
@@ -4211,6 +4259,7 @@
     const map = {
       "#social-ig-followers": "igFollowers",
       "#social-ig-media": "igMediaCount",
+      "#social-ig-views": "igRecentViews",
       "#social-ig-likes": "igLikes",
       "#social-ig-comments": "igComments"
     };
@@ -4298,7 +4347,7 @@
       kpis.innerHTML = "";
       if (charts) charts.hidden = true;
       if (emptyNote) emptyNote.hidden = !(data && data.summary && !state.social.error);
-      if (body) body.innerHTML = '<tr><td colspan="5" class="muted small">아직 기록이 없습니다. 위 ‘새로고침’을 누르면 오늘 값이 첫 기록으로 남습니다.</td></tr>';
+      if (body) body.innerHTML = '<tr><td colspan="6" class="muted small">아직 기록이 없습니다. 위 ‘새로고침’을 누르면 오늘 값이 첫 기록으로 남습니다.</td></tr>';
       return;
     }
 
@@ -4315,6 +4364,7 @@
     const cards = [
       ["📸 인스타 팔로워", socialValue(latest.igFollowers), subOf(latest.igFollowers, delta.igFollowers)],
       ["📸 인스타 게시물", socialValue(latest.igMediaCount), subOf(latest.igMediaCount, delta.igMediaCount)],
+      ["🖼 최근 게시물 조회수", socialValue(latest.igRecentViews), subOf(latest.igRecentViews, delta.igRecentViews)],
       ["❤️ 좋아요 · 댓글", `${socialValue(latest.igLikes)} · ${socialValue(latest.igComments)}`,
         (latest.igLikes === null && latest.igComments === null) ? "기록 없음 — 직접 기록에서 추가" : "최근 10개 게시물 합"]
     ];
@@ -4328,10 +4378,11 @@
     if (charts) charts.hidden = !rows.length;
     const labelOf = (row) => row.label || (state.social.mode === "monthly" ? row.month : socialDateLabel(row.date));
     renderSocialChart($("#social-chart-ig"), rows, "igFollowers", labelOf);
+    renderSocialChart($("#social-chart-views"), rows, "igRecentViews", labelOf);
 
     const monthly = state.social.mode === "monthly";
     if (head) {
-      head.innerHTML = '<th>기간</th><th class="num">팔로워</th><th class="num">게시물</th><th class="num">좋아요</th><th class="num">댓글</th>';
+      head.innerHTML = '<th>기간</th><th class="num">팔로워</th><th class="num">게시물</th><th class="num">조회수</th><th class="num">좋아요</th><th class="num">댓글</th>';
     }
     if (body) {
       if (monthly) {
@@ -4342,19 +4393,21 @@
             <td><b>${esc(row.label || row.month)}</b><span class="cell-sub">${esc(row.from)} ~ ${esc(row.to)} · ${fmtCount(row.days)}일 기록</span></td>
             <td class="num">${socialValue(row.igFollowers)}${deltaText ? `<span class="cell-sub">${esc(deltaText)}</span>` : ""}</td>
             <td class="num">${socialValue(row.igMediaCount)}</td>
+            <td class="num">${socialValue(row.igRecentViews)}</td>
             <td class="num">${socialValue(row.igLikes)}</td>
             <td class="num">${socialValue(row.igComments)}</td>
           </tr>`;
-        }).join("") || '<tr><td colspan="5" class="muted small">아직 기록이 없습니다.</td></tr>';
+        }).join("") || '<tr><td colspan="6" class="muted small">아직 기록이 없습니다.</td></tr>';
       } else {
         const list = (data.daily || []).slice().reverse();
         body.innerHTML = list.map((row) => `<tr>
             <td class="social-when"><b>${esc(row.date)}</b>${row.note ? `<span class="cell-sub social-note-full">${esc(row.note)}</span><span class="social-note-mark" title="${esc(row.note)}">📝</span>` : ""}</td>
             <td class="num">${socialValue(row.igFollowers)}</td>
             <td class="num">${socialValue(row.igMediaCount)}</td>
+            <td class="num">${socialValue(row.igRecentViews)}</td>
             <td class="num">${socialValue(row.igLikes)}</td>
             <td class="num">${socialValue(row.igComments)}</td>
-          </tr>`).join("") || '<tr><td colspan="5" class="muted small">아직 기록이 없습니다.</td></tr>';
+          </tr>`).join("") || '<tr><td colspan="6" class="muted small">아직 기록이 없습니다.</td></tr>';
       }
     }
   }
@@ -4376,6 +4429,7 @@
       stat_date: dateInput.value,
       ig_followers: readNum("#social-ig-followers"),
       ig_media_count: readNum("#social-ig-media"),
+      ig_recent_views: readNum("#social-ig-views"),
       ig_likes: readNum("#social-ig-likes"),
       ig_comments: readNum("#social-ig-comments"),
       note: (($("#social-note") || {}).value || "").trim()
