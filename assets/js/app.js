@@ -22,7 +22,7 @@
   /* 「기간별 트렌드」 일별 표는 최근 5일만 먼저 보여 주고, 6일 이상이면 버튼으로 전체를 펼친다(2026-11-29 v=78). */
   const STATS_TREND_STEP = 5;
   /* 화면·자산 버전 — index.html 의 ?v= 와 같게 맞춘다. 빌드 배지에 보여 캐시 여부를 바로 알 수 있게 한다. */
-  const BUILD = "v=79";
+  const BUILD = "v=80";
   /* 개인 재무(여조원 님 전용) — 로그인한 운영자에게만 헤더 오른쪽 ‘💰 개인 재무’ 버튼으로 연다(v=52: 사이트별 탭 정리로 탭 줄에서는 빠짐).
      자료는 공개 정적 파일이 아니라 복지모아 서버(/api/admin/personal-finance)에만 있고,
      로그인 토큰이 있어야 읽고 쓸 수 있다. finance.js 가 표·저장을 맡는다. */
@@ -872,6 +872,8 @@
     });
     // 📊 통계 카드 순서 — ↑ / ↓ 버튼을 붙이고 이 브라우저에 저장된 순서를 되살린다.
     initStatsOrder();
+    // 카드 접기/펼치기(v=80) — 💰 개인 재무·📊 통계 카드마다 머리 오른쪽에 ‘▾ 접기’ 버튼. 접힘 상태는 이 브라우저에 저장.
+    initCardCollapse();
     // 일별/월별/연도별 트렌드 전환 — 일별은 응답에 실려 오고, 기간(14/30/90)을 바꿀 때만 다시 부른다.
     const statsTrendMode = $("#stats-trend-mode");
     if (statsTrendMode) statsTrendMode.addEventListener("click", (event) => {
@@ -3609,6 +3611,275 @@
     panel.addEventListener("click", onStatsOrderClick);
     const reset = $("#stats-order-reset");
     if (reset) reset.addEventListener("click", resetStatsOrder);
+  }
+
+  /* ───────────── 💰·📊 카드 접기/펼치기 (2026-11-29 v=80) ─────────────
+     `💰 개인 재무`와 `📊 통계`의 카드마다 머리 오른쪽 끝에 접기 버튼(▾ 접기)을 붙인다.
+     접으면 제목·개수(뱃지)·핵심 합계 한 줄만 남고 본문이 사라지며, 다시 누르면 그 자리에서 펼쳐진다.
+     접힘 상태는 localStorage(moa-admin.cards.collapsed)에만 저장한다 — 운영자 화면의 보기 방식이라
+     서버·사이트 설정과 섞지 않고, 통계는 포케모아·복지모아 어느 쪽에서 열어도 같은 접힘을 쓴다.
+     카드 안 합계는 서버 자료·호가로 계속 바뀌므로, 접힌 카드가 하나라도 있으면 MutationObserver 로
+     그 카드의 요약을 다시 읽어 항상 지금 값을 보여 준다. */
+  const COLLAPSE_LS = "moa-admin.cards.collapsed";
+  let collapseObserver = null;
+  let collapseObserverTimer = 0;
+
+  function collapseItems() {
+    const out = [];
+    statsCards().forEach((card) => {
+      const head = card.querySelector(".card-head");
+      if (!card.dataset.statsCard || !head) return;
+      out.push({ key: `stats:${card.dataset.statsCard}`, card: card, head: head });
+    });
+    const fin = document.getElementById("finance-root");
+    if (fin) {
+      $$(".fin-card[data-fin-card]", fin).forEach((card) => {
+        const head = card.querySelector(".fin-card-head");
+        if (!head || !card.dataset.finCard) return;
+        out.push({ key: `fin:${card.dataset.finCard}`, card: card, head: head });
+      });
+    }
+    return out;
+  }
+
+  function readCollapsed() {
+    try {
+      const raw = localStorage.getItem(COLLAPSE_LS);
+      if (!raw) return [];
+      const parsed = JSON.parse(raw);
+      return Array.isArray(parsed) ? parsed.filter((key) => typeof key === "string").slice(0, 60) : [];
+    } catch (err) { return []; }
+  }
+
+  function saveCollapsed(keys) {
+    try {
+      if (!keys.length) localStorage.removeItem(COLLAPSE_LS);
+      else localStorage.setItem(COLLAPSE_LS, JSON.stringify(keys));
+      return true;
+    } catch (err) { return false; }
+  }
+
+  function collapseTitle(item) {
+    if (item.key.indexOf("stats:") === 0) return statsCardTitle(item.card) || item.key.slice(6);
+    const h3 = item.head.querySelector("h3");
+    return (h3 && h3.textContent ? h3.textContent : "").replace(/\s+/g, " ").trim() || item.key.slice(4);
+  }
+
+  function collapseText(root, sel) {
+    const el = sel ? root.querySelector(sel) : root;
+    return el ? (el.textContent || "").replace(/\s+/g, " ").trim() : "";
+  }
+
+  /* ['라벨', '값'] 쌍을 ‘라벨 값 · 라벨 값’ 한 줄로 — 값이 빈 쌍은 버린다. */
+  function collapseJoin(pairs) {
+    return pairs.filter((pair) => pair && pair[1])
+      .map((pair) => (pair[0] ? `${pair[0]} ${pair[1]}` : pair[1])).join(" · ");
+  }
+
+  /* 접힌 카드 머리에 남길 핵심 한 줄 — 그 카드가 지금 보여 주는 합계·뱃지에서 읽는다. */
+  function collapseSummary(item) {
+    const card = item.card;
+    const bar = (sel) => {
+      const row = card.querySelector(`${sel} .bar-row`);
+      return row ? `${collapseText(row, ".bar-label")} ${collapseText(row, ".bar-value")}`.trim() : "";
+    };
+    const stat = (sel) => {
+      const node = card.querySelector(`${sel} .stat-card`);
+      if (!node) return "";
+      return `${collapseText(node, "span")} ${collapseText(node, "strong")}`.trim();
+    };
+    switch (item.key) {
+      case "stats:ga": return "GA4 속성 2곳 · 포켓몬카드모아 · 회사복지모아";
+      case "stats:filters": {
+        const site = { all: "전체 사이트", pokemoa: "포켓몬카드모아", bokjimoa: "회사복지모아" }[state.stats.site] || "전체 사이트";
+        const days = Number(state.stats.days) || 7;
+        return collapseJoin([[site, `${days}일`], ["", stat("#stats-summary")]]);
+      }
+      case "stats:trend": {
+        const mode = { daily: "일별", monthly: "월별", yearly: "연도별" }[state.stats.trend] || "월별";
+        const cells = Array.from(card.querySelectorAll("#stats-trend tbody tr td"));
+        const latest = cells.length >= 2 ? `${collapseText(cells[0])} 조회 ${collapseText(cells[1])}` : "";
+        return collapseJoin([[`${mode} 트렌드`, latest]]);
+      }
+      case "stats:social": {
+        const live = stat("#social-live-cards") || stat("#social-kpis");
+        const conn = collapseText(card, "#social-conn");
+        return collapseJoin([["", live], ["", conn && conn !== "불러오기 전" ? conn : ""]]);
+      }
+      case "stats:pages": {
+        const cells = Array.from(card.querySelectorAll("#stats-pages tbody tr td"));
+        return cells.length >= 3 ? `${collapseText(cells[0])} 조회 ${collapseText(cells[2])}`.trim() : "";
+      }
+      case "stats:referrer": return bar("#stats-referrers");
+      case "stats:device": return bar("#stats-devices");
+      case "stats:hour": {
+        /* 막대 title("14시 · 32건")에서 가장 큰 시간대를 찾아 한 줄로. */
+        let best = "";
+        let bestCount = 0;
+        Array.prototype.forEach.call(card.querySelectorAll("#stats-hourly .hour-col"), (col) => {
+          const title = col.getAttribute("title") || "";
+          const match = /(\d+)\s*건/.exec(title);
+          const count = match ? Number(match[1]) : 0;
+          if (count > bestCount) { bestCount = count; best = title.replace(" · ", " "); }
+        });
+        return best ? `가장 붐비는 때 ${best}` : "";
+      }
+      case "stats:age": return "GA4 인구통계 안내";
+      case "fin:report": return collapseJoin([
+        ["순자산", collapseText(card, "#fin-kpi-net")],
+        ["이달 수입−지출", collapseText(card, "#fin-kpi-flow")]
+      ]);
+      case "fin:fixed": return collapseJoin([
+        ["총합", collapseText(card, "#fin-fx-total")],
+        ["잔금", collapseText(card, "#fin-fx-unpaid")]
+      ]);
+      case "fin:income": return collapseJoin([["수입 합계", collapseText(card, "#fin-in-total")]]);
+      case "fin:cards": return collapseJoin([["카드 합계", collapseText(card, "#fin-cd-total")]]);
+      case "fin:overtime": return collapseJoin([["합계", collapseText(card, '[data-calc="ot:total"]')]]);
+      case "fin:debts": return collapseJoin([
+        ["잔금", collapseText(card, "#fin-dt-balance")],
+        ["월 이자", collapseText(card, "#fin-dt-interest")]
+      ]);
+      case "fin:assets": return collapseJoin([
+        ["자산", collapseText(card, "#fin-as-total")],
+        ["손익", collapseText(card, "#fin-as-pl")]
+      ]);
+      case "fin:stocks": return collapseJoin([
+        ["평가", collapseText(card, '[data-fin-sum="stocks:value"]')],
+        ["손익", collapseText(card, '[data-fin-sum="stocks:pl"]')]
+      ]);
+      case "fin:dcEtf": return collapseJoin([
+        ["평가", collapseText(card, '[data-fin-sum="dcEtf:value"]')],
+        ["손익", collapseText(card, '[data-fin-sum="dcEtf:pl"]')]
+      ]);
+      case "fin:nextCards": return collapseJoin([["예정액", collapseText(card, "#fin-nc-total")]]);
+      case "fin:dc": return collapseJoin([["적립 합계", collapseText(card, "#fin-dc-total")]]);
+      default: return "";
+    }
+  }
+
+  /* 카드마다 ‘요약칸 + 접기 버튼’ 한 벌을 머리 끝에 붙인다(이미 있으면 건드리지 않는다). */
+  function ensureCollapseControls() {
+    collapseItems().forEach((item) => {
+      if (item.head.querySelector("[data-collapse-toggle]")) return;
+      const summary = document.createElement("span");
+      summary.className = "cc-summary";
+      summary.setAttribute("aria-hidden", "true");
+      item.head.appendChild(summary);
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "cc-btn";
+      btn.dataset.collapseToggle = item.key;
+      btn.innerHTML = '<span class="cc-chev" aria-hidden="true">▾</span><span class="cc-text">접기</span>';
+      btn.setAttribute("aria-expanded", "true");
+      item.head.appendChild(btn);
+    });
+  }
+
+  /* ‘모두 펼치기 (N)’ — 접힌 카드가 있을 때만 보이고, 누르면 한 번에 펼친다. */
+  function syncCollapseAll(collapsed) {
+    const keys = Array.isArray(collapsed) ? collapsed : readCollapsed();
+    const count = collapseItems().filter((item) => keys.indexOf(item.key) >= 0).length;
+    $$("[data-collapse-expand]").forEach((btn) => {
+      btn.hidden = count === 0;
+      const label = `모두 펼치기 (${count})`;
+      if (btn.textContent !== label) btn.textContent = label;
+      btn.title = count ? `접어 둔 카드 ${count}개를 한 번에 펼칩니다.` : "";
+    });
+  }
+
+  function applyCollapse(collapsed) {
+    const items = collapseItems();
+    const known = items.map((item) => item.key);
+    const raw = Array.isArray(collapsed) ? collapsed : readCollapsed();
+    /* 이 화면에 없는 키(예전 판의 카드·잘못 저장된 값)는 버리고, 저장값도 함께 깨끗하게 둔다. */
+    const keys = raw.filter((key) => known.indexOf(key) >= 0);
+    if (keys.length !== raw.length && raw.length) saveCollapsed(keys);
+    items.forEach((item) => {
+      const on = keys.indexOf(item.key) >= 0;
+      item.card.classList.toggle("is-collapsed", on);
+      const title = collapseTitle(item);
+      const btn = item.head.querySelector("[data-collapse-toggle]");
+      if (btn) {
+        btn.setAttribute("aria-expanded", on ? "false" : "true");
+        btn.setAttribute("aria-label", `${title} 카드 ${on ? "펼치기" : "접기"}`);
+        btn.title = `${title} 카드를 ${on ? "펼칩니다" : "접습니다"}`;
+        const label = btn.querySelector(".cc-text");
+        if (label && label.textContent !== (on ? "펼치기" : "접기")) label.textContent = on ? "펼치기" : "접기";
+      }
+      const summary = item.head.querySelector(".cc-summary");
+      if (summary) {
+        const next = on ? collapseSummary(item) : "";
+        if (summary.textContent !== next) summary.textContent = next;
+      }
+    });
+    syncCollapseAll(keys);
+    watchCollapseSummaries(keys);
+  }
+
+  function toggleCollapse(key) {
+    const item = collapseItems().find((entry) => entry.key === key);
+    if (!item) return;
+    const keys = readCollapsed();
+    const at = keys.indexOf(key);
+    const on = at < 0;
+    if (on) keys.push(key);
+    else keys.splice(at, 1);
+    const saved = saveCollapsed(keys);
+    applyCollapse(keys);
+    if (!saved) toast("브라우저 저장소를 쓸 수 없어 이번 화면에서만 접힘이 유지됩니다.", true);
+  }
+
+  function expandAllCollapse() {
+    const keys = readCollapsed();
+    if (!keys.length) return;
+    saveCollapsed([]);
+    applyCollapse([]);
+    toast(`접어 둔 카드 ${keys.length}개를 모두 펼쳤습니다.`);
+  }
+
+  /* 접힌 카드의 합계가 서버 자료·호가·자동 저장으로 바뀌면 그 한 줄도 따라 바뀌게 한다.
+     요약칸에 같은 글자를 다시 쓰지 않으므로(값이 같으면 건너뜀) 관찰이 스스로 돌지 않는다. */
+  function watchCollapseSummaries(collapsed) {
+    if (collapseObserver) { collapseObserver.disconnect(); collapseObserver = null; }
+    if (!window.MutationObserver) return;
+    const keys = Array.isArray(collapsed) ? collapsed : readCollapsed();
+    if (!keys.length) return;
+    const targets = [statsPanel(), document.getElementById("finance-root")].filter(Boolean);
+    if (!targets.length) return;
+    collapseObserver = new MutationObserver(() => {
+      clearTimeout(collapseObserverTimer);
+      collapseObserverTimer = setTimeout(refreshCollapseSummaries, 160);
+    });
+    targets.forEach((target) => collapseObserver.observe(target, { childList: true, subtree: true, characterData: true }));
+  }
+
+  function refreshCollapseSummaries() {
+    const keys = readCollapsed();
+    collapseItems().forEach((item) => {
+      if (keys.indexOf(item.key) < 0) return;
+      const summary = item.head.querySelector(".cc-summary");
+      if (!summary) return;
+      const next = collapseSummary(item);
+      if (summary.textContent !== next) summary.textContent = next;
+    });
+    syncCollapseAll(keys);
+  }
+
+  function initCardCollapse() {
+    if (!document.getElementById("finance-root") && !statsPanel()) return;
+    ensureCollapseControls();
+    applyCollapse();
+    if (document.body.dataset.collapseBound === "1") return;   // 다시 로그인해도 한 번만 건다
+    document.body.dataset.collapseBound = "1";
+    document.addEventListener("click", (event) => {
+      const target = event.target;
+      if (!target || !target.closest) return;
+      const toggle = target.closest("[data-collapse-toggle]");
+      if (toggle) { event.preventDefault(); toggleCollapse(toggle.dataset.collapseToggle); return; }
+      const all = target.closest("[data-collapse-expand]");
+      if (all) { event.preventDefault(); expandAllCollapse(); }
+    });
   }
 
   /* ───────────── 📊 방문 통계 (2026-11-19) ─────────────
