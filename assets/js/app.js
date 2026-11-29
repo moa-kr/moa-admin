@@ -22,7 +22,7 @@
   /* 「기간별 트렌드」 일별 표는 최근 5일만 먼저 보여 주고, 6일 이상이면 버튼으로 전체를 펼친다(2026-11-29 v=78). */
   const STATS_TREND_STEP = 5;
   /* 화면·자산 버전 — index.html 의 ?v= 와 같게 맞춘다. 빌드 배지에 보여 캐시 여부를 바로 알 수 있게 한다. */
-  const BUILD = "v=81";
+  const BUILD = "v=82";
   /* 개인 재무(여조원 님 전용) — 로그인한 운영자에게만 헤더 오른쪽 ‘💰 개인 재무’ 버튼으로 연다(v=52: 사이트별 탭 정리로 탭 줄에서는 빠짐).
      자료는 공개 정적 파일이 아니라 복지모아 서버(/api/admin/personal-finance)에만 있고,
      로그인 토큰이 있어야 읽고 쓸 수 있다. finance.js 가 표·저장을 맡는다. */
@@ -3613,7 +3613,7 @@
     if (reset) reset.addEventListener("click", resetStatsOrder);
   }
 
-  /* ───────────── 💰·📊 카드 접기/펼치기 (2026-11-29 v=80~81) ─────────────
+  /* ───────────── 💰·📊 카드 접기/펼치기 (2026-11-29 v=80~82) ─────────────
      `💰 개인 재무`와 `📊 통계`의 카드마다 머리 오른쪽 끝에 접기 버튼(▾ 접기)을 붙인다.
      접으면 제목·개수(뱃지)·핵심 합계 한 줄만 남고 본문이 사라지며, 다시 누르면 그 자리에서 펼쳐진다.
      접힘 상태는 localStorage(moa-admin.cards.collapsed)에만 저장한다 — 운영자 화면의 보기 방식이라
@@ -3891,7 +3891,16 @@
       const toggle = target.closest("[data-collapse-toggle]");
       if (toggle) { event.preventDefault(); toggleCollapse(toggle.dataset.collapseToggle); return; }
       const all = target.closest("[data-collapse-expand]");
-      if (all) { event.preventDefault(); expandAllCollapse(all); }
+      if (all) { event.preventDefault(); expandAllCollapse(all); return; }
+      /* 접힌 카드는 머리 어디를 눌러도 펼쳐진다(v=82) — 폰에서 작은 화살표만 겨냥하지 않아도 된다.
+         머리 안의 다른 버튼·링크·입력칸을 누를 때는 그대로 둔다. */
+      const head = target.closest('.card.is-collapsed > .card-head, .fin-card.is-collapsed > .fin-card-head');
+      if (!head || target.closest("button, a, input, select, textarea, label, summary")) return;
+      const card = head.parentElement;
+      const key = card.dataset.statsCard ? `stats:${card.dataset.statsCard}` : card.dataset.finCard ? `fin:${card.dataset.finCard}` : "";
+      if (!key) return;
+      event.preventDefault();
+      toggleCollapse(key);
     });
   }
 

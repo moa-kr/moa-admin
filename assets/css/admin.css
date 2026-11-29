@@ -764,7 +764,9 @@ input::placeholder, textarea::placeholder { color: #a9b1c3; }
 [data-panel="stats"] .card.is-collapsed > .card-body,
 #finance-root .fin-card.is-collapsed > :not(.fin-card-head) { display: none !important; }
 [data-panel="stats"] .card.is-collapsed > .card-head,
-#finance-root .fin-card.is-collapsed > .fin-card-head { border-bottom: 0; }
+#finance-root .fin-card.is-collapsed > .fin-card-head { border-bottom: 0; cursor: pointer; }
+[data-panel="stats"] .card.is-collapsed > .card-head:hover,
+#finance-root .fin-card.is-collapsed > .fin-card-head:hover { background: #f7faff; border-radius: 13px; }
 /* 접힌 동안은 머리의 긴 안내·순서 버튼·카드 동작 버튼을 감춰 제목·합계만 남긴다. */
 [data-panel="stats"] .card.is-collapsed .card-head > .muted,
 [data-panel="stats"] .card.is-collapsed .stats-order,
