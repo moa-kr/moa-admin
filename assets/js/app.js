@@ -20,7 +20,7 @@
   /* 「페이지·탭별 체류시간」은 한 번에 5개씩 — 더보기·접기의 단위(2026-11-26 v=56). */
   const STATS_PAGES_STEP = 5;
   /* 화면·자산 버전 — index.html 의 ?v= 와 같게 맞춘다. 빌드 배지에 보여 캐시 여부를 바로 알 수 있게 한다. */
-  const BUILD = "v=72";
+  const BUILD = "v=73";
   /* 개인 재무(여조원 님 전용) — 로그인한 운영자에게만 헤더 오른쪽 ‘💰 개인 재무’ 버튼으로 연다(v=52: 사이트별 탭 정리로 탭 줄에서는 빠짐).
      자료는 공개 정적 파일이 아니라 복지모아 서버(/api/admin/personal-finance)에만 있고,
      로그인 토큰이 있어야 읽고 쓸 수 있다. finance.js 가 표·저장을 맡는다. */
@@ -1100,10 +1100,7 @@
     const attemptsClear = $("#attempts-clear");
     if (attemptsClear) attemptsClear.addEventListener("click", () => clearAttempts(attemptsClear));
     if (peopleUsers) {
-      peopleUsers.addEventListener("click", (event) => {
-        const btn = event.target.closest("button[data-domain-action]");
-        if (btn) confirmCompanyDomain(Number(btn.dataset.id), btn.dataset.domainAction, btn);
-      });
+      peopleUsers.addEventListener("click", handlePeopleUsersClick);
     }
     $$("[data-moderate]").forEach((btn) => {
       btn.addEventListener("click", () => moderatePeople(btn.dataset.moderate));
@@ -2660,6 +2657,45 @@
     }
   }
 
+  /* 미인증 회원 ‘수동 승인’ (2026-11-29 v=73) — 회사 메일이 막혀 인증 링크를 받지 못한 회원을
+     운영자가 명함 5장으로 확인한 뒤 바로 가입 승인한다(사용자에게 매번 확인하지 않는다).
+     이미 인증된 회원에게는 버튼이 붙지 않고, 같은 회원에게 다시 눌러도 서버가 상태를 그대로 둔다. */
+  async function approveUserManually(id, email, button) {
+    if (!id) return;
+    const who = email || `#${id}`;
+    if (!window.confirm(`‘${who}’ 회원을 수동으로 가입 승인할까요?\n명함 5장으로 재직을 확인한 뒤 누르면, 이메일 인증 없이 바로 로그인할 수 있게 됩니다.`)) return;
+    const label = button ? button.textContent : "";
+    if (button) { button.disabled = true; button.textContent = "승인 중…"; }
+    const noteInput = $("#people-reason");
+    const reason = noteInput ? noteInput.value.trim() : "";
+    const res = await apiRequest(`/api/admin/users/${id}/verify`, {
+      method: "POST",
+      json: true,
+      body: JSON.stringify(reason ? { reason } : {})
+    });
+    if (button) { button.disabled = false; button.textContent = label; }
+    if (!res.ok) { toast(res.error || "가입 승인을 처리하지 못했습니다.", true); return; }
+    const data = res.data || {};
+    const user = data.user || {};
+    if (data.alreadyVerified) {
+      toast(`${user.email || who} 회원은 이미 인증이 완료된 회원입니다.`);
+    } else {
+      toast(`가입 승인 완료 — ${user.email || who} 회원이 이제 로그인할 수 있습니다.`);
+      addLog(`회원 수동 가입 승인 — ${user.email || `#${id}`}`);
+    }
+    await loadPeople();
+  }
+
+  function handlePeopleUsersClick(event) {
+    const verifyBtn = event.target.closest("button[data-verify-action]");
+    if (verifyBtn) {
+      approveUserManually(Number(verifyBtn.dataset.id), verifyBtn.dataset.email, verifyBtn);
+      return;
+    }
+    const domainBtn = event.target.closest("button[data-domain-action]");
+    if (domainBtn) confirmCompanyDomain(Number(domainBtn.dataset.id), domainBtn.dataset.domainAction, domainBtn);
+  }
+
   function handlePeopleUsersChange(event) {
     const box = event.target.closest("input.people-check");
     if (!box) return;
@@ -2960,7 +2996,7 @@
           <td class="pick"><input type="checkbox" class="people-check" data-id="${id}"${picked.includes(id) ? " checked" : ""} aria-label="${esc(row.email)} 선택"></td>
           <td><b>${esc(row.email)}</b>${id ? `<span class="cell-sub">#${id}</span>` : ""}</td>
           <td>${esc(row.company || "-")}</td>
-          <td>${row.verified ? '<span class="badge new">인증</span>' : '<span class="badge">미인증</span>'}</td>
+          <td>${row.verified ? '<span class="badge new">인증</span>' : `<span class="badge">미인증</span><span class="cell-sub"><button type="button" class="btn btn-sm btn-ghost" data-verify-action="approve" data-id="${id}" data-email="${esc(row.email)}" title="명함 5장으로 재직을 확인했으면 누르세요 — 이메일 인증 없이 바로 가입 승인됩니다">✓ 수동 승인</button></span>`}</td>
           <td>${row.kakaoLinked ? `<span class="badge read">연동</span>${row.kakaoNickname ? `<span class="cell-sub">${esc(row.kakaoNickname)}</span>` : ""}` : "<span class=\"muted\">—</span>"}</td>
           <td>${statusCell}${domainCell}</td>
           <td>${esc(fmtDateTime(row.createdAt))}</td>
