@@ -22,7 +22,7 @@
   /* 「기간별 트렌드」 일별 표는 최근 5일만 먼저 보여 주고, 6일 이상이면 버튼으로 전체를 펼친다(2026-11-29 v=78). */
   const STATS_TREND_STEP = 5;
   /* 화면·자산 버전 — index.html 의 ?v= 와 같게 맞춘다. 빌드 배지에 보여 캐시 여부를 바로 알 수 있게 한다. */
-  const BUILD = "v=80";
+  const BUILD = "v=81";
   /* 개인 재무(여조원 님 전용) — 로그인한 운영자에게만 헤더 오른쪽 ‘💰 개인 재무’ 버튼으로 연다(v=52: 사이트별 탭 정리로 탭 줄에서는 빠짐).
      자료는 공개 정적 파일이 아니라 복지모아 서버(/api/admin/personal-finance)에만 있고,
      로그인 토큰이 있어야 읽고 쓸 수 있다. finance.js 가 표·저장을 맡는다. */
@@ -3613,7 +3613,7 @@
     if (reset) reset.addEventListener("click", resetStatsOrder);
   }
 
-  /* ───────────── 💰·📊 카드 접기/펼치기 (2026-11-29 v=80) ─────────────
+  /* ───────────── 💰·📊 카드 접기/펼치기 (2026-11-29 v=80~81) ─────────────
      `💰 개인 재무`와 `📊 통계`의 카드마다 머리 오른쪽 끝에 접기 버튼(▾ 접기)을 붙인다.
      접으면 제목·개수(뱃지)·핵심 합계 한 줄만 남고 본문이 사라지며, 다시 누르면 그 자리에서 펼쳐진다.
      접힘 상태는 localStorage(moa-admin.cards.collapsed)에만 저장한다 — 운영자 화면의 보기 방식이라
@@ -3689,7 +3689,7 @@
       return `${collapseText(node, "span")} ${collapseText(node, "strong")}`.trim();
     };
     switch (item.key) {
-      case "stats:ga": return "GA4 속성 2곳 · 포켓몬카드모아 · 회사복지모아";
+      case "stats:ga": return "GA4 속성 2곳";
       case "stats:filters": {
         const site = { all: "전체 사이트", pokemoa: "포켓몬카드모아", bokjimoa: "회사복지모아" }[state.stats.site] || "전체 사이트";
         const days = Number(state.stats.days) || 7;
@@ -3776,15 +3776,25 @@
     });
   }
 
-  /* ‘모두 펼치기 (N)’ — 접힌 카드가 있을 때만 보이고, 누르면 한 번에 펼친다. */
+  /* ‘모두 펼치기 (N)’ — 접힌 카드가 있을 때만 보이고, 누르면 한 번에 펼친다.
+     통계 버튼은 통계 카드만, 재무 버튼은 재무 카드만 센다(다른 화면의 접힘은 세지 않는다). */
+  function collapseScopeOf(btn) {
+    if (!btn || !btn.closest) return "";
+    if (btn.closest('[data-panel="stats"]')) return "stats:";
+    if (btn.closest("#finance-root")) return "fin:";
+    return "";
+  }
+
   function syncCollapseAll(collapsed) {
     const keys = Array.isArray(collapsed) ? collapsed : readCollapsed();
-    const count = collapseItems().filter((item) => keys.indexOf(item.key) >= 0).length;
+    const known = collapseItems().map((item) => item.key);
     $$("[data-collapse-expand]").forEach((btn) => {
+      const scope = collapseScopeOf(btn);
+      const count = keys.filter((key) => known.indexOf(key) >= 0 && (!scope || key.indexOf(scope) === 0)).length;
       btn.hidden = count === 0;
       const label = `모두 펼치기 (${count})`;
       if (btn.textContent !== label) btn.textContent = label;
-      btn.title = count ? `접어 둔 카드 ${count}개를 한 번에 펼칩니다.` : "";
+      btn.title = count ? `접어 둔 ${scope === "fin:" ? "재무" : scope === "stats:" ? "통계" : ""} 카드 ${count}개를 한 번에 펼칩니다.` : "";
     });
   }
 
@@ -3830,12 +3840,15 @@
     if (!saved) toast("브라우저 저장소를 쓸 수 없어 이번 화면에서만 접힘이 유지됩니다.", true);
   }
 
-  function expandAllCollapse() {
+  function expandAllCollapse(btn) {
+    const scope = collapseScopeOf(btn);
     const keys = readCollapsed();
-    if (!keys.length) return;
-    saveCollapsed([]);
-    applyCollapse([]);
-    toast(`접어 둔 카드 ${keys.length}개를 모두 펼쳤습니다.`);
+    const mine = keys.filter((key) => !scope || key.indexOf(scope) === 0);
+    if (!mine.length) return;
+    saveCollapsed(keys.filter((key) => mine.indexOf(key) < 0));
+    applyCollapse();
+    const where = scope === "fin:" ? "재무 카드" : scope === "stats:" ? "통계 카드" : "카드";
+    toast(mine.length === 1 ? `접어 둔 ${where} 1개를 펼쳤습니다.` : `접어 둔 ${where} ${mine.length}개를 모두 펼쳤습니다.`);
   }
 
   /* 접힌 카드의 합계가 서버 자료·호가·자동 저장으로 바뀌면 그 한 줄도 따라 바뀌게 한다.
@@ -3878,7 +3891,7 @@
       const toggle = target.closest("[data-collapse-toggle]");
       if (toggle) { event.preventDefault(); toggleCollapse(toggle.dataset.collapseToggle); return; }
       const all = target.closest("[data-collapse-expand]");
-      if (all) { event.preventDefault(); expandAllCollapse(); }
+      if (all) { event.preventDefault(); expandAllCollapse(all); }
     });
   }
 

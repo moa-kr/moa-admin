@@ -228,6 +228,12 @@
 /* ───────── 3열 · 2열 배치 ───────── */
 #finance-root .fin-grid3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
 #finance-root .fin-grid2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+/* 3열 카드는 폭이 좀아(약 370px) 제목·개수·안내·접기 버튼이 한 줄에 못 들어가 머리가 두 줄로
+   접혔다(v=80 에서 확인). 좁은 카드만 한 줄로 고정하고 긴 안내는 ‘…’로 줄인다 — 접기 버튼은 늘 오른쪽 끝. */
+#finance-root .fin-grid3 .fin-card-head { flex-wrap: nowrap; }
+#finance-root .fin-grid3 .fin-card-head > .hint {
+  min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
+}
 
 /* ───────── 초과근로 · DC ───────── */
 #finance-root .ot-label { font-size: 12.5px; color: #334155; font-weight: 700; }
