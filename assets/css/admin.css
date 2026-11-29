@@ -763,7 +763,7 @@ input::placeholder, textarea::placeholder { color: #a9b1c3; }
 /* 화면 맨 위 설명글(v=83) — 제목 옆 작은 ‘설명 접기’ 버튼으로 그 문단만 접는다(카드와 같은 저장값). */
 .panel-title-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .panel-title-row h2 { margin: 0; }
-.panel-title-row .cc-btn { margin-left: auto; }
+.panel-title-row .cc-btn { margin-left: 0; }
 .panel-head > p.is-collapsed { display: none !important; }
 
 /* 접힘 — 본문을 감추고 머리 아래 구분선을 없앤다. */
