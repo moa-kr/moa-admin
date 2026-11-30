@@ -21,8 +21,21 @@
   const STATS_PAGES_STEP = 5;
   /* 「기간별 트렌드」 일별 표는 최근 5일만 먼저 보여 주고, 6일 이상이면 버튼으로 전체를 펼친다(2026-11-29 v=78). */
   const STATS_TREND_STEP = 5;
-  /* 화면·자산 버전 — index.html 의 ?v= 와 같게 맞춘다. 빌드 배지에 보여 캐시 여부를 바로 알 수 있게 한다. */
-  const BUILD = "v=87";
+  /* 화면·자산 버전 — index.html 의 ?v= 와 같게 맞춘다. 빌드 배지에 보여 캐시 여부를 바로 알 수 있게 한다.
+     손으로 적어 두면 배포할 때 빠뜨리기 쉽고, 실제로 v=88 을 배포하면서 여기가 v=87 로 남아
+     화면이 스스로 ‘예전 판’이라고 말했다 — 그래서 새 판 비교가 늘 ‘새 판이 있다’가 되고,
+     저절로 새로고침되며 보던 자리가 맨 위로 튀었다(2026-11-30 수정).
+     이제 자기 스크립트 주소의 ?v= 를 그대로 읽어 index.html 과 어긋나지 않는다. */
+  const BUILD = (function () {
+    try {
+      const src = (document.currentScript && document.currentScript.src) || "";
+      const m = /[?&]v=(\d+)/.exec(src);
+      if (m) return `v=${m[1]}`;
+    } catch (err) { /* 무시 */ }
+    const chip = document.getElementById("build-chip");
+    const m2 = /v=(\d+)/.exec((chip && chip.textContent) || "");
+    return m2 ? `v=${m2[1]}` : "v=89";
+  })();
   /* 개인 재무(여조원 님 전용) — 로그인한 운영자에게만 헤더 오른쪽 ‘💰 개인 재무’ 버튼으로 연다(v=52: 사이트별 탭 정리로 탭 줄에서는 빠짐).
      자료는 공개 정적 파일이 아니라 복지모아 서버(/api/admin/personal-finance)에만 있고,
      로그인 토큰이 있어야 읽고 쓸 수 있다. finance.js 가 표·저장을 맡는다. */
@@ -51,6 +64,17 @@
 
   /* ───────────── 공통 유틸 ───────────── */
   function clone(obj) { return JSON.parse(JSON.stringify(obj)); }
+  /* 표·카드 내용을 다시 그릴 때 — 지금 화면과 같은 HTML 이면 DOM 을 건드리지 않는다.
+     같은 내용으로 innerHTML 을 다시 꽂으면 포커스·가로 스크롤 위치가 날아가고, 위쪽 높이가
+     달라지면 보던 자리가 흔들린다(2026-11-30 가입자·글 목록 수정). */
+  function setHtml(el, html) {
+    if (!el) return;
+    const next = String(html == null ? "" : html);
+    if (el.__moaHtml === next) return;
+    el.__moaHtml = next;
+    el.innerHTML = next;
+  }
+
   function esc(value) {
     return String(value == null ? "" : value)
       .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
@@ -790,6 +814,7 @@
     if (tabId === FINANCE_TAB && !signedIn()) tabId = "notice";
     // 👥 가입자·글은 복지모아 자료다 — 포케모아에서는 숨겨 둔 탭이라 열지 않는다.
     if (tabId === "people" && state.site !== "bokjimoa") tabId = "notice";
+    const changed = state.tab !== tabId;
     state.tab = tabId;
     saveUi();
     applyTab();
@@ -801,7 +826,9 @@
       renderRelayCard();
       if (state.site === "pokemoa") checkRelay(true);
     }
-    window.scrollTo({ top: 0, behavior: "smooth" });
+    /* 이미 보고 있는 탭을 다시 눌렀을 때는 맨 위로 올라가지 않는다 —
+       가입자 목록을 내려 보다가 같은 탭을 눌러도 보던 자리를 지킨다(2026-11-30). */
+    if (changed) window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
   /* ───────────── 입력 바인딩 ───────────── */
@@ -3000,8 +3027,8 @@
     const tbody = table.querySelector("tbody");
     const data = state.attempts.data;
     if (!data) {
-      if (summary) { summary.hidden = true; summary.innerHTML = ""; }
-      if (tbody) tbody.innerHTML = `<tr><td colspan="5" class="muted small">${esc(state.attempts.error || "‘새로고침’을 눌러 불러와 주세요.")}</td></tr>`;
+      if (summary) { summary.hidden = true; summary.innerHTML = ""; summary.__moaHtml = ""; }
+      if (tbody) setHtml(tbody, `<tr><td colspan="5" class="muted small">${esc(state.attempts.error || "‘새로고침’을 눌러 불러와 주세요.")}</td></tr>`);
       return;
     }
     const c = data.counts || {};
@@ -3013,17 +3040,17 @@
         { label: "차단", value: c.blocked || 0, sub: "규칙에 걸림" },
         { label: "오류", value: c.error || 0, sub: "서버·메일 오류" }
       ];
-      summary.innerHTML = cards.map((card) => `
+      setHtml(summary, cards.map((card) => `
         <div class="stat-card">
           <span>${esc(card.label)}</span>
           <strong>${esc(fmtCount(card.value))}</strong>
           <em>${esc(card.sub)}</em>
-        </div>`).join("");
+        </div>`).join(""));
       summary.hidden = false;
     }
     const rows = data.attempts || [];
     if (!tbody) return;
-    tbody.innerHTML = rows.length
+    setHtml(tbody, rows.length
       ? rows.map((row) => {
         const meta = ATTEMPT_LABELS[row.result] || { text: row.result || "-", badge: "" };
         return `
@@ -3035,7 +3062,7 @@
           <td>${esc(fmtDateTime(row.createdAt))}</td>
         </tr>`;
       }).join("")
-      : `<tr><td colspan="5" class="muted small">${state.attempts.filter ? "이 결과에 해당하는 시도가 없습니다." : "아직 가입 시도 기록이 없습니다."}</td></tr>`;
+      : `<tr><td colspan="5" class="muted small">${state.attempts.filter ? "이 결과에 해당하는 시도가 없습니다." : "아직 가입 시도 기록이 없습니다."}</td></tr>`);
   }
 
   /* ‘도메인 확인 대기’ 회원을 확인(verified) 또는 되돌리기(pending) 처리한다. */
@@ -3202,16 +3229,17 @@
     const s = state.people.subs;
 
     if (u) {
-      summary.innerHTML = peopleCards().map((card) => `
+      setHtml(summary, peopleCards().map((card) => `
         <div class="stat-card">
           <span>${esc(card.label)}</span>
           <strong>${esc(fmtCount(card.value))}</strong>
           <em>${esc(card.sub)}</em>
-        </div>`).join("");
+        </div>`).join(""));
       summary.hidden = false;
     } else {
       summary.hidden = true;
       summary.innerHTML = "";
+      summary.__moaHtml = "";
     }
 
     const usersTbody = $("#people-users tbody");
@@ -3223,9 +3251,9 @@
 
     if (!u || !s) {
       const note = state.people.error ? esc(state.people.error) : (signedIn() ? "‘새로고침’을 눌러 불러와 주세요." : "아이디로 로그인하면 불러옵니다.");
-      usersTbody.innerHTML = `<tr><td colspan="7" class="muted small">${note}</td></tr>`;
-      itemsTbody.innerHTML = `<tr><td colspan="7" class="muted small">${note}</td></tr>`;
-      tipsTbody.innerHTML = `<tr><td colspan="4" class="muted small">${note}</td></tr>`;
+      setHtml(usersTbody, `<tr><td colspan="7" class="muted small">${note}</td></tr>`);
+      setHtml(itemsTbody, `<tr><td colspan="7" class="muted small">${note}</td></tr>`);
+      setHtml(tipsTbody, `<tr><td colspan="4" class="muted small">${note}</td></tr>`);
       [usersCount, itemsCount, tipsCount].forEach((el) => { if (el) el.textContent = ""; });
       syncPeopleSelectionUi();
       renderCompanyStats();
@@ -3241,7 +3269,7 @@
       ? `${fmtCount(users.length)} / ${fmtCount(u.total)}명`
       : `${fmtCount(u.total)}명 (최근 ${fmtCount(allUsers.length)}명 표시)`;
     const picked = peopleSelection();
-    usersTbody.innerHTML = users.length
+    setHtml(usersTbody, users.length
       ? users.map((row) => {
         const id = Number(row.id);
         const statusCell = row.status === "banned"
@@ -3265,12 +3293,12 @@
           <td class="row-actions"><button type="button" class="btn btn-sm btn-danger" data-delete-user="${id}" data-email="${esc(row.email)}" title="이 회원을 계정째 지웁니다(남긴 글·댓글은 작성자 표시만 비워집니다)">🗑️ 삭제</button></td>
         </tr>`;
       }).join("")
-      : `<tr><td colspan="8" class="muted small">${needle ? "조건에 맞는 가입자가 없습니다." : "아직 가입자가 없습니다."}</td></tr>`;
+      : `<tr><td colspan="8" class="muted small">${needle ? "조건에 맞는 가입자가 없습니다." : "아직 가입자가 없습니다."}</td></tr>`);
     syncPeopleSelectionUi();
 
     const items = s.items || [];
     if (itemsCount) itemsCount.textContent = `${fmtCount(s.itemTotal)}건`;
-    itemsTbody.innerHTML = items.length
+    setHtml(itemsTbody, items.length
       ? items.map((row) => {
         const id = Number(row.id);
         const flagCell = `${row.isVerified ? '<span class="badge new">✓ 검증</span>' : '<span class="badge">미검증</span>'}${row.isHidden ? '<span class="badge done">숨김</span>' : ""}`;
@@ -3289,7 +3317,7 @@
           <td>${esc(fmtDateTime(row.createdAt))}</td>
         </tr>`;
       }).join("")
-      : '<tr><td colspan="7" class="muted small">사용자가 직접 올린 복지 정보가 아직 없습니다.</td></tr>';
+      : '<tr><td colspan="7" class="muted small">사용자가 직접 올린 복지 정보가 아직 없습니다.</td></tr>');
     const itemsNote = $("#people-items-note");
     if (itemsNote) {
       const systemCount = Number(s.systemItemTotal) || 0;
@@ -3301,7 +3329,7 @@
 
     const tips = s.tips || [];
     if (tipsCount) tipsCount.textContent = `${fmtCount(s.tipTotal)}건`;
-    tipsTbody.innerHTML = tips.length
+    setHtml(tipsTbody, tips.length
       ? tips.map((row) => `
         <tr>
           <td>${esc(row.body || "")}</td>
@@ -3309,7 +3337,7 @@
           <td>${row.authorEmail ? esc(row.authorEmail) : "<span class=\"muted\">작성자 없음</span>"}${row.authorCompany ? `<span class="cell-sub">${esc(row.authorCompany)}</span>` : ""}</td>
           <td>${esc(fmtDateTime(row.createdAt))}</td>
         </tr>`).join("")
-      : '<tr><td colspan="4" class="muted small">한 줄 팁이 아직 없습니다.</td></tr>';
+      : '<tr><td colspan="4" class="muted small">한 줄 팁이 아직 없습니다.</td></tr>');
 
     renderCompanyStats();
   }
@@ -3337,6 +3365,7 @@
     if (!r.data) {
       const note = r.error ? esc(r.error) : (signedIn() ? "‘새로고침’을 눌러 불러와 주세요." : "아이디로 로그인하면 불러옵니다.");
       body.innerHTML = `<tr><td colspan="7" class="muted small">${note}</td></tr>`;
+      body.__moaHtml = body.innerHTML;
       if (count) count.textContent = "";
       if (badges) badges.innerHTML = "";
       return;
@@ -3356,7 +3385,7 @@
         ? `신고 ${fmtCount(list.length)}건을 보여 줍니다. 신고된 글은 이미 사이트에서 임시 숨김 상태입니다.`
         : (r.filter ? "이 상태의 신고가 없습니다." : "접수된 신고가 없습니다. 신고가 들어오면 여기에 바로 나옵니다.");
     }
-    body.innerHTML = list.length
+    setHtml(body, list.length
       ? list.map((row) => {
         const status = REPORT_STATUS_LABELS[row.status] || REPORT_STATUS_LABELS.pending;
         const title = row.title || (row.body ? String(row.body).slice(0, 40) : `#${row.targetId}`);
@@ -3381,7 +3410,7 @@
           <td class="row-actions">${actions}${keep}</td>
         </tr>`;
       }).join("")
-      : `<tr><td colspan="7" class="muted small">${r.filter ? "이 상태의 신고가 없습니다." : "아직 접수된 신고가 없습니다."}</td></tr>`;
+      : `<tr><td colspan="7" class="muted small">${r.filter ? "이 상태의 신고가 없습니다." : "아직 접수된 신고가 없습니다."}</td></tr>`);
   }
 
   async function loadReports() {
