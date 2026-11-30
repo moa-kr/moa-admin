@@ -239,8 +239,8 @@
 
 | 메서드 | 경로 | 헤더 | 설명 |
 | --- | --- | --- | --- |
-| GET | `https://bokjimoa.onrender.com/api/admin/inquiries?limit=100&status=` | `x-sync-key` | 문의 목록 + `byStatus` |
-| DELETE | `https://bokjimoa.onrender.com/api/admin/inquiries/:id` | `x-sync-key` | 문의 삭제 |
+| GET | `https://bokjimoa.com/api/admin/inquiries?limit=100&status=` | `x-sync-key` | 문의 목록 + `byStatus` |
+| DELETE | `https://bokjimoa.com/api/admin/inquiries/:id` | `x-sync-key` | 문의 삭제 |
 
 브라우저에서 부르려면 서버가 `https://moa-kr.github.io` 출처를 허용해야 합니다. 2026-11-18 배포(v0.12.1)부터 서버가 `/api/admin/*` 에서만 아래를 허용합니다(그 밖의 경로는 그대로 막힘).
 

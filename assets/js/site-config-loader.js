@@ -852,7 +852,7 @@
      - 어드민 미리보기(iframe·?moa_preview=)와 localhost 테스트는 보내지 않습니다.
      - 같은 화면을 다시 보는 경우(탭 숨김 → 복귀)는 체류만 더하고 조회수로 세지 않습니다. */
   const TRACK = {
-    endpoint: "https://bokjimoa.onrender.com/api/analytics/collect",
+    endpoint: "https://bokjimoa.com/api/analytics/collect",
     sessionKey: "moa:analytics:sid",
     maxDuration: 1800,
     tabSelector: "[data-tab],[data-nav]"

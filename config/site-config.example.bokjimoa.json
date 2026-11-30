@@ -52,7 +52,7 @@
   "banner": {
     "enabled": false,
     "text": "2026년 임단협 현황을 회사별로 업데이트했어요.",
-    "linkUrl": "https://bokjimoa.onrender.com/#/home",
+    "linkUrl": "https://bokjimoa.com/#/home",
     "linkLabel": "확인하기",
     "style": "info",
     "updatedAt": null

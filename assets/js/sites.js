@@ -681,7 +681,7 @@
     banner: {
       enabled: false,
       text: "30th CELEBRATION 정가 구매처를 새로 정리했어요.",
-      linkUrl: "https://moa-kr.github.io/pokemoa/#home",
+      linkUrl: "https://pokemoa.co.kr/#home",
       linkLabel: "구매처 보기",
       style: "info",
       updatedAt: null
@@ -738,7 +738,7 @@
     banner: {
       enabled: false,
       text: "2026년 임단협 현황을 회사별로 업데이트했어요.",
-      linkUrl: "https://bokjimoa.onrender.com/#/home",
+      linkUrl: "https://bokjimoa.com/#/home",
       linkLabel: "확인하기",
       style: "info",
       updatedAt: null
@@ -774,7 +774,7 @@
       repo: "moa-kr/pokemoa",
       branch: "main",
       path: "assets/config/site-config.json",
-      liveUrl: "https://moa-kr.github.io/pokemoa/",
+      liveUrl: "https://pokemoa.co.kr/",
       deployKind: "GitHub Pages",
       deployEta: "30초 ~ 1분",
       defaults: POKEMOA,
@@ -800,7 +800,7 @@
       repo: "moa-kr/bokjinabi",
       branch: "main",
       path: "public/config/site-config.json",
-      liveUrl: "https://bokjimoa.onrender.com/",
+      liveUrl: "https://bokjimoa.com/",
       deployKind: "Render (자동 배포)",
       deployEta: "1 ~ 2분",
       defaults: BOKJIMOA,
@@ -820,5 +820,5 @@
   });
 
   window.MOA_SITES = { pokemoa: POKEMOA_SITE, bokjimoa: BOKJIMOA_SITE };
-  window.MOA_ADMIN_API = "https://bokjimoa.onrender.com";
+  window.MOA_ADMIN_API = "https://bokjimoa.com";
 })();

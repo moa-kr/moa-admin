@@ -29,8 +29,8 @@
   const FINANCE_TAB = "finance";
   /* 실제 미리보기(iframe)를 띄울 사이트별 출처 — postMessage 대상·허용 검사에 쓴다. */
   const PREVIEW_ORIGIN = {
-    pokemoa: "https://moa-kr.github.io",
-    bokjimoa: "https://bokjimoa.onrender.com"
+    pokemoa: "https://pokemoa.co.kr",
+    bokjimoa: "https://bokjimoa.com"
   };
   const PREVIEW_READY_MS = 12000;   // 이만큼 응답이 없으면 ‘느림 + 재시도’ 안내
   const PREVIEW_FAIL_MS = 28000;    // 이만큼이면 임베드 거부로 보고 오류 안내
@@ -409,7 +409,7 @@
   }
 
   /* ───────────── 모아 어드민 서버(아이디·비번 로그인) ─────────────
-     로그인은 bokjimoa.onrender.com 이 대조하고 HMAC 서명 토큰만 돌려준다. 토큰·브라우저
+     로그인은 bokjimoa.com 이 대조하고 HMAC 서명 토큰만 돌려준다. 토큰·브라우저
      관리자 키로 /api/admin/* 를 부르므로, GitHub 토큰(PAT)은 예비 경로로만 남긴다. */
   function apiHeaders(extra) {
     const session = state.session || {};
@@ -2386,7 +2386,7 @@
       items.push(["info", "데모 모드 — 실제 커밋은 하지 않습니다."]);
     } else if (session.mode === "idpw") {
       items.push(["ok", `${esc(session.login)} 아이디로 로그인됨 (복지모아 서버 프록시)`]);
-      items.push(["ok", "저장·불러오기: bokjimoa.onrender.com 서버가 대신 커밋합니다"]);
+      items.push(["ok", "저장·불러오기: bokjimoa.com 서버가 대신 커밋합니다"]);
       items.push(["ok", "문의 조회·삭제: 아이디 로그인 토큰으로 연결됩니다"]);
     } else if (session.mode === "live") {
       items.push(["ok", `GitHub @${esc(session.login)} 토큰 확인됨`]);
