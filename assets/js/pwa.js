@@ -96,6 +96,7 @@
   var TOAST_GAP_MS = 5 * 60 * 1000;  // 같은 안내를 너무 자주 띄우지 않는다
   var QUIET_MS = 2500;               // 마지막 스크롤·터치 뒤 이만큼 조용해야 새로고침한다
   var KEEP_TTL_MS = 120 * 1000;      // 되돌릴 스크롤 위치의 유효 시간
+  var RETRY_STUCK_MS = 10 * 60 * 1000; // 새로고침했는데도 옛 화면이면 이만큼 지나야 한 번 더
   var checking = false;
   var reloading = false;
   var lastToastAt = 0;
@@ -155,9 +156,11 @@
       if (Math.abs((window.scrollY || 0) - target) > 2) {
         try { window.scrollTo(0, target); } catch (err) { /* 무시 */ }
       }
+      /* 목표 지점에 닿았으면 끝. 아직 문서가 짧으면(자료를 불러오는 중) 조금씩 더 기다린다. */
+      if (max >= restoreWanted) { restoreWanted = 0; return; }
       tries += 1;
-      if (tries >= 8) { restoreWanted = 0; return; }
-      setTimeout(attempt, tries < 4 ? 120 : 400);
+      if (tries >= 25) { restoreWanted = 0; return; }
+      setTimeout(attempt, tries < 6 ? 150 : 400);
     })();
   }
   var lastInputAt = 0;
@@ -224,7 +227,18 @@
         /* 같은 판으로 이미 한 번 새로고침했는데도 화면이 그대로면(서비스 워커가 예전 화면을
            돌려주는 중) **다시 새로고침하지 않는다** — 그게 화면을 계속 맨 위로 튀게 했다.
            대신 안내만 남기고, 새 화면을 받으면 새로고침 한 번으로 정리된다. */
-        if (tried >= latest) { if (!quiet) sayNewVersion(latest, true, true); return; }
+        if (tried >= latest) {
+          var lastTryAt = Number((localGet(ATTEMPT_KEY) || {}).at) || 0;
+          /* 10분이 지나도 화면이 그대로면 그때 한 번 더 시도한다(오래 남은 캐시가 풀렸을 수 있으므로). */
+          if (lastTryAt && Date.now() - lastTryAt > RETRY_STUCK_MS) {
+            localSet(ATTEMPT_KEY, { version: latest, at: Date.now() });
+            store(RELOAD_KEY, null);
+            triedFromUrl = 0;
+          } else {
+            if (!quiet) sayNewVersion(latest, true, true);
+            return;
+          }
+        }
         var dirty = unsavedWork();
         if (dirty) { if (!quiet) sayNewVersion(latest, true); return; }
         if (document.hidden) return;  // 백그라운드에서는 다음에 보일 때
