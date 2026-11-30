@@ -22,7 +22,7 @@
   /* 「기간별 트렌드」 일별 표는 최근 5일만 먼저 보여 주고, 6일 이상이면 버튼으로 전체를 펼친다(2026-11-29 v=78). */
   const STATS_TREND_STEP = 5;
   /* 화면·자산 버전 — index.html 의 ?v= 와 같게 맞춘다. 빌드 배지에 보여 캐시 여부를 바로 알 수 있게 한다. */
-  const BUILD = "v=84";
+  const BUILD = "v=85";
   /* 개인 재무(여조원 님 전용) — 로그인한 운영자에게만 헤더 오른쪽 ‘💰 개인 재무’ 버튼으로 연다(v=52: 사이트별 탭 정리로 탭 줄에서는 빠짐).
      자료는 공개 정적 파일이 아니라 복지모아 서버(/api/admin/personal-finance)에만 있고,
      로그인 토큰이 있어야 읽고 쓸 수 있다. finance.js 가 표·저장을 맡는다. */
@@ -191,11 +191,36 @@
     toastTimer = setTimeout(() => { el.hidden = true; }, isError ? 5200 : 2600);
   }
 
+  /* ───────────── 처음 열 화면(v=85) ─────────────
+     모아 어드민은 이제 `📊 통계`로 열린다. 주소에 탭을 적어 둔 경우(`#stats`·`#finance`·?tab=notice,
+     `#통계`처럼 한글도 됨)만 그 탭으로 열고, 탭을 바꾸면 주소의 `#` 도 같이 따라가 새로고침해도 그 자리에 선다. */
+  const TAB_IDS = ["notice", "order", "copy", "deploy", "people", "inquiry", "stats", FINANCE_TAB];
+  const TAB_ALIAS = {
+    "통계": "stats", "방문통계": "stats", "재무": "finance", "개인재무": "finance",
+    "공지": "notice", "팝업": "notice", "순서": "order", "문구": "copy",
+    "저장": "deploy", "배포": "deploy", "가입자": "people", "문의": "inquiry", "홈": "stats"
+  };
+  function tabFromUrl() {
+    let raw = "";
+    try {
+      const hash = String(location.hash || "").replace(/^#/, "").trim();
+      const query = new URLSearchParams(location.search).get("tab") || "";
+      raw = String(hash || query).replace(/^tab=/, "").trim();
+      /* 주소에 한글이 퍼센트 인코딩(%ED%86%B5%EA%B3%84)으로 들어와도 알아본다. */
+      try { raw = decodeURIComponent(raw); } catch (err) { /* 그대로 둔다 */ }
+    } catch (err) { return ""; }
+    if (!raw) return "";
+    const lower = raw.toLowerCase();
+    const id = TAB_ALIAS[raw] || TAB_ALIAS[lower] || lower;
+    return TAB_IDS.indexOf(id) >= 0 ? id : "";
+  }
+
   /* ───────────── 상태 ───────────── */
   const state = {
     session: null,                 // {token, key, mode, login, avatar, repos, remember}
     site: "pokemoa",
-    tab: "notice",
+    // 첫 화면은 📊 통계 — 주소에 다른 탭을 적었을 때만 그 탭으로(v=85).
+    tab: tabFromUrl() || "stats",
     configs: { pokemoa: clone(SITES.pokemoa.defaults), bokjimoa: clone(SITES.bokjimoa.defaults) },
     dirty: { pokemoa: false, bokjimoa: false },
     source: { pokemoa: "기본값", bokjimoa: "기본값" },
@@ -274,7 +299,8 @@
     } catch (err) { /* 무시 */ }
   }
 
-  /* 마지막으로 보던 사이트·탭을 기억한다(새로고침해도 그 자리로). */
+  /* 마지막으로 보던 사이트·섹션 탭을 기억한다(새로고침해도 그 자리로).
+     화면 탭은 v=85 부터 주소의 `#` 으로 남긴다 — 주소에 없으면 늘 `📊 통계`로 열린다. */
   function saveUi() {
     try {
       sessionStorage.setItem(LS.ui, JSON.stringify({ site: state.site, tab: state.tab, sectionTab: state.sectionTab }));
@@ -286,7 +312,7 @@
       if (!raw) return;
       const parsed = JSON.parse(raw);
       if (parsed && SITES[parsed.site]) state.site = parsed.site;
-      if (parsed && parsed.tab) state.tab = parsed.tab;
+      /* 탭은 되살리지 않는다 — 기본(홈) 화면이 📊 통계로 바뀌었고, 보던 탭은 주소 해시가 기억한다. */
       if (parsed && parsed.sectionTab && typeof parsed.sectionTab === "object") {
         Object.keys(state.sectionTab).forEach((id) => {
           if (typeof parsed.sectionTab[id] === "string") state.sectionTab[id] = parsed.sectionTab[id];
@@ -707,6 +733,16 @@
     return true;
   }
 
+  /* 지금 보는 탭을 주소 끝의 `#탭` 에 남긴다(v=85) — 새로고침·앱 재실행 때 그 자리에서 열리고,
+     주소를 그대로 복사해 보내도 같은 화면이 열린다. 뒤로 가기 기록은 늘리지 않는다. */
+  function syncTabHash() {
+    try {
+      const next = `#${state.tab}`;
+      if (location.hash === next) return;
+      history.replaceState(null, "", location.pathname + location.search + next);
+    } catch (err) { /* 주소를 못 바꾸는 환경은 무시 */ }
+  }
+
   function applyTab() {
     if (state.tab === "inquiry" && state.site !== "bokjimoa") state.tab = "notice";
     if (state.tab === "people" && state.site !== "bokjimoa") state.tab = "notice";
@@ -736,6 +772,7 @@
     }
     $$(".tab").forEach((btn) => btn.classList.toggle("is-active", btn.dataset.tab === state.tab));
     $$(".panel").forEach((panel) => { panel.hidden = panel.dataset.panel !== state.tab; });
+    syncTabHash();
     // 개인 재무 표는 넓게 쓴다(모바일 미리보기 레일을 접는다).
     const layout = $(".layout");
     if (layout) layout.classList.toggle("is-wide", state.tab === FINANCE_TAB);
@@ -3768,10 +3805,42 @@
     }
   }
 
+  /* 카드 머리의 ‘부제·안내·보조 버튼’을 한 덩어리(.ch-extra)로 묶는다(v=85).
+     폰(≤640px)에서는 이 덩어리만 둘째 줄로 내려가고, 첫 줄에는 제목 · 개수/상태 · ↑↓ · ▾ 만 선다.
+     데스크톱에서는 display:contents 라 예전처럼 한 줄에 이어 붙는다. */
+  const HEAD_EXTRA_SEL = [".muted", ".hint", ".fin-sort", ".fin-deduct", ".social-refresh", ".social-hide", "[data-fin-quotes]"]
+    .map((sel) => `:scope > ${sel}`).join(", ");
+  function ensureHeadExtras(head) {
+    const loose = $$(HEAD_EXTRA_SEL, head);
+    let extra = head.querySelector(":scope > .ch-extra");
+    if (!extra) {
+      if (!loose.length) return;
+      extra = document.createElement("div");
+      extra.className = "ch-extra";
+      head.insertBefore(extra, loose[0]);
+    }
+    loose.forEach((el) => extra.appendChild(el));
+  }
+
+  /* 제목 글자만 .ch-title 로 감싸 ‘…’로 줄일 수 있게 한다 — 뒤에 붙은 태그(banner·pages 등)는 그대로 보인다. */
+  function ensureHeadTitle(head) {
+    const h3 = head.querySelector(":scope > h3");
+    if (!h3 || h3.querySelector(":scope > .ch-title")) return;
+    const span = document.createElement("span");
+    span.className = "ch-title";
+    while (h3.firstChild && h3.firstChild.nodeType === 3) span.appendChild(h3.firstChild);
+    if (!span.textContent.replace(/\s+/g, "")) return;
+    h3.insertBefore(span, h3.firstChild);
+  }
+
   /* 카드마다 ‘요약칸 + 접기 버튼’ 한 벌을 머리 끝에 붙인다(이미 있으면 건드리지 않는다).
      화면 설명글은 머리 끝이 아니라 제목 옆(.panel-title-row)에 작은 버튼만 붙인다. */
   function ensureCollapseControls() {
     collapseItems().forEach((item) => {
+      if (item.kind !== "intro") {
+        ensureHeadExtras(item.head);
+        ensureHeadTitle(item.head);
+      }
       if (item.head.querySelector("[data-collapse-toggle]")) return;
       if (item.kind !== "intro") {
         const summary = document.createElement("span");

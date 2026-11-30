@@ -231,8 +231,13 @@
 /* 3열 카드는 폭이 좀아(약 370px) 제목·개수·안내·접기 버튼이 한 줄에 못 들어가 머리가 두 줄로
    접혔다(v=80 에서 확인). 좁은 카드만 한 줄로 고정하고 긴 안내는 ‘…’로 줄인다 — 접기 버튼은 늘 오른쪽 끝. */
 #finance-root .fin-grid3 .fin-card-head { flex-wrap: nowrap; }
-#finance-root .fin-grid3 .fin-card-head > .hint {
+#finance-root .fin-grid3 .ch-extra > .hint {
   min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
+}
+/* 폰에서는 3열 카드도 머리를 두 줄로 쓴다(v=85) — 제목 줄(제목·개수·▾) + 안내 줄.
+   admin.css 의 카드 머리 한 줄 규칙과 함께 동작하고, 여기서는 nowrap 만 풀어 준다. */
+@media (max-width: 640px) {
+  #finance-root .fin-grid3 .fin-card-head { flex-wrap: wrap; }
 }
 
 /* ───────── 초과근로 · DC ───────── */

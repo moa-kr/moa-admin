@@ -818,6 +818,7 @@ input::placeholder, textarea::placeholder { color: #a9b1c3; }
 [data-panel="stats"] .card-head { flex-wrap: wrap; row-gap: 6px; }
 [data-panel="stats"] .card-head h3 { margin-right: auto; min-width: 0; }
 [data-panel="stats"] .card-head > .muted,
+[data-panel="stats"] .card-head > .ch-extra > .muted,
 [data-panel="stats"] .card-head > .status-pill,
 [data-panel="stats"] .card-head > .switch,
 [data-panel="stats"] .card-head > .inline-row { margin-left: 0; }
@@ -832,10 +833,10 @@ input::placeholder, textarea::placeholder { color: #a9b1c3; }
 .stats-order button:focus-visible { outline: 2px solid #2c5bf6; outline-offset: 1px; }
 
 @media (max-width: 640px) {
-  /* 폰에서는 ↑↓를 세로로 세워 카드 머리 폭을 아끼고, 제목이 두 줄로 접히지 않게 줄인다.
-     높이는 26px로 두어 두 버튼을 합쳐도 55px 안이며, 엄지로도 헷갈리지 않을 만큼 줈다. */
-  .stats-order { flex-direction: column; gap: 3px; }
-  .stats-order button { width: 30px; height: 26px; font-size: 12px; border-radius: 8px; }
+  /* 폰에서도 ↑↓는 가로로 나란히(v=85 — 세로 두 칸이면 머리가 세 줄로 늘어졌다).
+     두 버튼을 합쳐 59px 이라 제목·▾ 접기와 함께 한 줄에 들어간다. */
+  .stats-order { flex-direction: row; gap: 3px; }
+  .stats-order button { width: 28px; height: 28px; font-size: 12px; border-radius: 8px; }
   [data-panel="stats"] .card-head h3 { font-size: 13px; }
   .stats-order-bar { margin-top: 8px; gap: 6px; }
   .stats-order-bar .btn { padding: 4px 9px; }
@@ -849,6 +850,52 @@ input::placeholder, textarea::placeholder { color: #a9b1c3; }
   #stats-pages td:first-child { min-width: 120px; }
   #stats-pages code { max-width: 100px; }
   #stats-pages th, #stats-pages td { padding: 8px 6px; }
+}
+
+/* ───────── 카드 머리 한 줄 정렬 (2026-11-30 v=85) ─────────
+   제목 옆에 붙던 긴 안내·부제·보조 버튼을 `.ch-extra` 한 덩어리로 묶고, 제목 글자는 `.ch-title` 로
+   감싸 ‘…’로 줄인다. 그래서 폰에서도 첫 줄에는 제목 · 개수/상태 · ↑↓ · ▾ 접기 만 서고,
+   안내·부제는 둘째 줄로 내려간다(예전에는 ▾ 가 혼자 셋째 줄 왼쪽에 떨어졌다).
+   데스크톱은 `.ch-extra { display: contents }` 라 묶기 전과 똑같이 한 줄로 보인다. */
+.ch-title { display: inline-block; min-width: 0; max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.card-head h3, .fin-card-head h3 { min-width: 0; }
+.card-head h3 > .tag, .fin-card-head h3 > .tag { flex: 0 0 auto; }
+.ch-extra { display: contents; }
+/* 접힌 카드는 안내·보조 버튼 덩어리를 통째로 감춘다(제목·핵심 합계·화살표만 남긴다). */
+.card.is-collapsed > .card-head > .ch-extra,
+.fin-card.is-collapsed > .fin-card-head > .ch-extra { display: none !important; }
+
+@media (max-width: 640px) {
+  [data-panel="stats"] .card-head,
+  #finance-root .fin-card-head { flex-wrap: wrap; column-gap: 8px; row-gap: 4px; }
+  /* ① 제목 줄 — 줄어들 수 있는 제목(…) + 오른쪽 끝 동작 버튼 */
+  .card-head > h3, #finance-root .fin-card-head > h3 { order: 1; min-width: 0; margin: 0; }
+  [data-panel="stats"] .card-head > h3 { margin-right: 0; }
+  .card:not(.is-collapsed) > .card-head > h3,
+  #finance-root .fin-card:not(.is-collapsed) > .fin-card-head > h3 { flex: 1 1 0%; }
+  .card:not(.is-collapsed) > .card-head > .count,
+  .card:not(.is-collapsed) > .card-head > .status-pill,
+  #finance-root .fin-card:not(.is-collapsed) > .fin-card-head > .count { order: 2; flex: 0 0 auto; margin-left: 0; }
+  /* 접힌 카드의 핵심 합계는 제목 다음 줄(제목 → 합계 + 화살표). */
+  .card-head > .cc-summary { order: 3; }
+  .card-head > .stats-order { order: 4; flex: 0 0 auto; margin-left: auto; flex-direction: row; gap: 3px; }
+  .card-head > .stats-order button { width: 28px; height: 28px; }
+  .card-head > .cc-btn, #finance-root .fin-card-head > .cc-btn { order: 5; flex: 0 0 auto; margin-left: auto; }
+  .card-head > .stats-order ~ .cc-btn { margin-left: 0; }
+  /* ② 안내 줄 — 부제·설명·정렬·호가·새로고침 버튼은 둘째 줄에서 폭을 나눠 쓴다. */
+  .ch-extra { order: 6; flex: 1 1 100%; display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; min-width: 0; margin: 0; }
+  .ch-extra > .muted, .ch-extra > .hint, .ch-extra > .fin-deduct {
+    flex: 1 1 120px; min-width: 0; margin: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
+  }
+  /* 재무 카드의 안내·정렬은 원래 `margin-left: auto` 로 오른쪽에 붙어 있었다 — 둘째 줄에서는 왼쪽부터 쌓는다. */
+  #finance-root .fin-card-head .ch-extra > .hint,
+  #finance-root .fin-card-head .ch-extra > .fin-deduct,
+  #finance-root .fin-card-head .ch-extra > .fin-sort { margin-left: 0; }
+  .ch-extra > .fin-sort { flex: 0 1 auto; min-width: 0; margin: 0; }
+  .ch-extra > .fin-sort > span { display: none; }
+  .ch-extra > .fin-sort select { min-width: 0; max-width: 150px; }
+  .ch-extra > .social-refresh, .ch-extra > .social-hide { flex: 0 0 auto; padding: 4px 10px; font-size: 12px; }
+  .ch-extra > [data-fin-quotes] { flex: 0 0 auto; min-height: 26px; padding: 3px 9px; font-size: 11.5px; margin-left: 0; }
 }
 
 @media (max-width: 720px) {
