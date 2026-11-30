@@ -868,20 +868,24 @@ input::placeholder, textarea::placeholder { color: #a9b1c3; }
 @media (max-width: 640px) {
   [data-panel="stats"] .card-head,
   #finance-root .fin-card-head { flex-wrap: wrap; column-gap: 8px; row-gap: 4px; }
-  /* ① 제목 줄 — 줄어들 수 있는 제목(…) + 오른쪽 끝 동작 버튼 */
-  .card-head > h3, #finance-root .fin-card-head > h3 { order: 1; min-width: 0; margin: 0; }
+  /* ① 제목 줄 — 줄어들 수 있는 제목(…) + 오른쪽 끝 동작 버튼.
+     다른 화면(① 공지·팝업 등)의 카드 머리는 건드리지 않는다 — 스위치·배지가 제자리에 있어야 한다. */
+  [data-panel="stats"] .card-head > h3,
+  #finance-root .fin-card-head > h3 { order: 1; min-width: 0; margin: 0; }
   [data-panel="stats"] .card-head > h3 { margin-right: 0; }
-  .card:not(.is-collapsed) > .card-head > h3,
+  [data-panel="stats"] .card:not(.is-collapsed) > .card-head > h3,
   #finance-root .fin-card:not(.is-collapsed) > .fin-card-head > h3 { flex: 1 1 0%; }
-  .card:not(.is-collapsed) > .card-head > .count,
-  .card:not(.is-collapsed) > .card-head > .status-pill,
+  [data-panel="stats"] .card:not(.is-collapsed) > .card-head > .count,
+  [data-panel="stats"] .card:not(.is-collapsed) > .card-head > .status-pill,
   #finance-root .fin-card:not(.is-collapsed) > .fin-card-head > .count { order: 2; flex: 0 0 auto; margin-left: 0; }
   /* 접힌 카드의 핵심 합계는 제목 다음 줄(제목 → 합계 + 화살표). */
-  .card-head > .cc-summary { order: 3; }
-  .card-head > .stats-order { order: 4; flex: 0 0 auto; margin-left: auto; flex-direction: row; gap: 3px; }
-  .card-head > .stats-order button { width: 28px; height: 28px; }
-  .card-head > .cc-btn, #finance-root .fin-card-head > .cc-btn { order: 5; flex: 0 0 auto; margin-left: auto; }
-  .card-head > .stats-order ~ .cc-btn { margin-left: 0; }
+  [data-panel="stats"] .card-head > .cc-summary,
+  #finance-root .fin-card-head > .cc-summary { order: 3; }
+  [data-panel="stats"] .card-head > .stats-order { order: 4; flex: 0 0 auto; margin-left: auto; flex-direction: row; gap: 3px; }
+  [data-panel="stats"] .card-head > .stats-order button { width: 28px; height: 28px; }
+  [data-panel="stats"] .card-head > .cc-btn,
+  #finance-root .fin-card-head > .cc-btn { order: 5; flex: 0 0 auto; margin-left: auto; }
+  [data-panel="stats"] .card-head > .stats-order ~ .cc-btn { margin-left: 0; }
   /* ② 안내 줄 — 부제·설명·정렬·호가·새로고침 버튼은 둘째 줄에서 폭을 나눠 쓴다. */
   .ch-extra { order: 6; flex: 1 1 100%; display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; min-width: 0; margin: 0; }
   .ch-extra > .muted, .ch-extra > .hint, .ch-extra > .fin-deduct {
