@@ -2675,7 +2675,7 @@
   function peopleMatchesFilter(row, needle) {
     if (!needle) return true;
     if (needle === COMPANY_UNASSIGNED) return !String(row.company || "").trim();
-    return `${row.email || ""} ${row.company || ""} ${row.kakaoNickname || ""}`.toLowerCase().includes(needle);
+    return `${row.email || ""} ${row.company || ""} ${row.companyLabel || ""} ${row.memberTypeLabel || ""} ${row.kakaoNickname || ""}`.toLowerCase().includes(needle);
   }
 
   function setPeopleFilterValue(value) {
@@ -2802,7 +2802,33 @@
       return;
     }
     const domainBtn = event.target.closest("button[data-domain-action]");
-    if (domainBtn) confirmCompanyDomain(Number(domainBtn.dataset.id), domainBtn.dataset.domainAction, domainBtn);
+    if (domainBtn) {
+      confirmCompanyDomain(Number(domainBtn.dataset.id), domainBtn.dataset.domainAction, domainBtn);
+      return;
+    }
+    const deleteBtn = event.target.closest("button[data-delete-user]");
+    if (deleteBtn) deleteUserRow(Number(deleteBtn.dataset.deleteUser), deleteBtn.dataset.email, deleteBtn);
+  }
+
+  /* 회원 강제 삭제(2026-11-30 v=88) — 실수 방지로 두 번 확인한다. */
+  async function deleteUserRow(id, email, button) {
+    if (!id) return;
+    if (!window.confirm(`${email || `#${id}`} 회원을 정말 삭제할까요?\n계정·세션·알림 구독이 지워지고, 남긴 글·댓글은 작성자 표시만 비워집니다. 되돌릴 수 없습니다.`)) return;
+    if (!window.confirm("한 번 더 확인합니다. 이 회원을 삭제할까요?")) return;
+    const label = button ? button.textContent : "";
+    if (button) { button.disabled = true; button.textContent = "삭제 중…"; }
+    const msg = $("#people-mod-msg");
+    if (msg) msg.textContent = `${email || `#${id}`} 회원 삭제 중…`;
+    const res = await apiRequest(`/api/admin/users/${id}?confirm=1`, { method: "DELETE", json: true });
+    if (button) { button.disabled = false; button.textContent = label; }
+    if (!res.ok) {
+      toast(res.error || "회원을 삭제하지 못했습니다.", true);
+      if (msg) msg.textContent = res.error || "회원을 삭제하지 못했습니다.";
+      return;
+    }
+    toast((res.data && res.data.message) || "회원을 삭제했습니다.");
+    addLog(`회원 삭제 — ${email || `#${id}`}`);
+    await loadPeople();
   }
 
   function handlePeopleUsersChange(event) {
@@ -3002,7 +3028,7 @@
         const meta = ATTEMPT_LABELS[row.result] || { text: row.result || "-", badge: "" };
         return `
         <tr>
-          <td><b>${esc(row.company || "(회사명 없음)")}</b></td>
+          <td><b>${esc(row.company || row.companyLabel || row.memberTypeLabel || "(회사명 없음)")}</b>${!row.company && row.memberTypeLabel ? `<span class="cell-sub">${esc(row.memberTypeLabel)} 가입</span>` : ""}</td>
           <td>${row.domain ? `@${esc(row.domain)}` : '<span class="muted">—</span>'}</td>
           <td><span class="badge ${meta.badge}">${esc(meta.text)}</span></td>
           <td>${esc(row.reason || "-")}</td>
@@ -3231,14 +3257,15 @@
         <tr>
           <td class="pick"><input type="checkbox" class="people-check" data-id="${id}"${picked.includes(id) ? " checked" : ""} aria-label="${esc(row.email)} 선택"></td>
           <td><b>${esc(row.email)}</b>${id ? `<span class="cell-sub">#${id}</span>` : ""}</td>
-          <td>${esc(row.company || "-")}</td>
+          <td>${esc(row.company || row.companyLabel || row.memberTypeLabel || "-")}</td>
           <td>${row.verified ? '<span class="badge new">인증</span>' : `<span class="badge">미인증</span><span class="cell-sub"><button type="button" class="btn btn-sm btn-ghost" data-verify-action="approve" data-id="${id}" data-email="${esc(row.email)}" title="명함 5장으로 재직을 확인했으면 누르세요 — 이메일 인증 없이 바로 가입 승인됩니다">✓ 수동 승인</button></span>`}</td>
           <td>${row.kakaoLinked ? `<span class="badge read">연동</span>${row.kakaoNickname ? `<span class="cell-sub">${esc(row.kakaoNickname)}</span>` : ""}` : "<span class=\"muted\">—</span>"}</td>
           <td>${statusCell}${domainCell}</td>
           <td>${esc(fmtDateTime(row.createdAt))}</td>
+          <td class="row-actions"><button type="button" class="btn btn-sm btn-danger" data-delete-user="${id}" data-email="${esc(row.email)}" title="이 회원을 계정째 지웁니다(남긴 글·댓글은 작성자 표시만 비워집니다)">🗑️ 삭제</button></td>
         </tr>`;
       }).join("")
-      : `<tr><td colspan="7" class="muted small">${needle ? "조건에 맞는 가입자가 없습니다." : "아직 가입자가 없습니다."}</td></tr>`;
+      : `<tr><td colspan="8" class="muted small">${needle ? "조건에 맞는 가입자가 없습니다." : "아직 가입자가 없습니다."}</td></tr>`;
     syncPeopleSelectionUi();
 
     const items = s.items || [];
