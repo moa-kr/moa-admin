@@ -40,7 +40,7 @@
 - 로더는 출처가 `https://moa-kr.github.io`(및 로컬 테스트 `localhost`·`127.0.0.1`) 일 때만 받습니다. 미리보기 중에는 방문자의 ‘다시 보지 않기’ 저장소를 건드리지 않고 팝업 기간도 무시합니다.
 - 로딩 안내·지연(복지모아 Render 콜드스타트) 안내와 **다시 불러오기** 버튼이 있고, 복지모아는 CSP `frame-ancestors` 로 어드민 출처를 허용합니다(`server.js`).
 
-**캐시 주의** — GitHub Pages 는 HTML 을 10분간 캐시합니다. 자산을 고치면 `index.html` 의 `?v=` 를 **반드시** 올리고(현재 `v=86`), 화면 왼쪽 위 배지의 빌드 번호로 지금 보고 있는 화면이 최신인지 확인합니다. **v=78 부터는 새 배포가 스스로 반영됩니다**: 서비스 워커가 화면 이동을 `cache: no-store` 로 받아 예전 HTML 을 물고 오지 않고, `version.json` 과 배지 번호를 비교해(화면이 다시 보일 때·3분마다) 더 새 판이면 편집 중이 아닐 때 스스로 새로고침합니다. 편집 중이면 토스트로 “저장한 뒤 새로고침” 안내만 남깁니다. 배포마다 `version.json` 의 `version` 도 같이 올려야 합니다.
+**캐시 주의** — GitHub Pages 는 HTML 을 10분간 캐시합니다. 자산을 고치면 `index.html` 의 `?v=` 를 **반드시** 올리고(현재 `v=87`), 화면 왼쪽 위 배지의 빌드 번호로 지금 보고 있는 화면이 최신인지 확인합니다. **v=78 부터는 새 배포가 스스로 반영됩니다**: 서비스 워커가 화면 이동을 `cache: no-store` 로 받아 예전 HTML 을 물고 오지 않고, `version.json` 과 배지 번호를 비교해(화면이 다시 보일 때·3분마다) 더 새 판이면 편집 중이 아닐 때 스스로 새로고침합니다. 편집 중이면 토스트로 “저장한 뒤 새로고침” 안내만 남깁니다. 배포마다 `version.json` 의 `version` 도 같이 올려야 합니다.
 
 ## 2026-11-30 · v=87 — 사이트 주소를 새 커스텀 도메인으로
 
@@ -50,6 +50,7 @@
 - **바꾼 곳** — 로그인·저장·문의·개인 재무를 부르는 서버 주소(`window.MOA_ADMIN_API`), 미리보기 iframe 주소(`sites.js` 의 `liveUrl`)와 `postMessage` 출처(`PREVIEW_ORIGIN`), 배너 기본 링크, 화면 안내 문구·`SCHEMA.md`·예시 JSON·`site-config-loader.js` 의 통계 수집 주소.
 - **그대로 둔 곳** — 어드민 자기 주소 `https://moa-kr.github.io/moa-admin/` 와, 서버 CORS 가 허용하는 어드민 출처 `https://moa-kr.github.io`(로그인·문의·저장은 지금도 이 출처에서 부릅니다), 스키마 `$id`.
 - **확인(2026-11-30)** — `https://bokjimoa.com/api/health` 200(`ok:true`·`database:connected`), 어드민 출처 프리플라이트 `/api/admin/login`·`/api/admin/inquiries`·`/api/site-config` 모두 204 + `Access-Control-Allow-Origin: https://moa-kr.github.io`, `https://pokemoa.co.kr/` 200.
+- **캐시 버스팅** — 자산 모두 `?v=87`, 빌드 배지 `v=87`, 서비스 워커 `VERSION 87`·캐시 `moa-admin-shell-v36`, `version.json` `87`.
 - **남은 일** — 복지모아 서버(`server.js`)의 출처 허용 목록에 `https://pokemoa.co.kr` 이 아직 없어, 포케모아가 새 도메인에서 부르는 `/api/site-config`·`/api/analytics/collect`·`/api/lottemart/*` 는 403 입니다. Render 환경변수 `ADMIN_CONSOLE_ORIGINS` 에 `https://pokemoa.co.kr`(과 `https://bokjimoa.com`)을 넣으면 네 목록에 함께 반영됩니다.
 
 ## 2026-11-30 · v=85 → v=86 — 📊 통계를 첫 화면으로 · 카드 머리 한 줄 정렬
