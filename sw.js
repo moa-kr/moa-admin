@@ -16,8 +16,8 @@
  * 그 밖의 요청(스크립트·아이콘·복지모아 API)은 가로채지 않는다 — 저장(PUT)·로그인 요청도 건드리지 않는다.
  * 캐시에는 어드민 화면 한 장만 들어간다(개인 재무 표·토큰·아이디는 서비스 워커가 저장하지 않는다).
  */
-const VERSION = 85;
-const CACHE = "moa-admin-shell-v34";
+const VERSION = 86;
+const CACHE = "moa-admin-shell-v35";
 const SHELL = new URL("./", self.location.href).href;
 const OFFLINE_HTML =
   "<!doctype html><html lang=\"ko\"><head><meta charset=\"utf-8\">" +
