@@ -432,3 +432,9 @@ config/site-config.example.*.json  기본값 예시
 - 토큰은 브라우저 저장소에만 있습니다. 서버로 보내지 않고 GitHub API 호출에만 씁니다.
 - 페이지는 `noindex, nofollow` 이고 외부 스크립트를 쓰지 않습니다.
 - 커밋은 토큰 권한이 확인된 경우에만 시도하며, 두 저장소 중 하나라도 쓰기 권한이 없으면 화면에 그대로 표시합니다.
+
+## 2026-11-30 — Cloudflare Proxy 이후 미리보기(iframe) 확인
+
+- 두 사이트가 Cloudflare Proxy(주황 구름)로 들어오게 되면서 `pokemoa.co.kr` 에 응답 헤더를 붙였다. 이 어드민의 **모바일 미리보기**는 그 사이트를 390px iframe 으로 띄우므로(PREVIEW_ORIGIN), 프레임 허용은 `X-Frame-Options` 가 아니라 `Content-Security-Policy: frame-ancestors 'self' https://moa-kr.github.io` 로 준다. X-Frame-Options: SAMEORIGIN 을 넣으면 이 화면이 비고 “미리보기가 뜨지 않았어요” 안내가 뜬다(2026-11-30 실제로 넣었다가 미리보기가 막히는 것을 확인하고 바꿈).
+- `bokjimoa.com` 은 앱의 helmet CSP `frame-ancestors` 가 https://moa-kr.github.io 를 이미 허용한다. Cloudflare 를 지나도 그 헤더가 그대로 내려오는 것을 확인했다.
+- 어드민 화면 자체(moa-kr.github.io)는 GitHub Pages 라 응답 헤더·CSP 를 지정할 수 없다. 로그인 토큰은 sessionStorage(‘기억’ 선택 시 localStorage)에 있으므로, 이 저장소에 들어오는 사용자 입력은 계속 `esc()` 로만 그린다(2026-11-30 전수 점검에서 모든 innerHTML 지점 확인 — 누락 0).
