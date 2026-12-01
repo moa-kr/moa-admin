@@ -309,16 +309,20 @@
   const BOKJIMOA_FOOT_KEYS = ["footerText", "footerNote"];
 
   const POKEMOA_SECTION_META = [
-    { id: "map-status", tab: "map", label: "상태 안내 (4개)", copyKeys: ["status1Title", "status1Desc", "status2Title", "status2Desc", "status3Title", "status3Desc", "status5Title", "status5Desc"], note: "지도 아래 재고 상태 안내 4개입니다. 제목과 설명을 여기서 고칩니다." },
+    { id: "map-status", tab: "map", label: "상태 안내 (5개)", copyKeys: ["status1Title", "status1Desc", "status2Title", "status2Desc", "status3Title", "status3Desc", "status5Title", "status5Desc"], note: "지도 아래 재고 상태 안내 4개입니다. 제목과 설명을 여기서 고칩니다." },
     { id: "map-channels", tab: "map", label: "공식 채널 바로가기", titleKey: "mapChannelsTitle", copyKeys: ["mapChannelsTitle"] },
-    { id: "hero", tab: "home", label: "첫 화면 히어로", titleKey: "heroTitle", copyKeys: ["heroTag", "heroTitle", "heroDescription", "heroPrice1Label", "heroPrice2Label", "heroPrice3Label", "ctaLabel", "ctaLabel2"], note: "히어로 제목·설명·가격 박스·버튼 문구를 여기서 고칩니다." },
+    { id: "hero", tab: "home", label: "첫 화면 소개", titleKey: "heroTitle", copyKeys: ["heroTag", "heroTitle", "heroDescription", "heroPrice1Label", "heroPrice2Label", "heroPrice3Label", "ctaLabel", "ctaLabel2"], note: "히어로 제목·설명·가격 박스·버튼 문구를 여기서 고칩니다." },
+    /* v=95 — 사이트에 실제로 있는 GS25 팜사이즈 원더 피규어 섹션. 문구가 data-copy 없이 마크업에 있어 편집 키는 없고, 노출 스위치만 씁니다. */
+    { id: "figure", tab: "home", label: "GS25 팜사이즈 원더 피규어 소개", copyKeys: [], note: "GS25 팜사이즈 원더 피규어 소개 카드입니다. 문구는 이미지·버튼과 함께 마크업에 있어 여기서는 노출만 켜고 끕니다." },
     { id: "pricing", tab: "home", label: "70,000원에 살 수 있는 곳, 채널별 조건까지", copyKeys: ["pricingEyebrow", "pricingDesc", "pricingLink", "pricingSource"] },
     { id: "boxes", tab: "home", label: "30th 말고 다른 박스, 정가로 사는 곳", copyKeys: ["boxesEyebrow", "boxesDesc", "boxesLink", "boxesSource"] },
-    { id: "offline", tab: "home", label: "마트·아트박스·자판기·카드샵에서 정가로 사는 곳", copyKeys: ["offlineEyebrow", "offlineDesc", "offlineLink", "offlineArtName", "offlineArtSub", "offlineShopName", "offlineShopSub", "offlineVendingName", "offlineVendingSub", "offlineMartName", "offlineMartSub"] },
-    { id: "trend", tab: "home", label: "지금 가장 많이 찾는 4개 세트", copyKeys: ["trendEyebrow", "trendDesc", "trendLink", "trendTag1", "trendTag2", "trendTag3", "trendTag4", "trendGo"] },
-    { id: "tips", tab: "home", label: "헛걸음을 줄이는 세 가지 순서", copyKeys: ["tipsEyebrow", "tip1Title", "tip1Body", "tip2Title", "tip2Body", "tip3Title", "tip3Body", "tipsCta"] },
+    { id: "offline", tab: "home", label: "이마트·롯데마트·홈플러스·토이저러스·아트박스·자판기·카드샵에서 정가로 사는 곳", copyKeys: ["offlineEyebrow", "offlineDesc", "offlineLink", "offlineArtName", "offlineArtSub", "offlineShopName", "offlineShopSub", "offlineVendingName", "offlineVendingSub", "offlineMartName", "offlineMartSub"] },
     { id: "issues", tab: "schedule", label: "카드 뉴스·소식", titleKey: "issuesTitle", copyKeys: ["issuesEyebrow", "issuesTitle", "issuesDesc", "issuesLink"] },
     { id: "releases", tab: "schedule", label: "발매·재입고 일정", titleKey: "releasesTitle", copyKeys: ["releasesEyebrow", "releasesTitle", "releasesDesc", "releasesLink"] },
+    /* v=95 — 「일정·소식」 안 포켓몬 GO·공식 콜라보 하위 탭. 저장된 설정에 없으면 사이트 로더가 손대지 않아
+       늘 보이는 상태로 남으므로, 실제 라이브 섹션을 목록에 넣어 스위치로 끌 수 있게 한다. */
+    { id: "pokemongo", tab: "schedule", label: "포켓몬 GO 일정·소식", titleKey: "pgoTitle", copyKeys: ["pgoEyebrow", "pgoTitle", "pgoDesc", "pgoLink", "pgoLinksTitle", "pgoLinksSub"], note: "포켓몬 GO 하위 탭의 머리글·설명입니다. 일정 자료는 assets/data/pokemongo.json 에서 옵니다." },
+    { id: "collabs", tab: "schedule", label: "공식 콜라보", titleKey: "collabTitle", copyKeys: ["collabEyebrow", "collabTitle", "collabDesc", "collabLink"], note: "공식 콜라보 하위 탭의 머리글·설명입니다. 콜라보 자료는 assets/data/collabs.json 에서 옵니다." },
     { id: "market", tab: "guide", label: "PSA 거래 내역 조회", titleKey: "marketTitle", copyKeys: ["marketEyebrow", "marketTitle", "marketLead", "marketGroupPsa", "marketPsaSearchName", "marketPsaSearchSub", "marketPsaShopName", "marketPsaShopSub", "marketPsaGuideName", "marketPsaGuideSub", "marketPsaBadge", "marketNote"], note: "PSA 공식 경매가·샵·가격 가이드 버튼의 이름과 설명을 고칩니다. 검색창 없이 버튼을 누르면 각 PSA 페이지로 바로 갑니다." },
     { id: "resellLinks", tab: "guide", label: "리셀 · 해외 실거래 시세", titleKey: "resellTitle", copyKeys: ["resellEyebrow", "resellTitle", "resellLead", "marketGroupKr", "marketKreamName", "marketKreamSub", "marketSnkrdunkName", "marketSnkrdunkSub", "marketGroupFree", "market130Name", "market130Sub", "marketPcName", "marketPcSub", "marketEbaySoldName", "marketEbaySoldSub", "marketEbayBinName", "marketEbayBinSub", "resellNote"], note: "PSA 그룹 아래에 따로 놓인 크림·스니커덩크·130point·PriceCharting·eBay 버튼입니다. 누르면 각 사이트의 포켓몬 카드 화면으로 바로 갑니다." },
     { id: "rates", tab: "guide", label: "환율 위젯", titleKey: "fxTitle", copyKeys: ["fxTitle", "fxUsdLabel", "fxUsdCap", "fxJpyLabel", "fxJpyCap", "fxRefresh", "fxCalcTitle", "fxCalcNote"] },

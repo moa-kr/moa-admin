@@ -445,12 +445,40 @@
     return headers;
   }
 
+  /* 서버 주소 — 기본은 bokjimoa.com. 그 도메인이 보안 확인(Cloudflare) 페이지를 돌려주면
+     브라우저에서는 CORS 오류로 fetch 자체가 실패한다(2026-12-01 확인 — moa-kr.github.io 에서
+     https://bokjimoa.com/api/... 가 ‘No Access-Control-Allow-Origin’ 으로 막혔다).
+     같은 서버의 직접 주소(Render)로 한 번 더 시도해, 저장이 조용히 실패하지 않게 한다(v=95). */
+  const API_FALLBACK_BASES = ["https://bokjimoa.onrender.com"];
+
+  async function serverFetch(path, init) {
+    const bases = Array.from(new Set([API_BASE].concat(API_FALLBACK_BASES).filter(Boolean)));
+    let lastError = null;
+    for (let i = 0; i < bases.length; i += 1) {
+      let res = null;
+      try {
+        res = await fetch(bases[i] + path, init);
+      } catch (err) {
+        lastError = err;
+        continue;
+      }
+      const type = String(res.headers.get("content-type") || "");
+      /* 보안 확인 페이지(HTML)는 서버 응답이 아니다 — 다음 주소로 시도한다. */
+      if (type.indexOf("html") !== -1 && i < bases.length - 1) {
+        lastError = new Error("서버가 보안 확인 페이지를 돌려줬습니다.");
+        continue;
+      }
+      return res;
+    }
+    throw lastError || new Error("서버에 연결하지 못했습니다.");
+  }
+
   async function apiRequest(path, options) {
     const opts = options || {};
     const headers = apiHeaders(opts.json ? { "Content-Type": "application/json" } : null);
     let res;
     try {
-      res = await fetch(`${API_BASE}${path}`, {
+      res = await serverFetch(path, {
         method: opts.method || "GET",
         headers,
         body: opts.body,
@@ -465,7 +493,9 @@
     if (text) { try { data = JSON.parse(text); } catch (err) { data = null; } }
     if (!res.ok || (data && data.ok === false)) {
       const error = (data && data.error) || `서버 오류 (HTTP ${res.status})`;
-      if (res.status === 401 || res.status === 403) sessionExpired(error);
+      /* 서버가 보낸 JSON 오류(ok:false)일 때만 세션 만료로 본다 — 보안 확인 페이지 같은
+         HTML 응답의 401·403 으로 로그인 화면에 내몰지 않는다(v=95). */
+      if ((res.status === 401 || res.status === 403) && data && data.ok === false) sessionExpired(error);
       return { ok: false, status: res.status, error, data };
     }
     return { ok: true, status: res.status, data };
@@ -485,7 +515,7 @@
   async function loginWithIdPw(username, password, remember) {
     let res;
     try {
-      res = await fetch(`${API_BASE}/api/admin/login`, {
+      res = await serverFetch("/api/admin/login", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ username, password, remember }),
@@ -630,6 +660,7 @@
     Object.keys(SITES).forEach((id) => {
       const draft = loadDraft(id);
       if (draft) {
+        ensureMetaSections(draft.config, id);
         state.configs[id] = draft.config;
         state.dirty[id] = true;
         state.source[id] = `초안 (${fmtDateTime(draft.savedAt)})`;
@@ -2134,10 +2165,36 @@
   }
 
   /* ───────────── 배포 ───────────── */
+  /* 사이트 화면에는 있는데 저장된 설정(navigation.sections)에 빠진 섹션을 채운다(v=95).
+     사이트 로더(site-config-loader.js)는 설정에 있는 섹션만 켜고 끄므로, 빠진 섹션은
+     어드민 목록에 뜨지 않고 사이트에서는 늘 보이는 상태로 남는다. 그래서 ② 목록을
+     실제 라이브 DOM(sites.js 의 섹션 정의)과 맞춘다. 이미 있는 섹션은 건드리지 않는다. */
+  function ensureMetaSections(cfg, siteId) {
+    if (!cfg || !cfg.navigation || !Array.isArray(cfg.navigation.sections)) return cfg;
+    const id = siteId || state.site;
+    const site = SITES[id];
+    const meta = (site && site.sections) || [];
+    if (!meta.length) return cfg;
+    const list = cfg.navigation.sections;
+    const have = new Set(list.map((section) => section.id));
+    const added = [];
+    meta.forEach((section) => {
+      if (!section || !section.id || have.has(section.id)) return;
+      const tab = sectionTabOf(section, id) || "home";
+      const inTab = list.filter((item) => sectionTabOf(item, id) === tab);
+      const maxOrder = inTab.reduce((max, item) => Math.max(max, Number(item.order) || 0), 0);
+      list.push({ id: section.id, label: section.label || section.id, visible: true, order: maxOrder + 1, tab });
+      have.add(section.id);
+      added.push(section.id);
+    });
+    if (added.length) addLog(`${site.name} 섹션 목록에 ${added.length}개 추가(${added.join(", ")})`);
+    return cfg;
+  }
+
   function buildConfigForSave(siteId) {
     const id = siteId || state.site;
     const site = SITES[id];
-    const cfg = clone(state.configs[id]);
+    const cfg = ensureMetaSections(clone(state.configs[id]), id);
     cfg.site = id;
     cfg.siteName = cfg.copy.siteTitle || site.name;
     cfg.meta = cfg.meta || {};
@@ -2227,9 +2284,18 @@
         if (!put.ok) {
           setResult(`<h4>커밋하지 못했습니다</h4><p>${esc(put.error)}${put.status ? ` (HTTP ${put.status})` : ""}</p>
             <p>${put.status === 401 || put.status === 403 ? "로그인을 다시 해 주세요." : "잠시 뒤 다시 시도하거나 서버 상태를 확인해 주세요."}</p>`, true);
+          toast("저장하지 못했습니다 — ‘⑤ 저장·배포’의 안내를 확인해 주세요.", true);
           return false;
         }
-        commit = (put.data && put.data.commit) || {};
+        /* v=95 — 응답이 200 이라도 커밋 정보(sha)가 없으면 실제로 저장된 것이 아니다.
+           (프록시·보안 확인 페이지가 200 으로 돌아온 경우 ‘완료’로 오해하지 않게) */
+        if (!(put.data && put.data.commit && (put.data.commit.sha || put.data.commit.shortSha))) {
+          setResult(`<h4>커밋을 확인하지 못했습니다</h4><p>서버가 커밋 정보(sha)를 돌려주지 않았습니다.</p>
+            <p>사이트는 저장 전 상태일 수 있습니다. ‘미리보기’로 확인한 뒤 다시 저장해 주세요.</p>`, true);
+          toast("저장 결과를 확인하지 못했습니다 — 커밋이 안 됐을 수 있어요.", true);
+          return false;
+        }
+        commit = put.data.commit;
       } else {
         const head = await ghRequest(`${contentPath}?ref=${encodeURIComponent(site.branch)}`);
         let sha = null;
@@ -2254,9 +2320,15 @@
         if (!put.ok) {
           setResult(`<h4>커밋하지 못했습니다</h4><p>${esc(put.error)}${put.status ? ` (HTTP ${put.status})` : ""}</p>
             <p>토큰 권한과 저장소 이름을 확인해 주세요.</p>`, true);
+          toast("저장하지 못했습니다 — ‘⑤ 저장·배포’의 안내를 확인해 주세요.", true);
           return false;
         }
-        commit = (put.data && put.data.commit) || {};
+        if (!(put.data && put.data.commit && (put.data.commit.sha || put.data.commit.shortSha))) {
+          setResult(`<h4>커밋을 확인하지 못했습니다</h4><p>GitHub 이 커밋 정보(sha)를 돌려주지 않았습니다. 잠시 뒤 다시 시도해 주세요.</p>`, true);
+          toast("저장 결과를 확인하지 못했습니다 — 커밋이 안 됐을 수 있어요.", true);
+          return false;
+        }
+        commit = put.data.commit;
       }
 
       const shortSha = (commit.shortSha || commit.sha || "").slice(0, 7);
@@ -2275,6 +2347,15 @@
       renderAll();
       toast("커밋했습니다. 잠시 뒤 사이트에 반영됩니다.");
       return true;
+    } catch (err) {
+      /* v=95 — 예상하지 못한 오류(네트워크·응답 형식·저장소 접근 등)도 조용히 묻히지 않게 알린다.
+         예전에는 catch 가 없어 저장이 실패해도 아무 안내가 뜨지 않았다. */
+      const message = (err && (err.message || err.error)) || String(err || "알 수 없는 오류");
+      setResult(`<h4>저장하지 못했습니다</h4><p>${esc(message)}</p>
+        <p>사이트는 저장 전 상태 그대로입니다. 인터넷 연결을 확인하고 다시 눌러 주세요.</p>`, true);
+      toast("저장하지 못했습니다 — ‘⑤ 저장·배포’의 안내를 확인해 주세요.", true);
+      setTab("deploy");
+      return false;
     } finally {
       buttons.forEach((b) => { if (b) b.disabled = false; });
     }
@@ -2346,6 +2427,7 @@
       merged.figurePopup = Object.assign(clone(site.defaults.figurePopup || {}), parsed.figurePopup || {});
       merged.cards = Array.isArray(parsed.cards) && parsed.cards.length ? parsed.cards : clone(site.defaults.cards);
       merged.features = Object.assign(clone(site.defaults.features || {}), parsed.features || {});
+      ensureMetaSections(merged, siteId);
       state.configs[siteId] = merged;
       const savedAt = parsed.meta && parsed.meta.updatedAt ? fmtDateTime(parsed.meta.updatedAt) : "";
       state.source[siteId] = `${label} ${String(sha).slice(0, 7)}${savedAt ? ` (${savedAt})` : ""}`;
@@ -2388,6 +2470,7 @@
         merged.figurePopup = Object.assign(clone(site.defaults.figurePopup || {}), parsed.figurePopup || {});
         merged.cards = Array.isArray(parsed.cards) && parsed.cards.length ? parsed.cards : clone(site.defaults.cards);
         merged.features = Object.assign(clone(site.defaults.features || {}), parsed.features || {});
+        ensureMetaSections(merged, state.site);
         state.configs[state.site] = merged;
         markDirty(true);
         renderAll();
@@ -2403,7 +2486,7 @@
 
   function resetConfig() {
     if (!window.confirm("이 사이트의 설정을 기본값으로 되돌릴까요? 저장 전에는 사이트에 반영되지 않습니다.")) return;
-    state.configs[state.site] = clone(current().defaults);
+    state.configs[state.site] = ensureMetaSections(clone(current().defaults), state.site);
     state.source[state.site] = "기본값";
     markDirty(true);
     renderAll();
