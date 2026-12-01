@@ -836,9 +836,25 @@
     $$(".tab").forEach((btn) => btn.classList.toggle("is-active", btn.dataset.tab === state.tab));
     $$(".panel").forEach((panel) => { panel.hidden = panel.dataset.panel !== state.tab; });
     syncTabHash();
-    // 개인 재무 표는 넓게 쓴다(모바일 미리보기 레일을 접는다).
+    // 💰 개인 재무 표와 📊 통계(v=96)는 넓게 쓴다 — 모바일 미리보기 레일을 접는다.
+    //  · 💰 개인 재무 : 표 4개가 한눈에 들어오도록
+    //  · 📊 통계     : 표·차트가 많아 360px 레일을 비켜 두면 좁다(통계는 사이트 설정을 고치는
+    //                  화면이 아니라 미리보기가 쓸모도 없다). 다른 탭(①~⑤)은 지금처럼 레일을 둔다.
+    const wideView = state.tab === FINANCE_TAB || state.tab === "stats";
     const layout = $(".layout");
-    if (layout) layout.classList.toggle("is-wide", state.tab === FINANCE_TAB);
+    if (layout) layout.classList.toggle("is-wide", wideView);
+    // ‘미리보기’ 버튼은 헤더(topbar2)에 있어 .layout 안쪽 선택자로는 숨길 수 없다 — body 에도 표시한다.
+    document.body.classList.toggle("is-wide-view", wideView);
+    // 넓게 보는 화면으로 들어갈 때는 폰에서 열어 둔 미리보기 오버레이를 닫는다(v=96).
+    // 그대로 두면 그 화면에서 숨는 건 숨어도, 다른 탭으로 나올 때 어느새 열려 있게 된다.
+    if (wideView) {
+      const rail = $("#preview-rail");
+      if (rail && rail.classList.contains("is-open")) {
+        rail.classList.remove("is-open");
+        const previewToggle = $("#btn-preview-toggle");
+        if (previewToggle) previewToggle.setAttribute("aria-pressed", "false");
+      }
+    }
     // 위쪽 오른쪽 저장 버튼 — 💰 개인 재무 탭에서는 개인 표를 저장하는 버튼이므로 문구를 ‘저장’으로 바꾼다.
     // 다른 탭(공지·문구·⑤ 저장·배포 등)의 ‘저장 및 사이트 반영’은 그대로 둔다.
     const saveTop = $("#btn-save-top");

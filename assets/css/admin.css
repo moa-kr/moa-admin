@@ -225,7 +225,11 @@ input::placeholder, textarea::placeholder { color: #a9b1c3; }
 .layout { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 22px; padding: 20px 18px 60px; align-items: start; }
 /* 💰 개인 재무 표는 넓게 쓴다 — 표 4개가 한눈에 들어오도록 미리보기 레일을 접는다. */
 .layout.is-wide { grid-template-columns: minmax(0, 1fr); }
-.layout.is-wide .preview-rail, .layout.is-wide #btn-preview-toggle { display: none !important; }
+.layout.is-wide .preview-rail { display: none !important; }
+/* 💰 개인 재무 · 📊 통계(v=96) — 헤더의 ‘미리보기’ 버튼은 .layout 밖(topbar2)에 있어서
+   .layout.is-wide 안쪽 선택자로는 숨길 수 없다. 그래서 body 에 붙는 is-wide-view 로 함께 숨긴다. */
+body.is-wide-view .layout { grid-template-columns: minmax(0, 1fr); }
+body.is-wide-view .preview-rail, body.is-wide-view #btn-preview-toggle { display: none !important; }
 .editor { min-width: 0; }
 .panel { animation: fade .18s ease; }
 @keyframes fade { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
