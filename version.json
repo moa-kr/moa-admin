@@ -1,6 +1,6 @@
 {
-  "version": 91,
-  "build": "v=91",
-  "builtAt": "2026-12-01T10:30:00+09:00",
-  "note": "👥 가입자·글 탭에 ‘회사·학교 등록 신청’ 카드 — 복지모아 v0.66.0 의 company_requests·school_requests 를 한 표에서 확인/취소"
+  "version": 92,
+  "build": "v=92",
+  "builtAt": "2026-12-01T12:50:00+09:00",
+  "note": "④ 문의 탭에 답변 입력·저장 — 복지모아 v0.67.0 의 PATCH /api/admin/inquiries/:id { answer } 로 회원·비회원 조회 화면에 답변 표시"
 }

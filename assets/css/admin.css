@@ -973,3 +973,16 @@ input::placeholder, textarea::placeholder { color: #a9b1c3; }
   .maintenance-inline .btn-row .btn { width: 100%; }
   .maintenance-relay .btn { width: 100%; }
 }
+
+/* 문의 답변(2026-12-01 v=92) — 적은 답변이 회원·비회원 조회 화면에 그대로 보인다. */
+.inq-answer { border-left: 3px solid #2C5BF6; background: #F4F7FF; border-radius: 0 10px 10px 0; padding: 8px 11px; margin: 0 0 8px; font-size: 12.5px; color: var(--ink-2); }
+.inq-answer b { display: block; font-size: 11px; color: #2C5BF6; margin-bottom: 3px; }
+.inq-answer span { white-space: pre-wrap; word-break: break-word; }
+.inq-answer em { display: block; margin-top: 4px; font-style: normal; font-size: 11px; color: #9aa3b8; }
+.inq-answer-box { display: flex; gap: 7px; align-items: flex-start; margin: 0 0 8px; }
+.inq-answer-box textarea { flex: 1 1 auto; min-height: 46px; font: inherit; font-size: 12.5px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; background: #fff; resize: vertical; }
+.inq-answer-box .btn { flex: 0 0 auto; margin-top: 1px; }
+@media (max-width: 560px) {
+  .inq-answer-box { flex-direction: column; align-items: stretch; }
+  .inq-answer-box .btn { width: 100%; }
+}

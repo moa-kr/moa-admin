@@ -2581,9 +2581,16 @@
         <div class="inq-top">
           <span class="badge">${esc(item.type || "문의")}</span>
           <span class="badge ${esc(item.status || "new")}">${esc(statusLabel[item.status] || item.status || "신규")}</span>
+          ${item.member ? '<span class="badge">회원 문의</span>' : ""}
+          ${item.hasLookupPassword ? '<span class="badge">조회 비밀번호</span>' : ""}
           <span class="inq-time">#${id} · ${esc(fmtDateTime(item.createdAt))}</span>
         </div>
         <p class="inq-msg">${esc(item.message)}</p>
+        ${item.answer ? `<div class="inq-answer"><b>답변</b><span>${esc(item.answer)}</span>${item.answeredAt ? `<em>${esc(fmtDateTime(item.answeredAt))}</em>` : ""}</div>` : ""}
+        <div class="inq-answer-box">
+          <textarea rows="2" maxlength="4000" data-answer-input="${id}" placeholder="답변을 적고 ‘답변 저장’을 누르면 회원(내 정보)·비회원(내 문의 조회) 화면에 바로 보입니다.">${esc(item.answer || "")}</textarea>
+          <button type="button" class="btn btn-sm btn-dark" data-answer="${id}" title="이 답변을 저장하고 문의를 ‘완료’로 바꿉니다">답변 저장</button>
+        </div>
         <div class="inq-meta">
           ${item.email ? `<a href="mailto:${esc(item.email)}">${esc(item.email)}</a>` : '<span>회신 이메일 없음</span>'}
           ${item.page ? `<span>· ${esc(item.page)}</span>` : ""}
@@ -2676,7 +2683,53 @@
     }
   }
 
+  /* 답변 저장(2026-12-01 v=92) — 복지모아 PATCH /api/admin/inquiries/:id { answer }.
+     답변을 남기면 서버가 상태를 ‘완료’로 바꾸고, 그 내용이 회원(내 정보)·비회원(내 문의 조회)에 그대로 보인다.
+     지금 상태가 ‘신규’였다면 함께 ‘완료’로 올린다(사용자가 결과를 빨리 보도록). */
+  async function saveInquiryAnswer(btn) {
+    const id = Number(btn.dataset.answer);
+    if (!id) return;
+    const box = btn.closest(".inq-answer-box");
+    const input = box ? box.querySelector("textarea") : null;
+    const answer = input ? input.value.trim() : "";
+    if (!answer) { toast("답변 내용을 적어 주세요.", true); if (input) input.focus(); return; }
+    const item = (state.inquiries.list || []).find((row) => Number(row.id) === id);
+    const prev = item ? item.status : "";
+    const buttons = Array.prototype.slice.call(btn.closest(".inq").querySelectorAll("button"));
+    buttons.forEach((b) => { b.disabled = true; });
+    const before = btn.textContent;
+    btn.textContent = "저장 중…";
+    try {
+      const res = await apiRequest(`/api/admin/inquiries/${id}`, {
+        method: "PATCH",
+        json: true,
+        body: JSON.stringify({ answer })
+      });
+      if (!res.ok) throw new Error(res.error || `HTTP ${res.status}`);
+      const data = res.data || {};
+      if (item) {
+        item.answer = data.inquiry && data.inquiry.answer !== undefined ? data.inquiry.answer : answer;
+        item.answeredAt = data.inquiry ? data.inquiry.answeredAt : new Date().toISOString();
+        item.status = data.inquiry && data.inquiry.status ? data.inquiry.status : "done";
+      }
+      applyInquiryCounts(data.byStatus, prev, item ? item.status : "done");
+      const filter = $("#inquiry-status") ? $("#inquiry-status").value : "";
+      if (filter && item && filter !== item.status) {
+        state.inquiries.list = (state.inquiries.list || []).filter((row) => Number(row.id) !== id);
+      }
+      renderInquiries();
+      addLog(`문의 #${id} 답변 저장`);
+      toast(`문의 #${id} 답변을 저장했습니다. 사용자의 ‘내 문의 조회’에 바로 보입니다.`);
+    } catch (err) {
+      btn.textContent = before;
+      buttons.forEach((b) => { b.disabled = false; });
+      toast(`답변을 저장하지 못했습니다: ${err.message}`, true);
+    }
+  }
+
   async function handleInquiryClick(event) {
+    const answerBtn = event.target.closest("button[data-answer]");
+    if (answerBtn) { await saveInquiryAnswer(answerBtn); return; }
     const statusBtn = event.target.closest("button[data-status]");
     if (statusBtn) { await changeInquiryStatus(statusBtn); return; }
     const btn = event.target.closest("button[data-del]");
