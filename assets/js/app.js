@@ -259,6 +259,8 @@
     inquiries: { loading: false, error: "", list: [], byStatus: null, total: 0, operatorEmail: "", loadedAt: "" },
     // 👥 가입자·글 — 복지모아 서버의 가입자 목록과 사용자 작성 글·팁
     people: { loading: false, error: "", users: null, subs: null, filter: "", selected: [], companyView: "all", loadedAt: "" },
+    // 🏢🏫 회사·학교 등록 신청 (2026-12-01 v=91) — company_requests + school_requests
+    registrations: { loading: false, error: "", data: null, filter: "", loadedAt: "" },
     // 🧾 회원가입 시도 로그 — 회사명·@도메인·결과·사유·시각(이메일 원문 없음)
     attempts: { loading: false, error: "", data: null, filter: "", loadedAt: "" },
     // 🚨 신고 접수 · 임시 숨김 관리 (2026-11-29 v=75) — 복지모아 GET /api/admin/reports
@@ -1201,6 +1203,18 @@
     }
     const attemptsClear = $("#attempts-clear");
     if (attemptsClear) attemptsClear.addEventListener("click", () => clearAttempts(attemptsClear));
+    // 🏢🏫 회사·학교 등록 신청 (2026-12-01 v=91)
+    const registrationsRefresh = $("#registrations-refresh");
+    if (registrationsRefresh) registrationsRefresh.addEventListener("click", () => loadRegistrations());
+    const registrationsFilter = $("#registrations-filter");
+    if (registrationsFilter) {
+      registrationsFilter.addEventListener("change", () => {
+        state.registrations.filter = registrationsFilter.value;
+        renderRegistrations();
+      });
+    }
+    const registrationsTable = $("#registrations-table");
+    if (registrationsTable) registrationsTable.addEventListener("click", handleRegistrationsClick);
     // 🚨 신고 접수 · 임시 숨김 관리 (2026-11-29 v=75)
     const reportsFilter = $("#reports-filter");
     if (reportsFilter) {
@@ -2931,6 +2945,8 @@
     state.people.loadedAt = new Date().toISOString();
     // 가입 시도 로그는 따로 읽는다(이 엔드포인트가 아직 없는 서버여도 가입자 목록은 보이게).
     loadAttempts();
+    // 회사·학교 등록 신청도 따로 읽는다(복지모아 v0.66.0 이전 서버에서는 학교 카드만 빈 상태).
+    loadRegistrations();
     // 신고 접수도 따로 읽는다(서버 버전이 낮으면 카드만 안내로 남는다).
     loadReports();
     // 목록에서 사라진 회원은 선택에서도 뺀다(제재 직후 새로고침 대비).
@@ -3018,6 +3034,140 @@
     const remaining = Number((res.data || {}).remaining) || 0;
     toast(`${fmtCount(deleted)}건을 지웠습니다. 남은 기록 ${fmtCount(remaining)}건.`);
     loadAttempts();
+  }
+
+  /* ───────────── 🏢🏫 회사·학교 등록 신청 (2026-12-01 v=91) ─────────────
+     복지모아 GET /api/admin/company-requests · GET /api/admin/school-requests 를 한 표로 합진다.
+     재직자가 직접 등록한 회사와, 표에 없는 학교로 가입한 대학생이 신청한 학교를 구분해 보여 주고
+     ‘확인’을 누르면 그 회사·학교의 글 배지가 회사명·‘{학교명} 학생’으로 바뀐디다.
+     · 학교 확인 시 이름을 짧게 다듬을 수 있다(배지에 그대로 쓰임). */
+  async function loadRegistrations() {
+    const msg = $("#registrations-msg");
+    const table = $("#registrations-table");
+    const count = $("#registrations-count");
+    if (!msg || !table) return;
+    if (!signedIn()) {
+      state.registrations.data = null;
+      if (count) count.textContent = "";
+      msg.textContent = "아이디로 로그인하면 회사·학교 등록 신청을 불러옵니다.";
+      renderRegistrations();
+      return;
+    }
+    if (state.registrations.loading) return;
+    state.registrations.loading = true;
+    msg.textContent = "회사·학교 등록 신청을 불러오는 중…";
+    const [companyRes, schoolRes] = await Promise.all([
+      apiRequest("/api/admin/company-requests"),
+      apiRequest("/api/admin/school-requests")
+    ]);
+    state.registrations.loading = false;
+    if (!companyRes.ok && !schoolRes.ok) {
+      state.registrations.data = null;
+      state.registrations.error = companyRes.error || schoolRes.error || "불러오지 못했습니다.";
+      if (count) count.textContent = "";
+      msg.textContent = (companyRes.status === 401 || companyRes.status === 403)
+        ? "로그인이 필요합니다. 아이디로 로그인한 뒤 새로고침해 주세요."
+        : `불러오지 못했습니다: ${state.registrations.error}`;
+      renderRegistrations();
+      return;
+    }
+    const companyRows = (companyRes.ok && companyRes.data && companyRes.data.requests) || [];
+    const schoolRows = (schoolRes.ok && schoolRes.data && schoolRes.data.requests) || [];
+    const rows = [
+      ...companyRows.map((row) => ({
+        kind: "company", label: "🏢 회사", id: Number(row.id), name: row.name || "", domain: row.website || "",
+        memberCount: Number(row.memberCount) || 0, createdAt: row.createdAt || "", confirmed: Boolean(row.confirmed),
+        badge: row.name || "", extra: `${row.industry || ""}${row.location ? ` · ${row.location}` : ""}`
+      })),
+      ...schoolRows.map((row) => ({
+        kind: "school", label: "🏫 학교", id: Number(row.id), name: row.name || "", domain: row.domain ? `@${row.domain}` : "",
+        memberCount: Number(row.memberCount) || 0, createdAt: row.createdAt || "", confirmed: Boolean(row.confirmed),
+        badge: row.badge || "학교 소속", extra: ""
+      }))
+    ].sort((a, b) => (Number(a.confirmed) - Number(b.confirmed)) || String(b.createdAt).localeCompare(String(a.createdAt)));
+    state.registrations.data = { rows, companyOk: companyRes.ok, schoolOk: schoolRes.ok };
+    state.registrations.error = "";
+    state.registrations.loadedAt = new Date().toISOString();
+    const waiting = rows.filter((row) => !row.confirmed).length;
+    msg.textContent = rows.length
+      ? `회사 ${companyRows.length}곳 · 학교 ${schoolRows.length}곳 · 확인 대기 ${waiting}건${companyRes.ok && schoolRes.ok ? "" : " (일부 목록을 못 불러왔습니다 — 복지모아 v0.66.0 배포 전이면 학교 신청 API 가 없습니다.)"}`
+      : "아직 등록 신청이 없습니다.";
+    if (count) count.textContent = waiting ? `${waiting}건 확인 대기` : `${rows.length}건`;
+    renderRegistrations();
+  }
+
+  function renderRegistrations() {
+    const table = $("#registrations-table");
+    if (!table) return;
+    const tbody = table.querySelector("tbody");
+    if (!tbody) return;
+    const data = state.registrations.data;
+    if (!data) {
+      setHtml(tbody, `<tr><td colspan="7" class="muted small">${esc(state.registrations.error || "‘새로고침’을 눌러 불러와 주세요.")}</td></tr>`);
+      return;
+    }
+    const filter = state.registrations.filter || "";
+    const rows = data.rows.filter((row) => !filter || (filter === "confirmed" ? row.confirmed : !row.confirmed));
+    if (!rows.length) {
+      setHtml(tbody, `<tr><td colspan="7" class="muted small">${filter ? "이 상태의 신청이 없습니다." : "아직 등록 신청이 없습니다."}</td></tr>`);
+      return;
+    }
+    setHtml(tbody, rows.map((row) => `
+      <tr>
+        <td>${esc(row.label)}</td>
+        <td><b>${esc(row.name)}</b>${row.confirmed && row.kind === "school" ? `<span class="cell-sub">글 배지 · ${esc(row.badge)}</span>` : (row.extra ? `<span class="cell-sub">${esc(row.extra)}</span>` : "")}</td>
+        <td>${esc(row.domain || "-")}</td>
+        <td class="num-cell">${fmtCount(row.memberCount)}</td>
+        <td>${esc(fmtDateTime(row.createdAt))}</td>
+        <td><span class="badge ${row.confirmed ? "new" : "read"}">${row.confirmed ? "확인됨" : "확인 대기"}</span></td>
+        <td>
+          <button type="button" class="btn btn-sm ${row.confirmed ? "btn-ghost" : "btn-primary"}" data-reg-confirm="${row.confirmed ? "0" : "1"}" data-reg-kind="${row.kind}" data-reg-id="${row.id}">${row.confirmed ? "확인 취소" : "✓ 확인"}</button>
+          ${row.kind === "school" ? `<button type="button" class="btn btn-sm btn-ghost" data-reg-delete="${row.id}" title="잘못 올린·스팸 신청을 지웁니다">🗑</button>` : ""}
+        </td>
+      </tr>`).join(""));
+    tbody.__moaHtml = tbody.innerHTML;
+  }
+
+  /* 학교는 확인할 때 이름을 짧게 다듬어 배지로 쓴다(예: 수원대학교 → 수원대). */
+  async function confirmRegistration(kind, id, confirmed, button) {
+    if (!id || (kind !== "company" && kind !== "school")) return;
+    const body = { confirmed: Boolean(confirmed) };
+    if (kind === "school") {
+      const next = window.prompt("글에 보일 학교 이름(짧게 쓰면 그대로 보입니다 · 예: 수원대)", "");
+      if (next === null) return;
+      if (next.trim() && next.trim().length >= 2) body.name = next.trim().slice(0, 40);
+    } else if (confirmed && !window.confirm("이 회사를 확인할까요? 그 회사 직장인의 글에 회사명 배지가 붙습니다.")) {
+      return;
+    }
+    if (!confirmed && !window.confirm("확인을 취소할까요? 글 배지가 이전 표기(직장인·학교 소속)로 돌아갑니다.")) return;
+    const original = button ? button.textContent : "";
+    if (button) { button.disabled = true; button.textContent = "처리 중…"; }
+    const path = kind === "school" ? `/api/admin/school-requests/${id}` : `/api/admin/company-requests/${id}`;
+    const res = await apiRequest(path, { method: "PATCH", json: true, body: JSON.stringify(body) });
+    if (button) { button.disabled = false; button.textContent = original; }
+    if (!res.ok) { toast(res.error || "처리하지 못했습니다.", true); return; }
+    toast((res.data && res.data.message) || "처리했습니다.");
+    addLog(`${kind === "school" ? "학교" : "회사"} #${id} ${confirmed ? "확인" : "확인 취소"}`);
+    loadRegistrations();
+  }
+
+  function handleRegistrationsClick(event) {
+    const del = event.target.closest("button[data-reg-delete]");
+    if (del) {
+      const id = Number(del.dataset.regDelete);
+      if (!id) return;
+      if (!window.confirm("이 학교 등록 신청을 지울까요? 되돌릴 수 없습니다(다시 신청받으면 새로 들어옵니다).")) return;
+      del.disabled = true;
+      apiRequest(`/api/admin/school-requests/${id}`, { method: "DELETE" }).then((res) => {
+        if (!res.ok) { del.disabled = false; toast(res.error || "지우지 못했습니다.", true); return; }
+        toast((res.data && res.data.message) || "삭제했습니다.");
+        loadRegistrations();
+      });
+      return;
+    }
+    const btn = event.target.closest("button[data-reg-confirm]");
+    if (!btn) return;
+    confirmRegistration(btn.dataset.regKind, Number(btn.dataset.regId), btn.dataset.regConfirm === "1", btn);
   }
 
   function renderAttempts() {
