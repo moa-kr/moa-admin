@@ -15,7 +15,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%23d6342c'/%3E%3Crect x='7' y='7' width='7.5' height='7.5' rx='2.2' fill='%23ffe0da'/%3E%3Crect x='17.5' y='7' width='7.5' height='7.5' rx='2.2' fill='%23ffe0da' opacity='.7'/%3E%3Crect x='7' y='17.5' width='7.5' height='7.5' rx='2.2' fill='%23ffe0da' opacity='.7'/%3E%3Crect x='17.5' y='17.5' width='7.5' height='7.5' rx='2.2' fill='%23ffe0da'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="assets/css/admin.css?v=96">
+<link rel="stylesheet" href="assets/css/admin.css?v=97">
 <link rel="stylesheet" href="assets/css/finance.css?v=92">
 </head>
 <body>
@@ -126,6 +126,8 @@
       <button type="button" class="tab" data-tab="copy">③ 문구</button>
       <button type="button" class="tab" data-tab="inquiry" data-only-site="bokjimoa">④ 문의</button>
       <button type="button" class="tab" data-tab="deploy">⑤ 저장·배포</button>
+      <!-- ⑥ 권한 — 글쓰기 권한(2026-12-01 v=97). 복지모아 서버 DB(app_settings · write_policy)에 저장한다. -->
+      <button type="button" class="tab" data-tab="policy" data-only-site="bokjimoa">⑥ 권한</button>
       <!-- 📊 통계는 v=79 부터 이 탭 줄이 아니라 위 헤더의 버튼(#btn-stats)으로 엽니다. -->
       <!-- 💰 개인 재무 — 사이트와 무관한 운영자 개인 자료라 탭 줄에는 두지 않고(항상 hidden),
            헤더 오른쪽 「💰 개인 재무」 버튼(#btn-finance)으로만 엽니다. app.js 의 syncTabs() 가 이 규칙을 지킵니다. -->
@@ -869,6 +871,7 @@
             <button type="button" class="subnav-item" data-people-jump="people-sec-items" role="tab"><span class="subnav-no">7</span>새로 올린 복지</button>
             <button type="button" class="subnav-item" data-people-jump="people-sec-tips" role="tab"><span class="subnav-no">8</span>한 줄 팁</button>
             <button type="button" class="subnav-item" data-people-jump="people-sec-reports" role="tab"><span class="subnav-no">9</span>신고·임시 숨김</button>
+            <button type="button" class="subnav-item" data-people-jump="people-sec-comments" role="tab"><span class="subnav-no">10</span>기업 댓글</button>
           </div>
         </nav>
 
@@ -1077,6 +1080,70 @@
                 <tbody><tr><td colspan="7" class="muted small">아직 불러오지 않았습니다.</td></tr></tbody>
               </table>
             </div>
+          </div>
+        </div>
+
+        <!-- 🗨 기업 댓글 (2026-12-01 v=97) — 회사 상세 복지 목록 아래 붙는 한줄평·질문.
+             복지모아 GET /api/admin/company-comments · PATCH(숨김/해제) · DELETE.
+             숨김은 is_hidden 만 바꿔 되돌릴 수 있고, 삭제는 되돌릴 수 없다. -->
+        <div class="card" id="people-sec-comments">
+          <div class="card-head">
+            <h3>기업 댓글 <span class="tag">company_comments</span></h3>
+            <span class="muted small" id="comments-count"></span>
+          </div>
+          <div class="card-body">
+            <div class="inline-row stats-controls">
+              <select id="comments-status" aria-label="기업 댓글 상태 필터">
+                <option value="">전체</option>
+                <option value="visible">보이는 댓글</option>
+                <option value="hidden">가린 댓글</option>
+              </select>
+              <input type="search" id="comments-filter" placeholder="회사명·내용으로 찾기" aria-label="기업 댓글 찾기" spellcheck="false" autocomplete="off">
+              <button type="button" class="btn btn-sm btn-ghost" id="comments-refresh">새로고침</button>
+            </div>
+            <p class="note" id="comments-msg">‘👥 가입자·글’ 탭을 열면 기업 상세에 붙은 한줄평·질문을 불러옵니다. <b>가리기/다시 노출</b>은 되돌릴 수 있고, <b>삭제</b>는 되돌릴 수 없습니다.</p>
+            <p class="company-badges" id="comments-badges"></p>
+            <div class="stats-table-wrap">
+              <table class="stats-table" id="comments-table">
+                <thead>
+                  <tr><th>회사</th><th>종류</th><th>내용</th><th>작성자</th><th>작성일</th><th>관리</th></tr>
+                </thead>
+                <tbody><tr><td colspan="6" class="muted small">아직 불러오지 않았습니다.</td></tr></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ⑥ 권한 — 글쓰기 권한 (2026-12-01 v=97).
+           복지모아 서버 DB(app_settings · write_policy)에 저장한다. 사이트 재배포 없이 바로 적용된다. -->
+      <section class="panel" data-panel="policy" hidden>
+        <div class="panel-head">
+          <h2>글쓰기 권한</h2>
+          <p>회사복지모아에서 <b>누가 글을 쓸 수 있는지</b> 직접 정합니다. 저장하면 복지모아 서버 DB(<code>app_settings · write_policy</code>)에 바로 들어가고, 서버의 쓰기 API 와 사이트의 버튼·안내 문구가 이 값을 따릅니다. 비속어·광고 검사와 차단 회원 제한은 권한과 상관없이 그대로 적용됩니다.</p>
+        </div>
+
+        <div class="card" id="policy-card">
+          <div class="card-head">
+            <h3>권한 선택 <span class="tag">write_policy</span></h3>
+            <span class="status-pill" id="policy-state">불러오기 전</span>
+          </div>
+          <div class="card-body">
+            <p class="note" id="policy-msg">‘불러오기’를 누르면 지금 적용 중인 권한을 서버에서 읽어 옵니다.</p>
+            <div class="policy-rows" id="policy-rows"></div>
+            <div class="inline-row stats-controls policy-actions">
+              <button type="button" class="btn btn-sm btn-primary" id="policy-save">권한 저장</button>
+              <button type="button" class="btn btn-sm btn-ghost" id="policy-reload">불러오기</button>
+              <span class="muted small" id="policy-updated"></span>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head"><h3>지금 적용되는 권한 <span class="tag">live</span></h3></div>
+          <div class="card-body">
+            <p class="note" id="policy-live">불러오기 전입니다.</p>
+            <p class="note">권한을 바꾸면 <b>이미 올라온 글은 그대로 남고</b>, 다음에 쓰는 글부터 새 기준이 적용됩니다. 잠시 뒤 사이트를 새로고침하면 버튼과 안내 문구도 함께 바뀝니다.</p>
           </div>
         </div>
       </section>
@@ -1469,7 +1536,7 @@
 
 <script src="assets/js/sites.js?v=95"></script>
 <script src="assets/js/finance.js?v=92"></script>
-<script src="assets/js/app.js?v=96"></script>
+<script src="assets/js/app.js?v=97"></script>
 <script src="assets/js/pwa.js?v=92"></script>
 </body>
 </html>

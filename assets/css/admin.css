@@ -1034,3 +1034,18 @@ body.is-wide-view .preview-rail, body.is-wide-view #btn-preview-toggle { display
 .badge-hr, .badge.hr { background: #fff4e0; color: #8a5300; border: 1px solid #f2d49b; }
 .btn-hr { border-color: #f0d9a8; color: #8a5300; background: #fffaf0; }
 .btn-hr:hover { background: #fff2d6; }
+
+/* ───── ⑥ 글쓰기 권한 (2026-12-01 v=97) ───── */
+.policy-rows { display: grid; gap: 14px; }
+.policy-row { border: 1px solid #e3e8f1; border-radius: 12px; padding: 12px 14px; background: #fbfcfe; }
+.policy-row-head { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.policy-row-head b { font-size: 13.5px; }
+.policy-opts { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 9px; }
+.policy-opt { display: inline-flex; align-items: center; gap: 6px; border: 1px solid #d2daea; background: #fff; border-radius: 999px; padding: 7px 12px; font-size: 12.5px; font-weight: 700; color: #333c52; cursor: pointer; }
+.policy-opt:hover { border-color: #2c5bf6; color: #1e45d6; }
+.policy-opt input { margin: 0; }
+.policy-opt:has(input:checked) { border-color: #2c5bf6; background: #edf1ff; color: #1e45d6; }
+.policy-hint { margin: 9px 0 0; font-size: 12px; }
+.policy-actions { margin-top: 14px; }
+/* 가린 댓글 줄은 흐리게 */
+.stats-table tr.is-dim td { opacity: .55; }

@@ -218,11 +218,12 @@
   /* ───────────── 처음 열 화면(v=85) ─────────────
      모아 어드민은 이제 `📊 통계`로 열린다. 주소에 탭을 적어 둔 경우(`#stats`·`#finance`·?tab=notice,
      `#통계`처럼 한글도 됨)만 그 탭으로 열고, 탭을 바꾸면 주소의 `#` 도 같이 따라가 새로고침해도 그 자리에 선다. */
-  const TAB_IDS = ["notice", "order", "copy", "deploy", "people", "inquiry", "stats", FINANCE_TAB];
+  const TAB_IDS = ["notice", "order", "copy", "deploy", "policy", "people", "inquiry", "stats", FINANCE_TAB];
   const TAB_ALIAS = {
     "통계": "stats", "방문통계": "stats", "재무": "finance", "개인재무": "finance",
     "공지": "notice", "팝업": "notice", "순서": "order", "문구": "copy",
-    "저장": "deploy", "배포": "deploy", "가입자": "people", "문의": "inquiry", "홈": "stats"
+    "저장": "deploy", "배포": "deploy", "가입자": "people", "문의": "inquiry", "홈": "stats",
+    "권한": "policy", "글쓰기": "policy", "글쓰기권한": "policy", "권한설정": "policy"
   };
   function tabFromUrl() {
     let raw = "";
@@ -265,6 +266,10 @@
     attempts: { loading: false, error: "", data: null, filter: "", loadedAt: "" },
     // 🚨 신고 접수 · 임시 숨김 관리 (2026-11-29 v=75) — 복지모아 GET /api/admin/reports
     reports: { loading: false, error: "", data: null, filter: "", loadedAt: "" },
+    // 🗨 기업 댓글 모니터링 (2026-12-01 v=97) — 복지모아 GET /api/admin/company-comments
+    companyComments: { loading: false, error: "", data: null, status: "", filter: "", loadedAt: "" },
+    // ⑥ 글쓰기 권한 정책 (2026-12-01 v=97) — 복지모아 GET·PUT /api/admin/write-policy
+    policy: { loading: false, saving: false, error: "", data: null, draft: null, loadedAt: "" },
     // 🔌 태블릿 중계 서버 상태 — 마지막으로 본 /health 결과
     relay: { online: false, version: "", at: 0 },
     // 📊 방문 통계 — 사이트 필터·기간별로 서버에서 집계해 온다. dailyDays 는 ‘일별 트렌드’의 기간(14/30/90).
@@ -784,14 +789,17 @@
   function syncTabs() {
     const peopleTab = $('.tab[data-tab="people"]');
     if (peopleTab) peopleTab.hidden = state.site !== "bokjimoa";
+    // ⑥ 권한 — 복지모아 서버의 글쓰기 권한이라 회사복지모아 화면에서만 보인다(v=97).
+    const policyTab = $('.tab[data-tab="policy"]');
+    if (policyTab) policyTab.hidden = state.site !== "bokjimoa";
     const financeTab = $('.tab[data-tab="finance"]');
     if (financeTab) financeTab.hidden = true;
   }
 
   /* 그 사이트에서 뜻이 있는 탭인가 — 사이트를 바꿨을 때 남아 있으면 ① 공지·팝업으로 돌린다. */
   function tabAllowedForSite(tab, siteId) {
-    // 👥 가입자·글과 ④ 문의는 복지모아 자료라 회사복지모아 화면에서만 연다(v=94).
-    if (tab === "inquiry" || tab === "people") return siteId === "bokjimoa";
+    // 👥 가입자·글과 ④ 문의·⑥ 권한은 복지모아 자료라 회사복지모아 화면에서만 연다(v=94 · v=97).
+    if (tab === "inquiry" || tab === "people" || tab === "policy") return siteId === "bokjimoa";
     return true;
   }
 
@@ -809,6 +817,8 @@
     if (state.tab === "inquiry" && state.site !== "bokjimoa") state.tab = "notice";
     // 👥 가입자·글은 회사복지모아 화면에서만 연다(v=94) — #people 로 바로 들어와도 ① 공지·팝업으로.
     if (state.tab === "people" && state.site !== "bokjimoa") state.tab = "notice";
+    // ⑥ 권한도 회사복지모아 화면에서만 연다(v=97) — #policy 로 바로 들어와도 ① 공지·팝업으로.
+    if (state.tab === "policy" && state.site !== "bokjimoa") state.tab = "notice";
     if (state.tab === FINANCE_TAB && !signedIn()) state.tab = "notice";
     syncTabs();
     // 💰 개인 재무 모드는 어느 사이트 화면도 아니다 — 두 사이트 pill 을 모두 해제하고
@@ -876,6 +886,7 @@
     applyTab();
     if (tabId === FINANCE_TAB && window.MOA_FINANCE) window.MOA_FINANCE.enter();
     if (tabId === "inquiry") renderInquiries();
+    if (tabId === "policy") loadWritePolicy();
     if (tabId === "stats") { loadStats(); loadSocialStats(); loadSocialLive(); }
     if (tabId === "people") loadPeople();
     if (tabId === "deploy") {
@@ -1284,6 +1295,38 @@
     if (reportsRefresh) reportsRefresh.addEventListener("click", () => loadReports());
     const reportsTable = $("#reports-table");
     if (reportsTable) reportsTable.addEventListener("click", handleReportsClick);
+    // 🗨 기업 댓글 (2026-12-01 v=97)
+    const commentsRefresh = $("#comments-refresh");
+    if (commentsRefresh) commentsRefresh.addEventListener("click", () => loadCompanyCommentsAdmin());
+    const commentsStatus = $("#comments-status");
+    if (commentsStatus) commentsStatus.addEventListener("change", () => {
+      state.companyComments.status = commentsStatus.value;
+      loadCompanyCommentsAdmin();
+    });
+    const commentsFilter = $("#comments-filter");
+    if (commentsFilter) {
+      commentsFilter.addEventListener("keydown", (event) => {
+        if (event.key !== "Enter") return;
+        event.preventDefault();
+        state.companyComments.filter = commentsFilter.value.trim();
+        loadCompanyCommentsAdmin();
+      });
+      commentsFilter.addEventListener("change", () => {
+        const next = commentsFilter.value.trim();
+        if (next === state.companyComments.filter) return;
+        state.companyComments.filter = next;
+        loadCompanyCommentsAdmin();
+      });
+    }
+    const commentsTable = $("#comments-table");
+    if (commentsTable) commentsTable.addEventListener("click", handleCompanyCommentsClick);
+    // ⑥ 글쓰기 권한 (2026-12-01 v=97)
+    const policySave = $("#policy-save");
+    if (policySave) policySave.addEventListener("click", saveWritePolicySettings);
+    const policyReload = $("#policy-reload");
+    if (policyReload) policyReload.addEventListener("click", () => loadWritePolicy());
+    const policyRows = $("#policy-rows");
+    if (policyRows) policyRows.addEventListener("change", handlePolicyChange);
     if (peopleUsers) {
       peopleUsers.addEventListener("click", handlePeopleUsersClick);
     }
@@ -3138,6 +3181,8 @@
     loadRegistrations();
     // 신고 접수도 따로 읽는다(서버 버전이 낮으면 카드만 안내로 남는다).
     loadReports();
+    // 기업 댓글도 따로 읽는다(2026-12-01 v=97 — 서버가 v0.72.0 이전이면 카드만 안내).
+    loadCompanyCommentsAdmin();
     // 목록에서 사라진 회원은 선택에서도 뺀다(제재 직후 새로고침 대비).
     const alive = new Set((usersRes.data && usersRes.data.users || []).map((user) => Number(user.id)));
     state.people.selected = peopleSelection().filter((id) => alive.has(Number(id)));
@@ -3808,6 +3853,264 @@
     const btn = event.target.closest("button[data-report-action]");
     if (!btn) return;
     resolveReport(Number(btn.dataset.id), btn.dataset.reportAction, btn);
+  }
+
+  /* ───────────── 🗨 기업 댓글 모니터링 (2026-12-01 v=97) ─────────────
+     회사 상세의 복지 목록 아래에 붙은 한줄평·질문을 한 표에서 본다.
+     복지모아 GET /api/admin/company-comments · PATCH { hidden } · DELETE.
+     숨김은 is_hidden 만 바꿔 되돌릴 수 있고(사이트 목록에서 바로 빠진다), 삭제는 되돌릴 수 없다. */
+  async function loadCompanyCommentsAdmin() {
+    const c = state.companyComments;
+    const msg = $("#comments-msg");
+    const table = $("#comments-table");
+    if (!msg || !table) return;
+    if (!signedIn()) {
+      c.data = null;
+      msg.textContent = "아이디로 로그인하면 기업 댓글을 불러옵니다.";
+      renderCompanyCommentsAdmin();
+      return;
+    }
+    if (c.loading) return;
+    c.loading = true;
+    msg.textContent = "기업 댓글을 불러오는 중…";
+    const query = new URLSearchParams();
+    if (c.status) query.set("status", c.status);
+    if (c.filter) query.set("q", c.filter);
+    const res = await apiRequest(`/api/admin/company-comments${query.toString() ? `?${query.toString()}` : ""}`);
+    c.loading = false;
+    if (!res.ok) {
+      c.data = null;
+      c.error = res.status === 404 ? "복지모아 서버가 아직 기업 댓글 API 를 모릅니다(v0.72.0 배포 대기)." : (res.error || "불러오지 못했습니다.");
+      msg.textContent = (res.status === 401 || res.status === 403) ? "로그인이 필요합니다. 아이디로 로그인한 뒤 새로고침해 주세요." : c.error;
+      renderCompanyCommentsAdmin();
+      return;
+    }
+    c.error = "";
+    c.data = res.data || null;
+    c.loadedAt = new Date().toISOString();
+    msg.textContent = "가리기/다시 노출은 바로 적용되고 되돌릴 수 있습니다. 삭제는 되돌릴 수 없으니 확인 문구를 보고 누르세요.";
+    renderCompanyCommentsAdmin();
+  }
+
+  function renderCompanyCommentsAdmin() {
+    const body = $("#comments-table tbody");
+    const count = $("#comments-count");
+    const badges = $("#comments-badges");
+    const msg = $("#comments-msg");
+    if (!body) return;
+    const c = state.companyComments || {};
+    if (!c.data) {
+      const note = c.error ? esc(c.error) : (signedIn() ? "‘새로고침’을 눌러 불러와 주세요." : "아이디로 로그인하면 불러옵니다.");
+      setHtml(body, `<tr><td colspan="6" class="muted small">${note}</td></tr>`);
+      if (count) count.textContent = "";
+      if (badges) badges.innerHTML = "";
+      return;
+    }
+    const list = Array.isArray(c.data.comments) ? c.data.comments : [];
+    const total = Number(c.data.total) || 0;
+    const hidden = Number(c.data.hidden) || 0;
+    if (count) count.textContent = `전체 ${fmtCount(total)}건 · 가림 ${fmtCount(hidden)}건`;
+    if (badges) {
+      const companies = Array.isArray(c.data.companies) ? c.data.companies.slice(0, 8) : [];
+      badges.innerHTML = companies.map(row => `<button type="button" class="badge" data-comment-company="${esc(row.company)}" title="이 회사 댓글만 보기">${esc(row.company)} ${fmtCount(row.count)}</button>`).join(" ");
+      if (badges.innerHTML && msg && !msg.dataset.ready) { msg.dataset.ready = "1"; }
+    }
+    setHtml(body, list.length
+      ? list.map((row) => `
+        <tr class="${row.isHidden ? "is-dim" : ""}">
+          <td><b>${esc(row.company)}</b></td>
+          <td><span class="badge">${esc(row.kind || "한줄평")}</span></td>
+          <td>${esc(row.body)}</td>
+          <td>${esc(row.authorLabel || row.authorBadge || "회원")}${row.authorEmail ? `<span class="cell-sub">${esc(row.authorEmail)}</span>` : ""}</td>
+          <td>${esc(fmtDateTime(row.createdAt))}${row.isHidden ? '<span class="cell-sub">🙈 가림</span>' : ""}</td>
+          <td class="row-actions">
+            <button type="button" class="btn btn-sm btn-ghost" data-comment-hide="${row.isHidden ? 0 : 1}" data-id="${row.id}">${row.isHidden ? "👁 다시 노출" : "🙈 가리기"}</button>
+            <button type="button" class="btn btn-sm btn-danger" data-comment-delete="${row.id}" title="되돌릴 수 없습니다">🗑 삭제</button>
+          </td>
+        </tr>`).join("")
+      : `<tr><td colspan="6" class="muted small">${c.status || c.filter ? "이 조건의 기업 댓글이 없습니다." : "아직 기업 댓글이 없습니다."}</td></tr>`);
+  }
+
+  async function moderateCompanyComment(id, action, button) {
+    if (!id) return;
+    const hide = action === "hide";
+    const label = hide ? "가리기" : "삭제";
+    const ask = hide ? "이 댓글을 사이트 목록에서 가릴까요? 언제든 다시 노출할 수 있습니다." : "이 댓글을 완전히 삭제할까요? 되돌릴 수 없습니다.";
+    if (!window.confirm(ask)) return;
+    if (button) button.disabled = true;
+    const res = hide
+      ? await apiRequest(`/api/admin/company-comments/${id}`, { method: "PATCH", json: true, body: JSON.stringify({ hidden: !/again|show/.test(action) }) })
+      : await apiRequest(`/api/admin/company-comments/${id}`, { method: "DELETE" });
+    if (button) button.disabled = false;
+    if (!res.ok) { toast(res.error || `${label}하지 못했습니다.`, true); return; }
+    addLog(`기업 댓글 #${id} ${label}`);
+    toast((res.data && res.data.message) || `${label}했습니다.`);
+    loadCompanyCommentsAdmin();
+  }
+
+  function handleCompanyCommentsClick(event) {
+    const companyBtn = event.target.closest("button[data-comment-company]");
+    if (companyBtn) {
+      const input = $("#comments-filter");
+      if (input) input.value = companyBtn.dataset.commentCompany || "";
+      state.companyComments.filter = companyBtn.dataset.commentCompany || "";
+      loadCompanyCommentsAdmin();
+      return;
+    }
+    const del = event.target.closest("button[data-comment-delete]");
+    if (del) { moderateCompanyComment(Number(del.dataset.commentDelete), "delete", del); return; }
+    const hideBtn = event.target.closest("button[data-comment-hide]");
+    if (hideBtn) {
+      const hidden = hideBtn.dataset.commentHide === "1";
+      if (!hidden) {
+        // 다시 노출 — 바로 처리한다(되돌릴 수 있으므로 확인 문구 없음)
+        apiRequest(`/api/admin/company-comments/${hideBtn.dataset.id}`, { method: "PATCH", json: true, body: JSON.stringify({ hidden: false }) }).then((res) => {
+          if (!res.ok) { toast(res.error || "다시 노출하지 못했습니다.", true); return; }
+          toast((res.data && res.data.message) || "다시 노출했습니다.");
+          loadCompanyCommentsAdmin();
+        });
+        return;
+      }
+      moderateCompanyComment(Number(hideBtn.dataset.id), "hide", hideBtn);
+    }
+  }
+
+  /* ───────────── ⑥ 글쓰기 권한 정책 (2026-12-01 v=97) ─────────────
+     복지모아 서버의 app_settings('write_policy') 를 읽고 저장한다. 사이트 재배포 없이 바로 적용된다. */
+  const POLICY_FIELD_ORDER = ["welfare", "community", "companyComments"];
+  const POLICY_FIELD_HINTS = {
+    welfare: "복지 항목을 새로 올리거나 고치는 권한입니다.",
+    community: "커뮤니티의 질문·이야기 글과 댓글을 쓰는 권한입니다.",
+    companyComments: "기업 상세 페이지 복지 목록 아래 한줄평·질문을 쓰는 권한입니다."
+  };
+  const POLICY_VALUE_HINTS = {
+    welfare: {
+      verified_worker: "회사 이메일로 재직 인증을 마친 직장인만 쓸 수 있습니다(기본).",
+      hr_only: "운영자가 기업 공식(HR)로 확인한 회원만 씁니다. 지원자·일반 재직자 제보는 받지 않습니다.",
+      member: "로그인한 회원이면 누구나 씁니다. 다만 가입한 회사 정보로만 올릴 수 있습니다."
+    },
+    community: {
+      verified_worker: "직장인은 재직 인증, 대학생·취준생은 카카오톡 연동 후 씁니다(기본).",
+      member: "로그인한 회원이면 재직 인증·카카오 연동 없이도 씁니다."
+    },
+    companyComments: {
+      verified_worker: "직장인은 재직 인증, 대학생·취준생은 카카오톡 연동 후 씁니다(기본).",
+      member: "로그인한 회원이면 누구나 한줄평·질문을 남깁니다."
+    }
+  };
+
+  function policyDraft() {
+    const p = state.policy;
+    if (!p.draft && p.data) p.draft = { ...(p.data.values || {}) };
+    return p.draft || {};
+  }
+
+  function renderWritePolicy() {
+    const rows = $("#policy-rows");
+    const live = $("#policy-live");
+    if (!rows) return;
+    const p = state.policy;
+    if (!p.data) {
+      setHtml(rows, `<p class="note">${esc(p.error || "‘불러오기’를 눌러 지금 적용 중인 권한을 읽어 오세요.")}</p>`);
+      if (live) live.textContent = "불러오기 전입니다.";
+      return;
+    }
+    const data = p.data;
+    const draft = policyDraft();
+    setHtml(rows, POLICY_FIELD_ORDER.map((field) => {
+      const areaLabel = (data.areas && data.areas[field]) || field;
+      const options = (data.options && data.options[field]) || [];
+      return `
+      <div class="policy-row" data-policy-row="${esc(field)}">
+        <div class="policy-row-head">
+          <b>${esc(areaLabel)}</b>
+          <span class="muted small">${esc(POLICY_FIELD_HINTS[field] || "")}</span>
+        </div>
+        <div class="policy-opts">
+          ${options.map((value) => `
+            <label class="policy-opt">
+              <input type="radio" name="policy-${esc(field)}" value="${esc(value)}" data-policy-field="${esc(field)}" ${draft[field] === value ? "checked" : ""}>
+              <span>${esc(((data.labels || {})[field] || {})[value] || value)}</span>
+            </label>`).join("")}
+        </div>
+        <p class="note policy-hint">${esc(((POLICY_VALUE_HINTS[field] || {})[draft[field]]) || "")}</p>
+      </div>`;
+    }).join(""));
+    if (live) {
+      live.textContent = POLICY_FIELD_ORDER.map((field) => `${(data.areas && data.areas[field]) || field}: ${((data.labels || {})[field] || {})[draft[field]] || draft[field]}`).join(" · ");
+    }
+  }
+
+  async function loadWritePolicy() {
+    const p = state.policy;
+    const msg = $("#policy-msg");
+    const pill = $("#policy-state");
+    if (p.loading) return;
+    if (!signedIn()) {
+      p.data = null;
+      p.draft = null;
+      if (pill) { pill.textContent = "로그인 필요"; pill.className = "status-pill wait"; }
+      if (msg) msg.textContent = "아이디로 로그인하면 지금 적용 중인 권한을 읽어 옵니다.";
+      renderWritePolicy();
+      return;
+    }
+    p.loading = true;
+    if (pill) { pill.textContent = "불러오는 중"; pill.className = "status-pill wait"; }
+    if (msg) msg.textContent = "지금 적용 중인 권한을 불러오는 중…";
+    const res = await apiRequest("/api/admin/write-policy");
+    p.loading = false;
+    if (!res.ok) {
+      p.data = null;
+      p.draft = null;
+      p.error = res.status === 404 ? "복지모아 서버가 아직 권한 API 를 모릅니다(v0.72.0 배포 대기)." : (res.error || "불러오지 못했습니다.");
+      if (pill) { pill.textContent = "오류"; pill.className = "status-pill bad"; }
+      if (msg) msg.textContent = (res.status === 401 || res.status === 403) ? "로그인이 필요합니다. 아이디로 로그인한 뒤 새로고침해 주세요." : p.error;
+      renderWritePolicy();
+      return;
+    }
+    p.error = "";
+    p.data = res.data || null;
+    p.draft = { ...((res.data && res.data.values) || {}) };
+    p.loadedAt = new Date().toISOString();
+    if (pill) { pill.textContent = "불러옴"; pill.className = "status-pill ok"; }
+    if (msg) msg.textContent = "권한을 고른 뒤 ‘권한 저장’을 누르면 서버에 바로 들어갑니다(사이트 재배포 불필요).";
+    const updated = $("#policy-updated");
+    if (updated) {
+      updated.textContent = res.data && res.data.updatedAt
+        ? `마지막 저장 ${fmtDateTime(res.data.updatedAt)}${res.data.updatedBy ? ` · ${res.data.updatedBy}` : ""}`
+        : "아직 저장한 적이 없습니다(기본값 적용 중).";
+    }
+    renderWritePolicy();
+  }
+
+  async function saveWritePolicySettings() {
+    const p = state.policy;
+    if (!p.data) { toast("먼저 권한을 불러와 주세요.", true); return; }
+    const draft = policyDraft();
+    const patch = {};
+    POLICY_FIELD_ORDER.forEach((field) => {
+      if (draft[field] && (!p.data.values || draft[field] !== p.data.values[field])) patch[field] = draft[field];
+    });
+    if (!Object.keys(patch).length) { toast("바뀐 권한이 없습니다. 권한을 고르면 저장할 수 있습니다."); return; }
+    const button = $("#policy-save");
+    if (button) { button.disabled = true; button.textContent = "저장 중…"; }
+    p.saving = true;
+    const res = await apiRequest("/api/admin/write-policy", { method: "PUT", json: true, body: JSON.stringify(patch) });
+    p.saving = false;
+    if (button) { button.disabled = false; button.textContent = "권한 저장"; }
+    if (!res.ok) { toast(res.error || "권한을 저장하지 못했습니다.", true); return; }
+    toast((res.data && res.data.message) || "글쓰기 권한을 저장했습니다.");
+    addLog(`글쓰기 권한 저장 · ${POLICY_FIELD_ORDER.filter((f) => patch[f]).map((f) => `${f}=${patch[f]}`).join(", ")}`);
+    await loadWritePolicy();
+  }
+
+  function handlePolicyChange(event) {
+    const input = event.target.closest('input[type="radio"][data-policy-field]');
+    if (!input) return;
+    const draft = { ...policyDraft(), [input.dataset.policyField]: input.value };
+    state.policy.draft = draft;
+    renderWritePolicy();
+    // renderWritePolicy 가 다시 그리므로 체크 표시가 draft대로 유지된다.
   }
 
   /* ───────────── 📊 통계 카드 순서 (2026-11-26 v=54) ─────────────
