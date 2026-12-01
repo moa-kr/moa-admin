@@ -720,8 +720,8 @@
     const inquiryTab = $('.tab[data-tab="inquiry"]');
     if (inquiryTab) inquiryTab.hidden = siteId !== "bokjimoa";
     // 사이트를 바꿨을 때 그 사이트에 없는 탭에 남아 있으면 ① 공지·팝업으로 돌린다(v=52).
-    //  · 포케모아: 👥 가입자·글 · 💰 개인 재무 → ① 공지·팝업
-    //  · 복지모아: 💰 개인 재무 → ① 공지·팝업 (④ 문의 · 👥 가입자·글은 그대로)
+    //  · 💰 개인 재무 → ① 공지·팝업
+    //  · 👥 가입자·글은 v=93 부터 메인 탭으로 늘 보인다(복지모아 자료라 열 때 회사복지모아로 전환).
     if (state.tab === FINANCE_TAB || !tabAllowedForSite(state.tab, siteId)) state.tab = "notice";
     saveUi();
     applyTab();
@@ -747,15 +747,17 @@
      다른 곳(updateSessionUi 의 data-auth-only · renderAll 의 data-only-site)이 hidden 을 풀어도
      마지막에 이 함수가 다시 정리한다. */
   function syncTabs() {
+    // 👥 가입자·글은 v=93 부터 어느 사이트에서든 메인 탭으로 보인다(숨기지 않는다).
     const peopleTab = $('.tab[data-tab="people"]');
-    if (peopleTab) peopleTab.hidden = state.site !== "bokjimoa";
+    if (peopleTab) peopleTab.hidden = false;
     const financeTab = $('.tab[data-tab="finance"]');
     if (financeTab) financeTab.hidden = true;
   }
 
   /* 그 사이트에서 뜻이 있는 탭인가 — 사이트를 바꿨을 때 남아 있으면 ① 공지·팝업으로 돌린다. */
   function tabAllowedForSite(tab, siteId) {
-    if (tab === "people" || tab === "inquiry") return siteId === "bokjimoa";
+    // 👥 가입자·글은 어느 사이트 화면에서든 열 수 있다(v=93). ④ 문의는 복지모아 전용 그대로.
+    if (tab === "inquiry") return siteId === "bokjimoa";
     return true;
   }
 
@@ -771,7 +773,6 @@
 
   function applyTab() {
     if (state.tab === "inquiry" && state.site !== "bokjimoa") state.tab = "notice";
-    if (state.tab === "people" && state.site !== "bokjimoa") state.tab = "notice";
     if (state.tab === FINANCE_TAB && !signedIn()) state.tab = "notice";
     syncTabs();
     // 💰 개인 재무 모드는 어느 사이트 화면도 아니다 — 두 사이트 pill 을 모두 해제하고
@@ -814,8 +815,11 @@
 
   function setTab(tabId) {
     if (tabId === FINANCE_TAB && !signedIn()) tabId = "notice";
-    // 👥 가입자·글은 복지모아 자료다 — 포케모아에서는 숨겨 둔 탭이라 열지 않는다.
-    if (tabId === "people" && state.site !== "bokjimoa") tabId = "notice";
+    // 👥 가입자·글은 복지모아 자료다(v=93) — 메인 탭으로 늘 보이고, 포케모아 화면에서 눌러도
+    // 회사복지모아로 전환해 연다. 그래야 위 사이트 칩·자료가 같은 곳을 가리킨다.
+    if (tabId === "people" && state.site !== "bokjimoa") {
+      setSite("bokjimoa");
+    }
     const changed = state.tab !== tabId;
     state.tab = tabId;
     saveUi();
@@ -2889,7 +2893,37 @@
     await loadPeople();
   }
 
+  /* 🏅 기업 공식(HR) 인증 부여·해제 (2026-12-01 v=93) — 복지모아 PATCH /api/admin/users/:id/hr.
+     인사팀·HR 담당자로 확인된 회원(명함·인사팀 메일 등)에게 배지를 준다.
+     이 회원이 등록·수정하는 복지에는 사이트에서 ‘기업 공식(HR)’ 마크가 붙는다. */
+  async function toggleHrVerify(id, email, grant, button) {
+    if (!id) return;
+    const who = email || `#${id}`;
+    const question = grant
+      ? `‘${who}’ 회원에게 ‘기업 공식(HR)’ 인증을 부여할까요?\n인사팀·HR 담당자임을 확인한 뒤 누르면, 이 회원이 올리는 복지에 인증 마크가 붙습니다.`
+      : `‘${who}’ 회원의 ‘기업 공식(HR)’ 인증을 해제할까요?\n이미 올린 글은 지워지지 않고, 앞으로 올리는 글부터 마크가 붙지 않습니다.`;
+    if (!window.confirm(question)) return;
+    const label = button ? button.textContent : "";
+    if (button) { button.disabled = true; button.textContent = grant ? "부여 중…" : "해제 중…"; }
+    const res = await apiRequest(`/api/admin/users/${id}/hr`, {
+      method: "PATCH",
+      json: true,
+      body: JSON.stringify({ hrVerified: grant })
+    });
+    if (button) { button.disabled = false; button.textContent = label; }
+    if (!res.ok) { toast(res.error || "HR 인증 상태를 바꾸지 못했습니다.", true); return; }
+    const data = res.data || {};
+    toast(data.message || (grant ? "기업 공식(HR) 인증을 부여했습니다." : "기업 공식(HR) 인증을 해제했습니다."));
+    addLog(`기업 공식(HR) ${grant ? "부여" : "해제"} — ${who}`);
+    await loadPeople();
+  }
+
   function handlePeopleUsersClick(event) {
+    const hrBtn = event.target.closest("button[data-hr-action]");
+    if (hrBtn) {
+      toggleHrVerify(Number(hrBtn.dataset.id), hrBtn.dataset.email, hrBtn.dataset.hrAction === "grant", hrBtn);
+      return;
+    }
     const verifyBtn = event.target.closest("button[data-verify-action]");
     if (verifyBtn) {
       approveUserManually(Number(verifyBtn.dataset.id), verifyBtn.dataset.email, verifyBtn);
@@ -3489,7 +3523,11 @@
           <td class="pick"><input type="checkbox" class="people-check" data-id="${id}"${picked.includes(id) ? " checked" : ""} aria-label="${esc(row.email)} 선택"></td>
           <td><b>${esc(row.email)}</b>${id ? `<span class="cell-sub">#${id}</span>` : ""}</td>
           <td>${esc(row.company || row.companyLabel || row.memberTypeLabel || "-")}</td>
-          <td>${row.verified ? '<span class="badge new">인증</span>' : `<span class="badge">미인증</span><span class="cell-sub"><button type="button" class="btn btn-sm btn-ghost" data-verify-action="approve" data-id="${id}" data-email="${esc(row.email)}" title="명함 5장으로 재직을 확인했으면 누르세요 — 이메일 인증 없이 바로 가입 승인됩니다">✓ 수동 승인</button></span>`}</td>
+          <td>${row.verified ? '<span class="badge new">인증</span>' : `<span class="badge">미인증</span><span class="cell-sub"><button type="button" class="btn btn-sm btn-ghost" data-verify-action="approve" data-id="${id}" data-email="${esc(row.email)}" title="명함 5장으로 재직을 확인했으면 누르세요 — 이메일 인증 없이 바로 가입 승인됩니다">✓ 수동 승인</button></span>`}
+            ${row.hrVerified
+              ? `<span class="badge hr" title="기업 인사팀(HR) 담당자로 확인된 회원 — 올리는 복지에 ‘기업 공식(HR)’ 마크가 붙습니다">🏅 기업 공식(HR)</span><span class="cell-sub"><button type="button" class="btn btn-sm btn-ghost" data-hr-action="revoke" data-id="${id}" data-email="${esc(row.email)}">해제</button></span>`
+              : `<span class="cell-sub"><button type="button" class="btn btn-sm btn-ghost btn-hr" data-hr-action="grant" data-id="${id}" data-email="${esc(row.email)}" title="인사팀·HR 담당자로 확인했으면 누르세요 — 이 회원이 올리는 복지에 ‘기업 공식(HR)’ 마크가 붙습니다">🏅 HR 인증</button></span>`}
+          </td>
           <td>${row.kakaoLinked ? `<span class="badge read">연동</span>${row.kakaoNickname ? `<span class="cell-sub">${esc(row.kakaoNickname)}</span>` : ""}` : "<span class=\"muted\">—</span>"}</td>
           <td>${statusCell}${domainCell}</td>
           <td>${esc(fmtDateTime(row.createdAt))}</td>
@@ -5692,6 +5730,184 @@
     if (height > 0) document.documentElement.style.setProperty("--topbar-h", height + "px");
   }
 
+
+  /* ───────────── 🧭 메인 탭 순서 편집 (2026-12-01 v=93) ─────────────
+     사용자가 어드민 위쪽 메인 탭(👥 가입자·글·① 공지·팝업…)의 순서를 직접 바꾼다.
+     · ‘순서 편집’을 누르면 탭 줄 아래에 편집 줄이 열린다 — ◀ ▶ 로 옮기고 ‘순서 저장’.
+     · 저장한 순서는 이 브라우저(localStorage)에 남아 다음에도 같은 순서로 열린다.
+     · 탭 요소를 지웠다 만들지 않고 순서만 다시 붙인다(이벤트·숨김 상태가 그대로 유지된다).
+     · 숨겨진 탭(💰 개인 재무)은 목록에서 빼고, 나중에 새 탭이 생기면 끝에 붙인다. */
+  const TAB_ORDER_KEY = "moa-admin-tab-order-v1";
+
+  function tabButtons() {
+    return $$("#tabs .tab").filter((btn) => btn.dataset.tab && btn.dataset.tab !== FINANCE_TAB);
+  }
+  function defaultTabOrder() {
+    return tabButtons().map((btn) => btn.dataset.tab);
+  }
+  function loadTabOrder() {
+    try {
+      const raw = localStorage.getItem(TAB_ORDER_KEY);
+      const parsed = raw ? JSON.parse(raw) : null;
+      return Array.isArray(parsed) ? parsed.filter((key) => typeof key === "string") : null;
+    } catch (err) { return null; }
+  }
+  function applyTabOrder(order) {
+    const nav = $("#tabs");
+    if (!nav) return;
+    const defaults = defaultTabOrder();
+    const wanted = (Array.isArray(order) ? order : []).filter((key) => defaults.includes(key));
+    defaults.forEach((key) => { if (!wanted.includes(key)) wanted.push(key); });
+    const byKey = new Map(tabButtons().map((btn) => [btn.dataset.tab, btn]));
+    wanted.forEach((key) => {
+      const btn = byKey.get(key);
+      if (btn) nav.appendChild(btn);
+    });
+    syncTabs();
+  }
+
+  let tabOrderDraft = null;
+  function renderTabOrderEditor() {
+    const list = $("#tab-order-list");
+    if (!list) return;
+    const order = tabOrderDraft || defaultTabOrder();
+    list.innerHTML = order.map((key, index) => {
+      const btn = document.querySelector(`#tabs .tab[data-tab="${key}"]`);
+      const label = btn ? btn.textContent.trim() : key;
+      return `<span class="tab-order-item" data-order-key="${esc(key)}">`
+        + `<span class="tab-order-name">${index + 1}. ${esc(label)}</span>`
+        + `<button type="button" class="tab-order-move" data-order-move="left" data-order-index="${index}"${index === 0 ? " disabled" : ""} aria-label="${esc(label)} 앞으로">◀</button>`
+        + `<button type="button" class="tab-order-move" data-order-move="right" data-order-index="${index}"${index === order.length - 1 ? " disabled" : ""} aria-label="${esc(label)} 뒤로">▶</button>`
+        + `</span>`;
+    }).join("");
+  }
+  function setTabOrderMode(on) {
+    const bar = $("#tab-order-bar");
+    const toggle = $("#btn-tab-order");
+    if (bar) bar.hidden = !on;
+    if (toggle) {
+      toggle.setAttribute("aria-pressed", on ? "true" : "false");
+      toggle.classList.toggle("is-on", on);
+    }
+    if (on) {
+      tabOrderDraft = loadTabOrder() || defaultTabOrder();
+      renderTabOrderEditor();
+    } else {
+      tabOrderDraft = null;
+    }
+  }
+  function initTabOrder() {
+    applyTabOrder(loadTabOrder());
+    const toggle = $("#btn-tab-order");
+    if (toggle) {
+      toggle.addEventListener("click", () => {
+        const bar = $("#tab-order-bar");
+        setTabOrderMode(Boolean(bar && bar.hidden));
+      });
+    }
+    const list = $("#tab-order-list");
+    if (list) {
+      list.addEventListener("click", (event) => {
+        const move = event.target.closest("[data-order-move]");
+        if (!move || !tabOrderDraft) return;
+        const index = Number(move.dataset.orderIndex);
+        const next = move.dataset.orderMove === "left" ? index - 1 : index + 1;
+        if (!Number.isInteger(index) || next < 0 || next >= tabOrderDraft.length) return;
+        const arranged = tabOrderDraft.slice();
+        [arranged[index], arranged[next]] = [arranged[next], arranged[index]];
+        tabOrderDraft = arranged;
+        applyTabOrder(tabOrderDraft); // 옮기는 즉시 위 탭 줄에도 반영해 미리 확인할 수 있게 한다.
+        renderTabOrderEditor();
+      });
+    }
+    const save = $("#btn-tab-order-save");
+    if (save) {
+      save.addEventListener("click", () => {
+        if (!tabOrderDraft) return;
+        try { localStorage.setItem(TAB_ORDER_KEY, JSON.stringify(tabOrderDraft)); } catch (err) { /* 저장소를 못 쓰면 이번만 적용 */ }
+        applyTabOrder(tabOrderDraft);
+        setTabOrderMode(false);
+        toast("메인 탭 순서를 저장했습니다.");
+      });
+    }
+    const cancel = $("#btn-tab-order-cancel");
+    if (cancel) {
+      cancel.addEventListener("click", () => {
+        applyTabOrder(loadTabOrder());
+        setTabOrderMode(false);
+      });
+    }
+    const reset = $("#btn-tab-order-reset");
+    if (reset) {
+      reset.addEventListener("click", () => {
+        tabOrderDraft = defaultTabOrder();
+        applyTabOrder(tabOrderDraft);
+        renderTabOrderEditor();
+      });
+    }
+  }
+
+  /* ───────────── 👥 가입자·글 2단 세부 메뉴 (2026-12-01 v=93) ─────────────
+     메인 탭과 색·모양으로 구분되는 서브메뉴. 누르면 그 카드로 바로 이동하고,
+     스크롤해도 위에 붙어 있어( sticky ) 한참 내리지 않아도 다른 항목으로 전환할 수 있다. */
+  function syncSubnavOffset() {
+    const bar = $(".topbar");
+    const bar2 = $(".topbar2");
+    if (!bar) return;
+    const height = Math.round(bar.getBoundingClientRect().height + (bar2 ? bar2.getBoundingClientRect().height : 0));
+    document.documentElement.style.setProperty("--subnav-top", Math.max(0, height + 4) + "px");
+  }
+  function setActivePeopleSection(id) {
+    $$("#people-subnav [data-people-jump]").forEach((btn) => {
+      const on = btn.dataset.peopleJump === id;
+      btn.classList.toggle("is-active", on);
+      btn.setAttribute("aria-selected", on ? "true" : "false");
+    });
+  }
+  let peopleJumpLockUntil = 0;
+  function jumpToPeopleSection(id) {
+    const target = document.getElementById(id);
+    if (!target) return;
+    const nav = $("#people-subnav");
+    const stickyTop = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--subnav-top")) || 0;
+    const offset = (nav ? nav.getBoundingClientRect().height : 0) + 12;
+    const top = target.getBoundingClientRect().top + window.scrollY - stickyTop - offset;
+    window.scrollTo({ top: Math.max(0, top), behavior: "smooth" });
+    setActivePeopleSection(id);
+    // 이동 직후 스크롤 감시가 예전 위치를 다시 계산해 표시를 되돌리지 않도록 잠깐 잠근다.
+    peopleJumpLockUntil = Date.now() + 1200;
+    state.people = state.people || {};
+    state.people.section = id;
+  }
+  function initPeopleSubnav() {
+    const nav = $("#people-subnav");
+    if (!nav) return;
+    syncSubnavOffset();
+    nav.addEventListener("click", (event) => {
+      const btn = event.target.closest("[data-people-jump]");
+      if (!btn) return;
+      jumpToPeopleSection(btn.dataset.peopleJump);
+    });
+    // 스크롤하면 지금 보고 있는 카드 번호가 눌린 모양으로 바뀐다(현재 위치 표시).
+    window.addEventListener("scroll", () => {
+      if (state.tab !== "people") return;
+      if (Date.now() < peopleJumpLockUntil) return;
+      if (state.people && state.people.section && window.scrollY < 40) return;
+      const ids = $$("#people-subnav [data-people-jump]").map((btn) => btn.dataset.peopleJump);
+      let current = ids[0];
+      for (const id of ids) {
+        const el = document.getElementById(id);
+        if (el && el.getBoundingClientRect().top <= 150) current = id;
+      }
+      setActivePeopleSection(current);
+    }, { passive: true });
+    window.addEventListener("resize", syncSubnavOffset);
+    if (window.ResizeObserver) {
+      const bar2 = $(".topbar2");
+      if (bar2) new ResizeObserver(syncSubnavOffset).observe(bar2);
+    }
+  }
+
   function boot() {
     const build = $("#build-chip");
     if (build) build.textContent = BUILD;
@@ -5712,6 +5928,8 @@
     bindGate();
     restoreUi();
     syncTopbarHeight();
+    initTabOrder();
+    initPeopleSubnav();
     window.addEventListener("resize", syncTopbarHeight);
     // 폰에서 버튼이 한 줄 더 접히거나 로그인 칩이 생겨도 탭 줄이 바로 아래에 붙도록 높이를 계속 맞춘다.
     if (window.ResizeObserver) {

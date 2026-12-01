@@ -986,3 +986,47 @@ input::placeholder, textarea::placeholder { color: #a9b1c3; }
   .inq-answer-box { flex-direction: column; align-items: stretch; }
   .inq-answer-box .btn { width: 100%; }
 }
+
+/* ═════════ 2026-12-01 v=93 — 🧭 메인 탭 순서 편집 · 👥 가입자·글 2단 세부 메뉴 · 🏅 HR 인증 ═════════ */
+
+/* 메인 탭 순서 편집 — 탭 줄 바로 아래에 편집 줄을 띄운다(탭 자체는 건드리지 않아 오작동이 없다). */
+.tab-order-bar[hidden] { display: none !important; }
+.tab-order-bar { align-items: center; gap: 8px; flex-wrap: wrap; padding: 8px 18px; background: #fffdf3; border-bottom: 1px solid #f0e4bf; }
+.tab-order-bar .tab-order-hint { font-size: 12px; font-weight: 700; color: #7a5a00; }
+.tab-order-list { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; flex: 1 1 auto; }
+.tab-order-item { display: inline-flex; align-items: center; gap: 4px; background: #fff; border: 1px solid #e6dcbf; border-radius: 999px; padding: 3px 4px 3px 10px; font-size: 12.5px; font-weight: 700; color: var(--ink-2); }
+.tab-order-item .tab-order-name { max-width: 160px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tab-order-item .tab-order-move { border: 1px solid #e0d6bb; background: #fffdf3; border-radius: 999px; width: 24px; height: 24px; line-height: 1; font-size: 12px; cursor: pointer; color: #6b5a24; }
+.tab-order-item .tab-order-move:disabled { opacity: .35; cursor: default; }
+.tab-order-item .tab-order-move:hover:not(:disabled) { background: #ffefb8; }
+.tab-order-actions { display: inline-flex; gap: 6px; }
+#btn-tab-order.is-on { background: #fff3c4; color: #6b5200; border-color: #e9d489; }
+
+/* 👥 가입자·글 — 2단 세부 메뉴(메인 탭과 색·모양으로 분명히 구분) */
+.subnav { position: sticky; top: var(--subnav-top, 104px); z-index: 18; display: flex; align-items: center; gap: 8px;
+  padding: 8px 10px; margin: 0 0 14px; background: #eef2fb; border: 1px solid #dbe3f5; border-radius: 12px;
+  box-shadow: 0 6px 14px rgba(16,31,60,.06); overflow-x: auto; scrollbar-width: none; }
+.subnav::-webkit-scrollbar { display: none; }
+.subnav-label { flex: 0 0 auto; font-size: 10.5px; font-weight: 800; letter-spacing: .04em; color: #5b6b8c;
+  background: #fff; border: 1px solid #d8e0f2; border-radius: 999px; padding: 4px 8px; }
+.subnav-items { display: flex; align-items: center; gap: 5px; }
+.subnav-item { flex: 0 0 auto; display: inline-flex; align-items: center; gap: 4px; border: 1px solid transparent;
+  background: #fff; border-radius: 999px; padding: 5px 9px; font: inherit; font-size: 12px; font-weight: 700;
+  color: #44557a; cursor: pointer; white-space: nowrap; letter-spacing: -.2px; }
+.subnav-item:hover { border-color: #c9d5f0; color: #23407e; }
+.subnav-item.is-active { background: #2c3f74; border-color: #2c3f74; color: #fff; }
+.subnav-no { display: inline-grid; place-items: center; width: 17px; height: 17px; border-radius: 50%;
+  background: #e6ecfa; color: #3a4f82; font-size: 10.5px; font-weight: 900; }
+.subnav-item.is-active .subnav-no { background: rgba(255,255,255,.22); color: #fff; }
+@media (max-width: 1120px) {
+  .subnav-label { display: none; }
+}
+@media (max-width: 640px) {
+  .subnav { margin: 0 -6px 12px; border-radius: 10px; }
+  .subnav-item { font-size: 12px; padding: 6px 9px; }
+}
+
+/* 🏅 기업 공식(HR) — 어드민 회원 줄에서 바로 부여/해제 */
+.badge-hr, .badge.hr { background: #fff4e0; color: #8a5300; border: 1px solid #f2d49b; }
+.btn-hr { border-color: #f0d9a8; color: #8a5300; background: #fffaf0; }
+.btn-hr:hover { background: #fff2d6; }
