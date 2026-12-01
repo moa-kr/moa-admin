@@ -719,13 +719,16 @@
     });
     const inquiryTab = $('.tab[data-tab="inquiry"]');
     if (inquiryTab) inquiryTab.hidden = siteId !== "bokjimoa";
-    // 사이트를 바꿨을 때 그 사이트에 없는 탭에 남아 있으면 ① 공지·팝업으로 돌린다(v=52).
+    // 사이트를 바꿨을 때 그 사이트에 없는 탭에 남아 있으면 ① 공지·팝업으로 돌린다(v=52 · v=94).
     //  · 💰 개인 재무 → ① 공지·팝업
-    //  · 👥 가입자·글은 v=93 부터 메인 탭으로 늘 보인다(복지모아 자료라 열 때 회사복지모아로 전환).
+    //  · 👥 가입자·글 → ① 공지·팝업 (복지모아 서버 자료라 회사복지모아 화면에서만 연다)
     if (state.tab === FINANCE_TAB || !tabAllowedForSite(state.tab, siteId)) state.tab = "notice";
     saveUi();
     applyTab();
     renderAll();
+    // 🧭 순서 편집 줄을 열어 둔 채 사이트를 바꾸면, 그 사이트에서 보이는 탭만 목록에 다시 그린다(v=94).
+    const orderBar = $("#tab-order-bar");
+    if (orderBar && !orderBar.hidden) renderTabOrderEditor();
     // 사이트를 바큘 때도 그 사이트의 저장된 설정을 먼저 읽는다(기본값으로 덮어쓰지 않도록).
     if (siteId !== previous && !state.dirty[siteId] && state.session &&
         (state.session.mode === "idpw" || state.session.mode === "live")) {
@@ -740,24 +743,24 @@
     }
   }
 
-  /* 탭 줄 노출 규칙(v=52) — 사이트마다 뜻이 있는 탭만 남긴다.
+  /* 탭 줄 노출 규칙(v=52 · v=94) — 사이트마다 뜻이 있는 탭만 남긴다.
      · 👥 가입자·글 : 복지모아 서버의 가입자·글 자료라 회사복지모아에서만 보인다.
+                     포케모아 화면에서는 탭도, 안쪽 1~9 세부 메뉴도 나오지 않는다.
      · 💰 개인 재무 : 사이트 설정이 아니라 운영자 개인 자료라 탭 줄에서는 늘 감추고,
                      헤더 오른쪽 「💰 개인 재무」 버튼(#btn-finance)으로만 연다.
      다른 곳(updateSessionUi 의 data-auth-only · renderAll 의 data-only-site)이 hidden 을 풀어도
      마지막에 이 함수가 다시 정리한다. */
   function syncTabs() {
-    // 👥 가입자·글은 v=93 부터 어느 사이트에서든 메인 탭으로 보인다(숨기지 않는다).
     const peopleTab = $('.tab[data-tab="people"]');
-    if (peopleTab) peopleTab.hidden = false;
+    if (peopleTab) peopleTab.hidden = state.site !== "bokjimoa";
     const financeTab = $('.tab[data-tab="finance"]');
     if (financeTab) financeTab.hidden = true;
   }
 
   /* 그 사이트에서 뜻이 있는 탭인가 — 사이트를 바꿨을 때 남아 있으면 ① 공지·팝업으로 돌린다. */
   function tabAllowedForSite(tab, siteId) {
-    // 👥 가입자·글은 어느 사이트 화면에서든 열 수 있다(v=93). ④ 문의는 복지모아 전용 그대로.
-    if (tab === "inquiry") return siteId === "bokjimoa";
+    // 👥 가입자·글과 ④ 문의는 복지모아 자료라 회사복지모아 화면에서만 연다(v=94).
+    if (tab === "inquiry" || tab === "people") return siteId === "bokjimoa";
     return true;
   }
 
@@ -773,6 +776,8 @@
 
   function applyTab() {
     if (state.tab === "inquiry" && state.site !== "bokjimoa") state.tab = "notice";
+    // 👥 가입자·글은 회사복지모아 화면에서만 연다(v=94) — #people 로 바로 들어와도 ① 공지·팝업으로.
+    if (state.tab === "people" && state.site !== "bokjimoa") state.tab = "notice";
     if (state.tab === FINANCE_TAB && !signedIn()) state.tab = "notice";
     syncTabs();
     // 💰 개인 재무 모드는 어느 사이트 화면도 아니다 — 두 사이트 pill 을 모두 해제하고
@@ -815,11 +820,9 @@
 
   function setTab(tabId) {
     if (tabId === FINANCE_TAB && !signedIn()) tabId = "notice";
-    // 👥 가입자·글은 복지모아 자료다(v=93) — 메인 탭으로 늘 보이고, 포케모아 화면에서 눌러도
-    // 회사복지모아로 전환해 연다. 그래야 위 사이트 칩·자료가 같은 곳을 가리킨다.
-    if (tabId === "people" && state.site !== "bokjimoa") {
-      setSite("bokjimoa");
-    }
+    // 👥 가입자·글은 복지모아 자료다(v=94) — 회사복지모아 화면의 탭으로만 연다.
+    // 포케모아 화면에서는 탭 자체가 숨어 있어 누를 수 없고, 주소(#people)로 들어와도 열지 않는다.
+    if (tabId === "people" && state.site !== "bokjimoa") return;
     const changed = state.tab !== tabId;
     state.tab = tabId;
     saveUi();
@@ -5767,17 +5770,28 @@
   }
 
   let tabOrderDraft = null;
+  /* 순서 편집 줄에는 지금 이 화면에서 실제로 보이는 탭만 적는다(v=94) —
+     포케모아 화면에서는 👥 가입자·글·④ 문의가 순서 목록에도 나오지 않는다.
+     숨은 탭은 초안(tabOrderDraft) 안에 제자리에 남아 있으므로, 회사복지모아로 바꾸면
+     저장해 둔 순서 그대로 다시 붙는다. */
+  function orderEditorKeys() {
+    const order = tabOrderDraft || defaultTabOrder();
+    return order.filter((key) => {
+      const btn = document.querySelector(`#tabs .tab[data-tab="${key}"]`);
+      return Boolean(btn) && !btn.hidden;
+    });
+  }
   function renderTabOrderEditor() {
     const list = $("#tab-order-list");
     if (!list) return;
-    const order = tabOrderDraft || defaultTabOrder();
-    list.innerHTML = order.map((key, index) => {
+    const keys = orderEditorKeys();
+    list.innerHTML = keys.map((key, index) => {
       const btn = document.querySelector(`#tabs .tab[data-tab="${key}"]`);
       const label = btn ? btn.textContent.trim() : key;
       return `<span class="tab-order-item" data-order-key="${esc(key)}">`
         + `<span class="tab-order-name">${index + 1}. ${esc(label)}</span>`
-        + `<button type="button" class="tab-order-move" data-order-move="left" data-order-index="${index}"${index === 0 ? " disabled" : ""} aria-label="${esc(label)} 앞으로">◀</button>`
-        + `<button type="button" class="tab-order-move" data-order-move="right" data-order-index="${index}"${index === order.length - 1 ? " disabled" : ""} aria-label="${esc(label)} 뒤로">▶</button>`
+        + `<button type="button" class="tab-order-move" data-order-move="left" data-order-key="${esc(key)}"${index === 0 ? " disabled" : ""} aria-label="${esc(label)} 앞으로">◀</button>`
+        + `<button type="button" class="tab-order-move" data-order-move="right" data-order-key="${esc(key)}"${index === keys.length - 1 ? " disabled" : ""} aria-label="${esc(label)} 뒤로">▶</button>`
         + `</span>`;
     }).join("");
   }
@@ -5810,11 +5824,19 @@
       list.addEventListener("click", (event) => {
         const move = event.target.closest("[data-order-move]");
         if (!move || !tabOrderDraft) return;
-        const index = Number(move.dataset.orderIndex);
-        const next = move.dataset.orderMove === "left" ? index - 1 : index + 1;
-        if (!Number.isInteger(index) || next < 0 || next >= tabOrderDraft.length) return;
+        // 보이는 탭끼리만 한 칸씩 맞바꿉니다 — 숨은 탭(다른 사이트 전용)은 제자리에 둔 채입니다(v=94).
+        const key = move.dataset.orderKey;
+        const visible = orderEditorKeys();
+        const pos = visible.indexOf(key);
+        if (pos < 0) return;
+        const nextPos = move.dataset.orderMove === "left" ? pos - 1 : pos + 1;
+        if (nextPos < 0 || nextPos >= visible.length) return;
+        const otherKey = visible[nextPos];
+        const index = tabOrderDraft.indexOf(key);
+        const other = tabOrderDraft.indexOf(otherKey);
+        if (index < 0 || other < 0) return;
         const arranged = tabOrderDraft.slice();
-        [arranged[index], arranged[next]] = [arranged[next], arranged[index]];
+        [arranged[index], arranged[other]] = [arranged[other], arranged[index]];
         tabOrderDraft = arranged;
         applyTabOrder(tabOrderDraft); // 옮기는 즉시 위 탭 줄에도 반영해 미리 확인할 수 있게 한다.
         renderTabOrderEditor();
