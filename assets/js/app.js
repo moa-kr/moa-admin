@@ -5938,18 +5938,29 @@
   }
 
   /* ───────────── 🔌 태블릿 중계 서버(relay) — 상태 확인 · 원클릭 업데이트 ─────────────
-     태블릿 Termux 에서 도는 relay/server.js(v2.0) 를 브라우저에서 바로 확인·갱신한다.
-     주소는 cloudflared 임시 주소라서 브라우저(localStorage)에 저장해 둔다. */
+     태블릿 Termux 에서 도는 relay/server.js(v2.6) 를 브라우저에서 바로 확인·갱신한다.
+     주소는 고정 터널(relay.pokemoa.co.kr)이지만, 예전 임시 주소를 저장해 둔 브라우저를 위해
+     localStorage 값을 그대로 읽고 쓰는 구조는 유지한다. */
   const RELAY = {
     ls: "moa-admin.relayUrl",
-    fallback: "https://lending-governance-clients-org.trycloudflare.com",
+    fallback: "https://relay.pokemoa.co.kr",
     healthMs: 6000,
     updateMs: 45000,
     confirmMs: 12000
   };
 
+  /* 저장된 값이 예전 cloudflared 임시 터널(*.trycloudflare.com)이면 고정 터널로 옮긴다.
+     터널은 다시 열 때마다 주소가 바뀌므로 예전 주소는 늘 응답이 없다.
+     사용자가 직접 넣은 비-trycloudflare 주소(개인 도메인 등)는 그대로 둔다. */
   function relaySavedUrl() {
-    try { return localStorage.getItem(RELAY.ls) || ""; } catch (err) { return ""; }
+    let saved = "";
+    try { saved = localStorage.getItem(RELAY.ls) || ""; } catch (err) { return ""; }
+    if (!saved) return "";
+    if (/^(https?:\/\/)?[^/]*\.trycloudflare\.com(\/|$)/i.test(saved)) {
+      try { localStorage.setItem(RELAY.ls, RELAY.fallback); } catch (err) { /* 무시 */ }
+      return RELAY.fallback;
+    }
+    return saved;
   }
   function relayUrl() {
     const input = $("#relay-url");
