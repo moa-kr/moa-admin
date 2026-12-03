@@ -5942,7 +5942,7 @@
      주소는 cloudflared 임시 주소라서 브라우저(localStorage)에 저장해 둔다. */
   const RELAY = {
     ls: "moa-admin.relayUrl",
-    fallback: "https://nyc-rocks-epic-journalists.trycloudflare.com",
+    fallback: "https://lending-governance-clients-org.trycloudflare.com",
     healthMs: 6000,
     updateMs: 45000,
     confirmMs: 12000
