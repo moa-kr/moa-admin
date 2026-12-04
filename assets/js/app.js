@@ -5225,7 +5225,7 @@
       const headRow = table.tHead && table.tHead.rows[0];
       if (!headRow) return;
       const metas = Array.from(headRow.cells).map((th) => ({
-        label: (th.textContent || "").replace(/\s+/g, " ").trim(),
+        label: (th.getAttribute("data-card-label") || th.textContent || "").replace(/\s+/g, " ").trim(),
         title: th.hasAttribute("data-card-title")
       }));
       $$("tbody > tr", table).forEach((tr) => {
@@ -5242,6 +5242,14 @@
           if (meta.label) td.setAttribute("data-label", meta.label);
           else td.removeAttribute("data-label");
           td.classList.toggle("tc-title", Boolean(meta.title));
+          /* 칸 내용을 한 덩어리(.tc-val)로 감싼다 — ‘칸 이름 / 값’을 한 줄에 두고, 긴 글은 값 쪽에서만
+             접히게 하기 위해서다. 이미 감싸져 있으면 그대로 둔다(다시 그릴 때마다 새로 감싼다). */
+          if (td.classList.contains("pick") || td.querySelector(":scope > .tc-val")) return;
+          if (!td.firstChild) return;
+          const value = document.createElement("span");
+          value.className = "tc-val";
+          while (td.firstChild) value.appendChild(td.firstChild);
+          td.appendChild(value);
         });
       });
     });
@@ -5282,10 +5290,14 @@
     return (el.textContent || "").replace(/\s+/g, " ").trim();
   }
 
-  function noteFoldSync(note, open) {
+  function noteFoldSync(note, wantOpen) {
     const meta = noteFolds.get(note);
     if (!meta) return;
+    const long = noteFoldText(note).length >= NOTE_FOLD_MIN;
+    /* 짧아진 안내글은 접지 않고 단추도 감춘다 — 결과·오류를 알리는 한 줄을 단추만 남기고 가리지 않게. */
+    const open = Boolean(wantOpen) || !long;
     note.classList.toggle("is-collapsed", !open);
+    meta.btn.hidden = !long;
     meta.btn.classList.toggle("is-open", open);
     meta.btn.setAttribute("aria-expanded", open ? "true" : "false");
     const label = meta.btn.querySelector(".nt-text");
@@ -5294,7 +5306,7 @@
     meta.btn.title = open ? `${meta.word}를 접어 둡니다` : `${meta.word}를 펼쳐 읽습니다`;
   }
 
-  function ensureNoteFolds() {
+  function ensureNoteFolds(openByDefault) {
     $$("p.note, .panel-head > p").forEach((el) => {
       if (noteFolds.has(el) || el.classList.contains("note-fold")) return;
       if (el.id && NOTE_FOLD_SKIP[el.id]) return;
@@ -5309,27 +5321,28 @@
       if (titleRow) titleRow.appendChild(btn);
       else el.parentElement.insertBefore(btn, el);
       noteFolds.set(el, { btn: btn, word: inHead ? "설명" : "안내", last: noteFoldText(el) });
-      el.classList.add("note-fold", "is-collapsed");
-      noteFoldSync(el, false);
+      el.classList.add("note-fold");
+      /* 첫 화면(기본)은 접고, 자료를 받은 뒤 새로 생긴 안내글은 펼친 채로 둔다 — 방금 붙은 결과·오류다. */
+      noteFoldSync(el, Boolean(openByDefault));
       btn.addEventListener("click", () => noteFoldSync(el, el.classList.contains("is-collapsed")));
     });
   }
 
   /* 안내글 내용이 바뀌면(서버 자료를 받아 결과·오류·건수를 적을 때) 그 안내글은 펼친다. */
   function refreshNoteFolds() {
-    ensureNoteFolds();
+    ensureNoteFolds(true);
     $$(".note-fold").forEach((note) => {
       const meta = noteFolds.get(note);
       if (!meta) return;
       const text = noteFoldText(note);
       if (text === meta.last) return;
       meta.last = text;
-      if (note.classList.contains("is-collapsed")) noteFoldSync(note, true);
+      if (note.classList.contains("is-collapsed") || text.length < NOTE_FOLD_MIN) noteFoldSync(note, true);
     });
   }
 
   function initNoteFold() {
-    ensureNoteFolds();
+    ensureNoteFolds(false);
     if (noteFoldObserver || !window.MutationObserver) return;
     noteFoldObserver = new MutationObserver(() => {
       clearTimeout(noteFoldTimer);
