@@ -259,7 +259,7 @@
     preview: { site: "", ready: false, appliedAt: 0, slowTimer: 0, failTimer: 0 },
     inquiries: { loading: false, error: "", list: [], byStatus: null, total: 0, operatorEmail: "", loadedAt: "" },
     // 👥 가입자·글 — 복지모아 서버의 가입자 목록과 사용자 작성 글·팁
-    people: { loading: false, error: "", users: null, subs: null, filter: "", selected: [], companyView: "all", loadedAt: "" },
+    people: { loading: false, error: "", users: null, subs: null, filter: "", selected: [], companyView: "all", schoolView: "all", schoolFilter: "", typeFilter: "", loadedAt: "" },
     // 🏢🏫 회사·학교 등록 신청 (2026-12-01 v=91) — company_requests + school_requests
     registrations: { loading: false, error: "", data: null, filter: "", loadedAt: "" },
     // 🧾 회원가입 시도 로그 — 회사명·@도메인·결과·사유·시각(이메일 원문 없음)
@@ -1252,6 +1252,30 @@
     if (companyStatsTable) companyStatsTable.addEventListener("click", handleCompanyStatsClick);
     const companyClear = $("#company-stats-clear");
     if (companyClear) companyClear.addEventListener("click", clearCompanyFilter);
+    // 🏫 학교별 가입자 수합 (2026-12-04 v=98)
+    const schoolFilterSeg = $("#school-stats-filter");
+    if (schoolFilterSeg) {
+      schoolFilterSeg.addEventListener("click", (event) => {
+        const btn = event.target.closest("button[data-school-filter]");
+        if (btn) setSchoolView(btn.dataset.schoolFilter);
+      });
+    }
+    const schoolStatsTable = $("#school-stats-table");
+    if (schoolStatsTable) schoolStatsTable.addEventListener("click", handleSchoolStatsClick);
+    const schoolClear = $("#school-stats-clear");
+    if (schoolClear) schoolClear.addEventListener("click", clearSchoolFilter);
+    // 가입자 유형 필터 · 학교 필터 해제 칩
+    const peopleTypeSeg = $("#people-type-filter");
+    if (peopleTypeSeg) {
+      peopleTypeSeg.addEventListener("click", (event) => {
+        const btn = event.target.closest("button[data-people-type]");
+        if (!btn) return;
+        state.people.typeFilter = btn.dataset.peopleType || "";
+        renderPeople();
+      });
+    }
+    const peopleSchoolChip = $("#people-school-chip");
+    if (peopleSchoolChip) peopleSchoolChip.addEventListener("click", () => setSchoolFilter(""));
     const peopleCheckAll = $("#people-checkall");
     if (peopleCheckAll) peopleCheckAll.addEventListener("change", handlePeopleCheckAll);
     const peopleItems = $("#people-items");
@@ -2918,7 +2942,7 @@
   function peopleMatchesFilter(row, needle) {
     if (!needle) return true;
     if (needle === COMPANY_UNASSIGNED) return !String(row.company || "").trim();
-    return `${row.email || ""} ${row.company || ""} ${row.companyLabel || ""} ${row.memberTypeLabel || ""} ${row.kakaoNickname || ""}`.toLowerCase().includes(needle);
+    return `${row.email || ""} ${row.company || ""} ${row.companyLabel || ""} ${row.memberTypeLabel || ""} ${row.kakaoNickname || ""} ${row.schoolName || ""} ${row.schoolLabel || ""} ${row.schoolDomain || ""}`.toLowerCase().includes(needle);
   }
 
   function setPeopleFilterValue(value) {
@@ -3514,11 +3538,19 @@
     if (!row) return;
     const company = row.dataset.company || "";
     if (!company) return;
+    // 회사를 고르면 학교 필터는 풀어 둔다(둘 다 걸리면 학생이 안 보여 빈 목록이 된다).
+    if (activeCompanyName() !== company) {
+      state.people.schoolFilter = "";
+      state.people.schoolView = "all";
+      renderSchoolStats();
+    }
     setPeopleFilterValue(activeCompanyName() === company ? "" : company);
   }
 
   function clearCompanyFilter() {
     state.people.companyView = "all";
+    state.people.schoolView = "all";
+    state.people.schoolFilter = "";
     setPeopleFilterValue("");
   }
 
@@ -3583,8 +3615,158 @@
       const head = companyView() === "all"
         ? "회사명을 누르면 아래 ‘가입자’ 목록이 그 회사만 보여 줍니다."
         : `‘${COMPANY_VIEWS[companyView()]}’ 회사만 모았습니다.`;
-      msg.textContent = active
+      const tail = active
         ? `${head} 지금 ‘${active}’ 가입자만 보고 있습니다 — 다시 누르거나 ‘전체 보기’를 누르면 풀립니다.`
+        : `${head} 다시 누르거나 ‘전체 보기’를 누르면 풀립니다.`;
+      msg.textContent = `${tail} 회사명이 없는 대학생·취준생은 ‘(미지정)’에 들어가는데, 대학생은 아래 ‘🏫 학교별 수합’에서 학교로 뽑아 볼 수 있습니다.`;
+    }
+  }
+
+  /* ───────────── 🏫 학교별 가입자 수합 (2026-12-04 v=98) ─────────────
+     복지모아 GET /api/admin/users 가 함께 내려주는 schoolStats(대학생만)를 그린다.
+     대학생은 회사명이 비어 있어 위 ‘회사별 가입자’의 ‘(미지정)’ 한 칸에 섞여 보였고,
+     학교 이름도 ‘학교 소속’으로만 보였다. 학교(이메일 도메인)를 행으로 세우고, 행을 누르면
+     아래 ‘가입자’ 목록이 그 학교 학생만 보이게 한다(회사별 수합과 같은 방식 — 서버는 다시 부르지 않는다). */
+  const SCHOOL_VIEWS = { all: "전체", pending: "미인증 있음", unknown: "학교 미확인" };
+  const SCHOOL_NO_DOMAIN = "(도메인 없음)";
+
+  function schoolStatsList() {
+    const data = state.people.users || {};
+    const rows = Array.isArray(data.schoolStats) ? data.schoolStats : [];
+    return rows.map((row) => {
+      const domain = String(row.domain || "");
+      const school = String(row.school || "");
+      return {
+        domain,
+        key: domain || SCHOOL_NO_DOMAIN,
+        school,
+        label: String(row.label || (school ? `${school} 학생` : "학교 소속")),
+        known: Boolean(row.known || school),
+        total: Number(row.total) || 0,
+        verified: Number(row.verified) || 0,
+        unverified: Number(row.unverified) || 0,
+        kakaoLinked: Number(row.kakaoLinked) || 0,
+        manualVerified: Number(row.manualVerified) || 0,
+        lastSignupAt: row.lastSignupAt || null
+      };
+    });
+  }
+
+  function schoolView() {
+    const view = String(state.people.schoolView || "all");
+    return Object.prototype.hasOwnProperty.call(SCHOOL_VIEWS, view) ? view : "all";
+  }
+
+  function schoolViewRows(rows) {
+    const view = schoolView();
+    if (view === "pending") return rows.filter((row) => row.unverified > 0);
+    if (view === "unknown") return rows.filter((row) => !row.known);
+    return rows;
+  }
+
+  /* 지금 아래 목록이 보고 있는 학교(도메인 키) — 학교 표에서 누른 값. */
+  function activeSchoolKey(rows) {
+    const key = String(state.people.schoolFilter || "");
+    if (!key) return "";
+    return (Array.isArray(rows) ? rows : schoolStatsList()).some((row) => row.key === key) ? key : "";
+  }
+
+  function setSchoolView(view) {
+    state.people.schoolView = Object.prototype.hasOwnProperty.call(SCHOOL_VIEWS, view) ? view : "all";
+    renderSchoolStats();
+  }
+
+  /* 학교 필터를 켜고 끈다. 학교를 고르면 회사 필터·검색어가 함께 걸려 있으면 학생이 안 보이므로 둘을 푼다. */
+  function setSchoolFilter(key) {
+    const next = String(key || "");
+    state.people.schoolFilter = next;
+    if (next) {
+      state.people.filter = "";
+      state.people.companyView = "all";
+      const input = $("#people-filter");
+      if (input) input.value = "";
+    }
+    renderSchoolStats();
+    renderPeople();
+  }
+
+  function handleSchoolStatsClick(event) {
+    const row = event.target.closest("tr[data-school-key]");
+    if (!row) return;
+    const key = row.dataset.schoolKey || "";
+    if (!key) return;
+    setSchoolFilter(activeSchoolKey() === key ? "" : key);
+  }
+
+  function clearSchoolFilter() {
+    state.people.schoolView = "all";
+    setSchoolFilter("");
+  }
+
+  function renderSchoolStats() {
+    const table = $("#school-stats-table");
+    if (!table) return;
+    const tbody = table.querySelector("tbody");
+    const badges = $("#school-stats-badges");
+    const msg = $("#school-stats-msg");
+    const count = $("#school-stats-count");
+    const data = state.people.users;
+
+    $$("#school-stats-filter button[data-school-filter]").forEach((btn) => {
+      btn.classList.toggle("is-active", btn.dataset.schoolFilter === schoolView());
+    });
+
+    if (!data || !Array.isArray(data.schoolStats)) {
+      if (badges) { badges.hidden = true; badges.innerHTML = ""; }
+      if (count) count.textContent = "";
+      const note = !signedIn()
+        ? "아이디로 로그인하면 학교별 수합을 불러옵니다."
+        : (state.people.error || (state.people.loading ? "불러오는 중…" : "‘새로고침’을 눌러 불러와 주세요."));
+      if (tbody) tbody.innerHTML = `<tr><td colspan="6" class="muted small">${esc(note)}</td></tr>`;
+      if (msg) msg.textContent = "학교명을 누르면 아래 ‘가입자’ 목록이 그 학교 학생만 보여 줍니다.";
+      return;
+    }
+
+    const rows = schoolStatsList();
+    const pendingRows = rows.filter((row) => row.unverified > 0);
+    const unknownRows = rows.filter((row) => !row.known);
+    const sum = (list, key) => list.reduce((total, row) => total + row[key], 0);
+
+    if (badges) {
+      badges.innerHTML = [
+        `<span class="badge">전체 학교 <b>${esc(fmtCount(rows.length))}</b>곳 · 대학생 <b>${esc(fmtCount(sum(rows, "total")))}</b>명</span>`,
+        `<span class="badge ${pendingRows.length ? "read" : "empty"}">미인증 있음 <b>${esc(fmtCount(pendingRows.length))}</b>곳 · <b>${esc(fmtCount(sum(pendingRows, "unverified")))}</b>명</span>`,
+        `<span class="badge ${unknownRows.length ? "new" : "empty"}">학교 미확인(표에 없음) <b>${esc(fmtCount(unknownRows.length))}</b>곳 · <b>${esc(fmtCount(sum(unknownRows, "total")))}</b>명</span>`
+      ].join("");
+      badges.hidden = false;
+    }
+
+    const shown = schoolViewRows(rows);
+    const active = activeSchoolKey(rows);
+    if (count) count.textContent = shown.length === rows.length
+      ? `${fmtCount(rows.length)}곳`
+      : `${fmtCount(shown.length)} / ${fmtCount(rows.length)}곳`;
+    if (tbody) {
+      tbody.innerHTML = shown.length
+        ? shown.map((row) => `
+        <tr class="school-row${row.key === active ? " is-active" : ""}" data-school-key="${esc(row.key)}" title="누르면 아래 가입자 목록을 ‘${esc(row.label)}’만 보여 줍니다">
+          <td><span class="company-name">${row.known ? `🏫 ${esc(row.label)}` : "학교 소속"}</span>${row.key === active ? '<span class="cell-sub">아래 목록에 적용 중 · 다시 누르면 해제</span>' : (!row.known ? '<span class="cell-sub">표에 없는 학교 — ‘등록 신청’에서 확인하면 이름이 붙습니다</span>' : "")}</td>
+          <td><code>${esc(row.domain || SCHOOL_NO_DOMAIN)}</code></td>
+          <td class="num-cell">${esc(fmtCount(row.total))}</td>
+          <td class="num-cell">${esc(fmtCount(row.verified))}</td>
+          <td class="num-cell">${row.unverified ? `<span class="badge read">${esc(fmtCount(row.unverified))}</span>` : '<span class="muted">0</span>'}</td>
+          <td>${esc(fmtDateTime(row.lastSignupAt))}</td>
+        </tr>`).join("")
+        : `<tr><td colspan="6" class="muted small">${schoolView() === "all" ? "아직 대학생 가입자가 없습니다." : `‘${esc(SCHOOL_VIEWS[schoolView()])}’에 해당하는 학교가 없습니다.`}</td></tr>`;
+    }
+
+    if (msg) {
+      const head = schoolView() === "all"
+        ? "학교명을 누르면 아래 ‘가입자’ 목록이 그 학교 학생만 보여 줍니다."
+        : `‘${SCHOOL_VIEWS[schoolView()]}’ 학교만 모았습니다.`;
+      const activeRow = rows.find((row) => row.key === active);
+      msg.textContent = activeRow
+        ? `${head} 지금 ‘${activeRow.label}’(${activeRow.domain || SCHOOL_NO_DOMAIN}) 학생만 보고 있습니다 — 다시 누르거나 ‘전체 보기’를 누르면 풀립니다.`
         : `${head} 다시 누르거나 ‘전체 보기’를 누르면 풀립니다.`;
     }
   }
@@ -3603,6 +3785,70 @@
       { label: "사용자 복지 글", value: Number(s.itemTotal) || 0, sub: `시스템·자동 ${fmtCount(s.systemItemTotal)}건 제외` },
       { label: "한 줄 팁", value: Number(s.tipTotal) || 0, sub: s.latestAt ? `최근 ${fmtDateTime(s.latestAt)}` : "아직 없음" }
     ];
+  }
+
+  /* 가입자 유형 필터 — 직장인(회사 메일이 없는 직장인 포함)·대학생·취준생. */
+  const PEOPLE_TYPE_VIEWS = [
+    { key: "", label: "전체", types: [] },
+    { key: "worker", label: "직장인", types: ["worker", "worker_unverified"] },
+    { key: "student", label: "대학생", types: ["student"] },
+    { key: "jobseeker", label: "취준생", types: ["jobseeker"] }
+  ];
+
+  function peopleTypeMatches(row, key) {
+    const type = String(row.memberType || "worker");
+    const view = PEOPLE_TYPE_VIEWS.find((item) => item.key === key);
+    return view ? view.types.includes(type) : type === key;
+  }
+
+  function renderPeopleTypeFilter() {
+    const seg = $("#people-type-filter");
+    if (!seg) return;
+    const data = state.people.users || {};
+    const counts = data.memberTypeCounts || {};
+    const total = Number(data.total) || 0;
+    const active = String(state.people.typeFilter || "");
+    seg.innerHTML = PEOPLE_TYPE_VIEWS.map((view) => {
+      const count = view.key === ""
+        ? total
+        : view.types.reduce((sum, type) => sum + (Number(counts[type]) || 0), 0);
+      return `<button type="button" data-people-type="${esc(view.key)}"${view.key === active ? ' class="is-active"' : ""}>${esc(view.label)} <b>${esc(fmtCount(count))}</b></button>`;
+    }).join("");
+  }
+
+  /* 지금 학교 필터가 걸려 있으면 가입자 표 위에 ‘🏫 인하대 학생만 보는 중’ 칩을 보여 준다. 누르면 해제. */
+  function renderPeopleSchoolChip() {
+    const chip = $("#people-school-chip");
+    if (!chip) return;
+    const rows = schoolStatsList();
+    const key = activeSchoolKey(rows);
+    if (!key) {
+      chip.hidden = true;
+      chip.innerHTML = "";
+      chip.removeAttribute("title");
+      return;
+    }
+    const row = rows.find((item) => item.key === key);
+    const label = row ? row.label : "학교";
+    const domain = row ? row.domain : "";
+    chip.hidden = false;
+    chip.innerHTML = `🏫 <b>${esc(label)}</b>${domain ? ` · ${esc(domain)}` : ""} 학생만 보는 중 · 해제`;
+    chip.title = `${label} 학생만 보기 해제`;
+  }
+
+  /* 가입자 목록의 소속 칸 — 직장인은 회사명, 대학생은 ‘🏫 인하대 학생’(모르면 ‘학교 소속’)과 도메인. */
+  function peopleAffiliationCell(row) {
+    const type = String(row.memberType || "worker");
+    if (type === "student") {
+      const school = String(row.schoolName || "");
+      const label = school ? `${school} 학생` : "학교 소속";
+      const domain = String(row.schoolDomain || "");
+      return `<span class="badge">대학생</span> <b>🏫 ${esc(label)}</b>${domain ? `<span class="cell-sub">${esc(domain)}</span>` : ""}`;
+    }
+    if (type === "jobseeker") return '<span class="badge">취준생</span>';
+    const company = String(row.company || "");
+    if (company) return `<b>${esc(company)}</b>`;
+    return `<span class="badge">직장인</span>${type === "worker_unverified" ? '<span class="cell-sub">회사 메일 없음</span>' : ""}`;
   }
 
   function renderPeople() {
@@ -3635,21 +3881,31 @@
 
     if (!u || !s) {
       const note = state.people.error ? esc(state.people.error) : (signedIn() ? "‘새로고침’을 눌러 불러와 주세요." : "아이디로 로그인하면 불러옵니다.");
-      setHtml(usersTbody, `<tr><td colspan="7" class="muted small">${note}</td></tr>`);
+      setHtml(usersTbody, `<tr><td colspan="8" class="muted small">${note}</td></tr>`);
       setHtml(itemsTbody, `<tr><td colspan="7" class="muted small">${note}</td></tr>`);
       setHtml(tipsTbody, `<tr><td colspan="4" class="muted small">${note}</td></tr>`);
       [usersCount, itemsCount, tipsCount].forEach((el) => { if (el) el.textContent = ""; });
+      renderPeopleTypeFilter();
+      renderPeopleSchoolChip();
       syncPeopleSelectionUi();
       renderCompanyStats();
+      renderSchoolStats();
       return;
     }
 
     const needle = peopleFilterText();
     const allUsers = (u.users || []).slice().sort((a, b) => String(b.createdAt || "").localeCompare(String(a.createdAt || "")));
-    const users = needle
-      ? allUsers.filter((row) => peopleMatchesFilter(row, needle))
-      : allUsers;
-    if (usersCount) usersCount.textContent = needle
+    /* 유형(직장인·대학생·취준생)과 학교(이메일 도메인) 필터는 위 표에서 누른 값으로 화면에서만 거른다.
+       직장인 버튼은 회사 메일이 없는 직장인(worker_unverified)까지 함께 본다. */
+    const typeFilter = String(state.people.typeFilter || "");
+    const schoolKey = activeSchoolKey();
+    let users = allUsers;
+    if (typeFilter) users = users.filter((row) => peopleTypeMatches(row, typeFilter));
+    if (schoolKey) users = users.filter((row) => String(row.memberType || "") === "student" && (String(row.schoolDomain || "") || SCHOOL_NO_DOMAIN) === schoolKey);
+    if (needle) users = users.filter((row) => peopleMatchesFilter(row, needle));
+    renderPeopleTypeFilter();
+    renderPeopleSchoolChip();
+    if (usersCount) usersCount.textContent = (needle || typeFilter || schoolKey)
       ? `${fmtCount(users.length)} / ${fmtCount(u.total)}명`
       : `${fmtCount(u.total)}명 (최근 ${fmtCount(allUsers.length)}명 표시)`;
     const picked = peopleSelection();
@@ -3668,8 +3924,8 @@
         return `
         <tr>
           <td class="pick"><input type="checkbox" class="people-check" data-id="${id}"${picked.includes(id) ? " checked" : ""} aria-label="${esc(row.email)} 선택"></td>
-          <td><b>${esc(row.email)}</b>${id ? `<span class="cell-sub">#${id}</span>` : ""}</td>
-          <td>${esc(row.company || row.companyLabel || row.memberTypeLabel || "-")}</td>
+          <td><b>${esc(row.email)}</b>${id ? `<span class="cell-sub">#${id}</span>` : ""}${row.nickname ? `<span class="cell-sub">닉네임 ${esc(row.nickname)}</span>` : ""}</td>
+          <td>${peopleAffiliationCell(row)}</td>
           <td>${row.verified ? '<span class="badge new">인증</span>' : `<span class="badge">미인증</span><span class="cell-sub"><button type="button" class="btn btn-sm btn-ghost" data-verify-action="approve" data-id="${id}" data-email="${esc(row.email)}" title="명함 5장으로 재직을 확인했으면 누르세요 — 이메일 인증 없이 바로 가입 승인됩니다">✓ 수동 승인</button></span>`}
             ${row.hrVerified
               ? `<span class="badge hr" title="기업 인사팀(HR) 담당자로 확인된 회원 — 올리는 복지에 ‘기업 공식(HR)’ 마크가 붙습니다">🏅 기업 공식(HR)</span><span class="cell-sub"><button type="button" class="btn btn-sm btn-ghost" data-hr-action="revoke" data-id="${id}" data-email="${esc(row.email)}">해제</button></span>`
@@ -3681,7 +3937,7 @@
           <td class="row-actions"><button type="button" class="btn btn-sm btn-danger" data-delete-user="${id}" data-email="${esc(row.email)}" title="이 회원을 계정째 지웁니다(남긴 글·댓글은 작성자 표시만 비워집니다)">🗑️ 삭제</button></td>
         </tr>`;
       }).join("")
-      : `<tr><td colspan="8" class="muted small">${needle ? "조건에 맞는 가입자가 없습니다." : "아직 가입자가 없습니다."}</td></tr>`);
+      : `<tr><td colspan="8" class="muted small">${needle || typeFilter || schoolKey ? "조건에 맞는 가입자가 없습니다." : "아직 가입자가 없습니다."}</td></tr>`);
     syncPeopleSelectionUi();
 
     const items = s.items || [];
@@ -3728,6 +3984,7 @@
       : '<tr><td colspan="4" class="muted small">한 줄 팁이 아직 없습니다.</td></tr>');
 
     renderCompanyStats();
+    renderSchoolStats();
   }
 
   /* ───────────── 🚨 신고 접수 · 임시 숨김 관리 (2026-11-29 v=75) ─────────────

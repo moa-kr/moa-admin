@@ -607,6 +607,16 @@ body.is-wide-view .preview-rail, body.is-wide-view #btn-preview-toggle { display
 #company-stats-table tbody tr.company-row.is-active td:first-child { box-shadow: inset 3px 0 0 var(--brand); }
 #company-stats-table tbody tr.company-row td { transition: background .12s ease; }
 #company-stats-table .company-name { font-weight: 700; }
+/* 🏫 학교별 수합(v=98) — 회사별 표와 같은 누를 수 있는 행 모양 */
+#school-stats-table tbody tr.school-row { cursor: pointer; }
+#school-stats-table tbody tr.school-row:hover td { background: #f7f9ff; }
+#school-stats-table tbody tr.school-row.is-active td { background: #eef2fe; }
+#school-stats-table tbody tr.school-row.is-active td:first-child { box-shadow: inset 3px 0 0 var(--brand); }
+#school-stats-table tbody tr.school-row td { transition: background .12s ease; }
+#school-stats-table .company-name { font-weight: 700; }
+#people-school-chip { cursor: pointer; background: #eef2fe; color: var(--blue); border: 1px solid #dbe4fd; font-weight: 700; }
+#people-school-chip:hover { background: #e3eafd; }
+#people-type-filter button b { font-weight: 800; margin-left: 2px; opacity: .75; }
 #company-stats-table .num-cell { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
 #company-stats-table th.num-cell { text-align: right; }
 .stats-table code { font-size: 11.5px; white-space: nowrap; }
