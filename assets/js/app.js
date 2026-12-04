@@ -268,6 +268,8 @@
     reports: { loading: false, error: "", data: null, filter: "", loadedAt: "" },
     // 🗨 기업 댓글 모니터링 (2026-12-01 v=97) — 복지모아 GET /api/admin/company-comments
     companyComments: { loading: false, error: "", data: null, status: "", filter: "", loadedAt: "" },
+    // 🧾 복지 수정·삭제 이력 (2026-12-04 v=100) — 복지모아 GET /api/admin/welfare-history · POST …/:id/restore
+    welfareHistory: { loading: false, error: "", data: null, action: "", filter: "", loadedAt: "" },
     // ⑥ 글쓰기 권한 정책 (2026-12-01 v=97) — 복지모아 GET·PUT /api/admin/write-policy
     policy: { loading: false, saving: false, error: "", data: null, draft: null, loadedAt: "" },
     // 🔌 태블릿 중계 서버 상태 — 마지막으로 본 /health 결과
@@ -1344,6 +1346,31 @@
     }
     const commentsTable = $("#comments-table");
     if (commentsTable) commentsTable.addEventListener("click", handleCompanyCommentsClick);
+    // 🧾 복지 수정·삭제 이력 (2026-12-04 v=100)
+    const historyRefresh = $("#welfare-history-refresh");
+    if (historyRefresh) historyRefresh.addEventListener("click", () => loadWelfareHistory());
+    const historyAction = $("#welfare-history-action");
+    if (historyAction) historyAction.addEventListener("change", () => {
+      state.welfareHistory.action = historyAction.value;
+      loadWelfareHistory();
+    });
+    const historyFilter = $("#welfare-history-filter");
+    if (historyFilter) {
+      historyFilter.addEventListener("keydown", (event) => {
+        if (event.key !== "Enter") return;
+        event.preventDefault();
+        state.welfareHistory.filter = historyFilter.value.trim();
+        loadWelfareHistory();
+      });
+      historyFilter.addEventListener("change", () => {
+        const next = historyFilter.value.trim();
+        if (next === state.welfareHistory.filter) return;
+        state.welfareHistory.filter = next;
+        loadWelfareHistory();
+      });
+    }
+    const historyTable = $("#welfare-history-table");
+    if (historyTable) historyTable.addEventListener("click", handleWelfareHistoryClick);
     // ⑥ 글쓰기 권한 (2026-12-01 v=97)
     const policySave = $("#policy-save");
     if (policySave) policySave.addEventListener("click", saveWritePolicySettings);
@@ -3207,6 +3234,8 @@
     loadReports();
     // 기업 댓글도 따로 읽는다(2026-12-01 v=97 — 서버가 v0.72.0 이전이면 카드만 안내).
     loadCompanyCommentsAdmin();
+    // 복지 수정·삭제 이력도 따로 읽는다(2026-12-04 v=100 — 서버가 v0.87.7 이전이면 카드만 안내).
+    loadWelfareHistory();
     // 목록에서 사라진 회원은 선택에서도 뺀다(제재 직후 새로고침 대비).
     const alive = new Set((usersRes.data && usersRes.data.users || []).map((user) => Number(user.id)));
     state.people.selected = peopleSelection().filter((id) => alive.has(Number(id)));
@@ -4245,6 +4274,111 @@
       }
       moderateCompanyComment(Number(hideBtn.dataset.id), "hide", hideBtn);
     }
+  }
+
+  /* ───────────── 🧾 복지 수정·삭제 이력 · 되돌리기 (2026-12-04 v=100) ─────────────
+     복지모아 GET /api/admin/welfare-history · POST /api/admin/welfare-history/:id/restore.
+     수정·삭제 직전 내용(before_snapshot)이 있으면 ‘이전 내용으로 되돌리기’ 로 복구하고,
+     복구도 이력(restore)으로 남는다. 악의적 수정·삭제를 빨리 알아보게 만든 표다. */
+  async function loadWelfareHistory() {
+    const h = state.welfareHistory;
+    const msg = $("#welfare-history-msg");
+    const table = $("#welfare-history-table");
+    if (!msg || !table) return;
+    if (!signedIn()) {
+      h.data = null;
+      msg.textContent = "아이디로 로그인하면 복지 수정·삭제 이력을 불러옵니다.";
+      renderWelfareHistory();
+      return;
+    }
+    if (h.loading) return;
+    h.loading = true;
+    msg.textContent = "복지 수정·삭제 이력을 불러오는 중…";
+    const query = new URLSearchParams();
+    if (h.action) query.set("action", h.action);
+    if (h.filter) query.set("company", h.filter);
+    query.set("limit", "100");
+    const res = await apiRequest(`/api/admin/welfare-history?${query.toString()}`);
+    h.loading = false;
+    if (!res.ok) {
+      h.data = null;
+      h.error = res.status === 404 ? "복지모아 서버가 아직 복지 이력 API 를 모릅니다(v0.87.7 배포 대기)." : (res.error || "불러오지 못했습니다.");
+      msg.textContent = (res.status === 401 || res.status === 403) ? "로그인이 필요합니다. 아이디로 로그인한 뒤 새로고침해 주세요." : h.error;
+      renderWelfareHistory();
+      return;
+    }
+    h.error = "";
+    h.data = res.data || null;
+    h.loadedAt = new Date().toISOString();
+    msg.textContent = "최근 수정·삭제 순입니다. 스냅샷이 있는 이력은 ‘↩ 되돌리기’로 그 시점 내용을 복구합니다(복구도 이력에 남습니다).";
+    renderWelfareHistory();
+  }
+
+  function renderWelfareHistory() {
+    const body = $("#welfare-history-table tbody");
+    const count = $("#welfare-history-count");
+    const badges = $("#welfare-history-badges");
+    if (!body) return;
+    const h = state.welfareHistory || {};
+    if (!h.data) {
+      const note = h.error ? esc(h.error) : (signedIn() ? "‘새로고침’을 눌러 불러와 주세요." : "아이디로 로그인하면 불러옵니다.");
+      setHtml(body, `<tr><td colspan="7" class="muted small">${note}</td></tr>`);
+      if (count) count.textContent = "";
+      if (badges) badges.innerHTML = "";
+      return;
+    }
+    const list = Array.isArray(h.data.items) ? h.data.items : [];
+    const actions = { update: "✏️ 수정", delete: "🗑 삭제", restore: "↩ 되돌림" };
+    const deletable = list.filter(row => row.action === "delete").length;
+    const restorable = list.filter(row => row.canRestore).length;
+    if (count) count.textContent = `최근 ${fmtCount(list.length)}건`;
+    if (badges) {
+      badges.innerHTML = [
+        `<span class="badge">전체 <b>${fmtCount(list.length)}</b>건</span>`,
+        `<span class="badge ${deletable ? "read" : "empty"}">삭제 <b>${fmtCount(deletable)}</b>건</span>`,
+        `<span class="badge ${restorable ? "new" : "empty"}">되돌릴 수 있음 <b>${fmtCount(restorable)}</b>건</span>`
+      ].join(" ");
+    }
+    setHtml(body, list.length
+      ? list.map((row) => `
+        <tr class="${row.action === "delete" ? "is-dim" : ""}">
+          <td>${esc(fmtDateTime(row.createdAt))}</td>
+          <td><b>${esc(row.company || "(미지정)")}</b><span class="cell-sub">#${esc(String(row.entityId))}${row.itemExists ? "" : " · 지금 없음"}</span></td>
+          <td>${esc(row.itemTitle || "(제목 없음)")}</td>
+          <td><span class="badge">${esc(actions[row.action] || row.action)}</span></td>
+          <td>${row.action === "delete" ? `<span class="muted small">지워짐</span>` : (row.afterText ? esc(row.afterText) : "—")}</td>
+          <td>${row.beforeText ? esc(row.beforeText) : `<span class="muted small">—</span>`}<span class="cell-sub">${esc(row.actorCompany || "")}${row.reason ? ` · ${esc(row.reason)}` : ""}</span></td>
+          <td class="row-actions">
+            ${row.canRestore
+              ? `<button type="button" class="btn btn-sm btn-ghost" data-history-restore="${row.id}" data-history-title="${esc(row.itemTitle || "")}" title="이 이력 직전 내용으로 되돌립니다">↩ 이전 내용으로</button>`
+              : `<span class="muted small" title="2026-12-04 이전 기록에는 스냅샷이 없습니다">스냅샷 없음</span>`}
+          </td>
+        </tr>`).join("")
+      : `<tr><td colspan="7" class="muted small">${h.action || h.filter ? "이 조건의 복지 이력이 없습니다." : "아직 복지 수정·삭제 이력이 없습니다."}</td></tr>`);
+  }
+
+  async function restoreWelfareHistory(historyId, title, button) {
+    if (!historyId) return;
+    if (!window.confirm(`이 이력 직전 내용으로 되돌릴까요?\n\n${title || `이력 #${historyId}`}\n\n되돌린 뒤에도 복구 기록이 이력에 남습니다.`)) return;
+    if (button) button.disabled = true;
+    const res = await apiRequest(`/api/admin/welfare-history/${historyId}/restore`, { method: "POST", json: true, body: JSON.stringify({}) });
+    if (button) button.disabled = false;
+    if (!res.ok) {
+      toast(res.error || (res.data && res.data.error) || "되돌리지 못했습니다.", true);
+      return;
+    }
+    const data = res.data || {};
+    addLog(`복지 이력 #${historyId} 되돌리기`);
+    toast(data.created
+      ? `지워졌던 항목을 다시 살렸습니다 — 새 항목 #${data.restoredId} (${(data.item && data.item.title) || ""})`
+      : `이전 내용으로 되돌렸습니다 — 항목 #${data.restoredId}`);
+    loadWelfareHistory();
+  }
+
+  function handleWelfareHistoryClick(event) {
+    const btn = event.target.closest("button[data-history-restore]");
+    if (!btn) return;
+    restoreWelfareHistory(Number(btn.dataset.historyRestore), btn.dataset.historyTitle || "", btn);
   }
 
   /* ───────────── ⑥ 글쓰기 권한 정책 (2026-12-01 v=97) ─────────────
