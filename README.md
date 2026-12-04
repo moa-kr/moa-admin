@@ -19,7 +19,8 @@
   · 파일 이름 `회사복지모아_가입자_YYYYMMDD_HHMM.xlsx`.
 - 이 칸들은 **복지모아 v0.88.0** `GET /api/admin/users` 가 주는 `nickname`·`memberTypeLabel`·`verificationMethod/Label`·
   `lastActiveAt`·`welfareCount`·`postCount`·`commentCount`·`activityTotal` 을 그대로 씁니다(서버가 없으면 칸은 —).
-- 캐시 버전 `?v=101`(화면·app.js·xlsx.js), `version.json` `v=101`, 서비스 워커 캐시 `moa-admin-shell-v42`.
+- 캐시 버전 `?v=102`(화면·app.js·xlsx.js·admin.css), `version.json` `v=102`, 서비스 워커 캐시 `moa-admin-shell-v43`.
+- **v=102**: 12칸이라 표가 찌그러지지 않도록 `.stats-table-users` 최소 폭 1120px + 필요한 칸만 줄바꿈 금지(표만 가로로 넘어간다). `🏅 HR` 버튼 글자를 줄임.
 
 ## 2026-12-04 · v=100 — 🧾 복지 수정·삭제 이력 · 이전 내용으로 되돌리기
 

@@ -4072,7 +4072,7 @@
           : `<span class="cell-sub"><button type="button" class="btn btn-sm btn-ghost" data-verify-action="approve" data-id="${id}" data-email="${esc(row.email)}" title="명함 5장으로 재직을 확인했으면 누르세요 — 이메일 인증 없이 바로 가입 승인됩니다">✓ 수동 승인</button></span>`;
         const hrActions = row.hrVerified
           ? `<span class="cell-sub"><button type="button" class="btn btn-sm btn-ghost" data-hr-action="revoke" data-id="${id}" data-email="${esc(row.email)}" title="기업 공식(HR) 인증을 해제합니다">🏅 HR 해제</button></span>`
-          : `<span class="cell-sub"><button type="button" class="btn btn-sm btn-ghost btn-hr" data-hr-action="grant" data-id="${id}" data-email="${esc(row.email)}" title="인사팀·HR 담당자로 확인했으면 누르세요 — 이 회원이 올리는 복지에 ‘기업 공식(HR)’ 마크가 붙습니다">🏅 HR 인증</button></span>`;
+          : `<span class="cell-sub"><button type="button" class="btn btn-sm btn-ghost btn-hr" data-hr-action="grant" data-id="${id}" data-email="${esc(row.email)}" title="인사팀·HR 담당자로 확인했으면 누르세요 — 이 회원이 올리는 복지에 ‘기업 공식(HR)’ 마크가 붙습니다">🏅 HR</button></span>`;
         return `
         <tr>
           <td class="pick"><input type="checkbox" class="people-check" data-id="${id}"${picked.includes(id) ? " checked" : ""} aria-label="${esc(row.email)} 선택"></td>

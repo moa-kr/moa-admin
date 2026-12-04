@@ -593,6 +593,14 @@ body.is-wide-view .preview-rail, body.is-wide-view #btn-preview-toggle { display
 .stats-table td.row-actions { white-space: nowrap; }
 .stats-table td.row-actions .btn { padding: 4px 8px; font-size: 11.5px; margin-right: 4px; }
 .stats-table td.row-actions .btn:last-child { margin-right: 0; }
+/* 👥 가입자 표 — 12칸(2026-12-04 v=102). 좁은 화면에서는 칸을 찌그러뜨리지 않고 표만 가로로 넘긴다. */
+.stats-table-users { min-width: 1120px; }
+.stats-table-users td { vertical-align: top; }
+.stats-table-users td:nth-child(7),
+.stats-table-users td:nth-child(8),
+.stats-table-users td:nth-child(9),
+.stats-table-users td:nth-child(10),
+.stats-table-users td:nth-child(11) { white-space: nowrap; }
 .people-mod-row { flex-wrap: wrap; }
 .people-mod-row input[type="text"] { min-width: 220px; flex: 1 1 220px; }
 
