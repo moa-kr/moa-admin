@@ -15,7 +15,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%23d6342c'/%3E%3Crect x='7' y='7' width='7.5' height='7.5' rx='2.2' fill='%23ffe0da'/%3E%3Crect x='17.5' y='7' width='7.5' height='7.5' rx='2.2' fill='%23ffe0da' opacity='.7'/%3E%3Crect x='7' y='17.5' width='7.5' height='7.5' rx='2.2' fill='%23ffe0da' opacity='.7'/%3E%3Crect x='17.5' y='17.5' width='7.5' height='7.5' rx='2.2' fill='%23ffe0da'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="assets/css/admin.css?v=100">
+<link rel="stylesheet" href="assets/css/admin.css?v=101">
 <link rel="stylesheet" href="assets/css/finance.css?v=92">
 </head>
 <body>
@@ -884,7 +884,7 @@
           </div>
           <div class="card-body">
             <div class="inline-row stats-controls">
-              <input type="search" id="people-filter" placeholder="이메일·회사로 찾기" aria-label="가입자 찾기" spellcheck="false" autocomplete="off">
+              <input type="search" id="people-filter" placeholder="이메일·닉네임·회사로 찾기" aria-label="가입자 찾기" spellcheck="false" autocomplete="off">
               <button type="button" class="btn btn-sm btn-ghost" id="people-refresh">새로고침</button>
             </div>
             <p class="note" id="people-msg">‘👥 가입자·글’ 탭을 열면 최신 목록을 불러옵니다.</p>
@@ -1020,17 +1020,19 @@
             <span class="muted small" id="people-users-count"></span>
           </div>
           <div class="card-body">
-            <p class="note">‘미인증’ 회원은 회사 메일이 막혀 인증 링크를 받지 못한 분들입니다. 명함 5장으로 재직을 확인했으면 그 줄의 <b>✓ 수동 승인</b>을 누르세요 — 이메일 인증 없이 바로 가입 승인되고 로그인할 수 있습니다. (위 ‘사유’ 칸에 메모를 적어 두면 감사 기록에 함께 남습니다.) 스팸·중복 계정은 그 줄의 <b>🗑️ 삭제</b>로 바로 지울 수 있습니다 — 세션·알림 구독을 함께 지우고, 남긴 글·댓글은 작성자 표시만 비웁니다. 위 <b>유형</b> 버튼으로 직장인·대학생·취준생만 골라 볼 수 있고, ‘학교별 수합’에서 학교를 누르면 그 학교 학생만 보입니다.</p>
+            <p class="note">‘미인증’ 회원은 회사 메일이 막혀 인증 링크를 받지 못한 분들입니다. 명함 5장으로 재직을 확인했으면 그 줄의 <b>✓ 수동 승인</b>을 누르세요 — 이메일 인증 없이 바로 가입 승인되고 로그인할 수 있습니다. (위 ‘사유’ 칸에 메모를 적어 두면 감사 기록에 함께 남습니다.) 스팸·중복 계정은 그 줄의 <b>🗑️ 삭제</b>로 바로 지울 수 있습니다 — 세션·알림 구독을 함께 지우고, 남긴 글·댓글은 작성자 표시만 비웁니다. 위 <b>유형</b> 버튼으로 직장인·대학생·취준생만 골라 볼 수 있고, ‘학교별 수합’에서 학교를 누르면 그 학교 학생만 보입니다.
+              표에는 <b>닉네임·회원유형·인증방식</b>(회사메일·수동승인·학교메일·개인메일·미인증)·<b>최근 접속</b>·<b>활동량</b>(제보·글·댓글)이 함께 나오고, <b>📊 엑셀 다운로드</b>로 지금 보이는 목록을 그대로 파일로 받을 수 있습니다.</p>
             <div class="inline-row stats-controls">
               <div class="seg" id="people-type-filter" role="group" aria-label="가입자 유형 필터"></div>
               <button type="button" class="badge" id="people-school-chip" hidden title="학교 필터 해제"></button>
+              <button type="button" class="btn btn-sm" id="people-excel" title="지금 화면에 보이는 가입자 목록(필터 적용)을 엑셀 파일(.xlsx)로 내려받습니다">📊 엑셀 다운로드</button>
             </div>
             <div class="stats-table-wrap">
               <table class="stats-table" id="people-users">
                 <thead>
-                  <tr><th class="pick"><input type="checkbox" id="people-checkall" aria-label="가입자 전체 선택"></th><th>이메일 · 닉네임</th><th>회사 · 학교</th><th>인증</th><th>카카오</th><th>상태</th><th>가입일</th><th>관리</th></tr>
+                  <tr><th class="pick"><input type="checkbox" id="people-checkall" aria-label="가입자 전체 선택"></th><th>이메일</th><th>닉네임</th><th>회원유형</th><th>회사 · 학교</th><th>인증방식</th><th>카카오</th><th>최근 접속</th><th>활동 (제보·글·댓글)</th><th>상태</th><th>가입일</th><th>관리</th></tr>
                 </thead>
-                <tbody><tr><td colspan="8" class="muted small">아직 불러오지 않았습니다.</td></tr></tbody>
+                <tbody><tr><td colspan="12" class="muted small">아직 불러오지 않았습니다.</td></tr></tbody>
               </table>
             </div>
           </div>
@@ -1605,7 +1607,8 @@
 
 <script src="assets/js/sites.js?v=95"></script>
 <script src="assets/js/finance.js?v=92"></script>
-<script src="assets/js/app.js?v=100"></script>
+<script src="assets/js/xlsx.js?v=101"></script>
+<script src="assets/js/app.js?v=101"></script>
 <script src="assets/js/pwa.js?v=92"></script>
 </body>
 </html>

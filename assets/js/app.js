@@ -1242,6 +1242,9 @@
     if (peopleUsers) {
       peopleUsers.addEventListener("change", handlePeopleUsersChange);
     }
+    // 📊 엑셀 다운로드 (2026-12-04 v=101) — 지금 화면에 보이는 목록(필터 그대로)을 .xlsx 로.
+    const peopleExcel = $("#people-excel");
+    if (peopleExcel) peopleExcel.addEventListener("click", downloadPeopleExcel);
     // 📊 회사별 가입자 · 수동 승인 수합 (2026-11-29 v=74)
     const companyFilterSeg = $("#company-stats-filter");
     if (companyFilterSeg) {
@@ -2969,7 +2972,7 @@
   function peopleMatchesFilter(row, needle) {
     if (!needle) return true;
     if (needle === COMPANY_UNASSIGNED) return !String(row.company || "").trim();
-    return `${row.email || ""} ${row.company || ""} ${row.companyLabel || ""} ${row.memberTypeLabel || ""} ${row.kakaoNickname || ""} ${row.schoolName || ""} ${row.schoolLabel || ""} ${row.schoolDomain || ""}`.toLowerCase().includes(needle);
+    return `${row.email || ""} ${row.nickname || ""} ${row.company || ""} ${row.companyLabel || ""} ${row.memberTypeLabel || ""} ${row.verificationLabel || ""} ${row.kakaoNickname || ""} ${row.schoolName || ""} ${row.schoolLabel || ""} ${row.schoolDomain || ""}`.toLowerCase().includes(needle);
   }
 
   function setPeopleFilterValue(value) {
@@ -3880,19 +3883,115 @@
     chip.title = `${label} 학생만 보기 해제`;
   }
 
-  /* 가입자 목록의 소속 칸 — 직장인은 회사명, 대학생은 ‘🏫 인하대 학생’(모르면 ‘학교 소속’)과 도메인. */
+  /* 가입자 목록의 소속 칸 — 직장인은 회사명, 대학생은 ‘🏫 인하대 학생’(모르면 ‘학교 소속’)과 도메인.
+     회원유형은 v=101 부터 별도 칸에서 보여 준다(여기서는 소속만). */
   function peopleAffiliationCell(row) {
     const type = String(row.memberType || "worker");
     if (type === "student") {
       const school = String(row.schoolName || "");
       const label = school ? `${school} 학생` : "학교 소속";
       const domain = String(row.schoolDomain || "");
-      return `<span class="badge">대학생</span> <b>🏫 ${esc(label)}</b>${domain ? `<span class="cell-sub">${esc(domain)}</span>` : ""}`;
+      return `<b>🏫 ${esc(label)}</b>${domain ? `<span class="cell-sub">${esc(domain)}</span>` : ""}`;
     }
-    if (type === "jobseeker") return '<span class="badge">취준생</span>';
+    if (type === "jobseeker") return '<span class="muted">—</span>';
     const company = String(row.company || "");
     if (company) return `<b>${esc(company)}</b>`;
-    return `<span class="badge">직장인</span>${type === "worker_unverified" ? '<span class="cell-sub">회사 메일 없음</span>' : ""}`;
+    return `<span class="muted">회사 미등록</span>${type === "worker_unverified" ? '<span class="cell-sub">회사 메일 없음</span>' : ""}`;
+  }
+
+  /* 지금 화면에 보이는 가입자 — 유형·학교·검색어 필터를 그대로 적용한 목록(표와 엑셀이 같은 목록을 쓴다). */
+  function peopleFilteredRows() {
+    const u = state.people.users;
+    if (!u) return [];
+    const needle = peopleFilterText();
+    const typeFilter = String(state.people.typeFilter || "");
+    const schoolKey = activeSchoolKey();
+    let users = (u.users || []).slice()
+      .sort((a, b) => String(b.createdAt || "").localeCompare(String(a.createdAt || "")));
+    if (typeFilter) users = users.filter((row) => peopleTypeMatches(row, typeFilter));
+    if (schoolKey) users = users.filter((row) => String(row.memberType || "") === "student" && (String(row.schoolDomain || "") || SCHOOL_NO_DOMAIN) === schoolKey);
+    if (needle) users = users.filter((row) => peopleMatchesFilter(row, needle));
+    return users;
+  }
+
+  /* 활동량 칸 — 제보(복지 항목) · 커뮤니티 글 · 댓글을 ‘N / M / K’ 로, 합계는 아래 줄에. */
+  function peopleActivityCell(row) {
+    const welfare = Number(row.welfareCount) || 0;
+    const posts = Number(row.postCount) || 0;
+    const comments = Number(row.commentCount) || 0;
+    if (!welfare && !posts && !comments) return '<span class="muted">—</span>';
+    return `${esc(fmtCount(welfare))} / ${esc(fmtCount(posts))} / ${esc(fmtCount(comments))}`
+      + `<span class="cell-sub">합계 ${esc(fmtCount(row.activityTotal ?? (welfare + posts + comments)))}</span>`;
+  }
+
+  /* 📊 엑셀 다운로드(2026-12-04 v=101) — 지금 화면에 보이는 가입자(필터 그대로)를 .xlsx 로 내려받는다.
+     라이브러리 없이 assets/js/xlsx.js 가 ZIP+XML 로 만든다(한글 UTF-8, 숫자 칸은 숫자). */
+  function downloadPeopleExcel() {
+    const rows = peopleFilteredRows();
+    const msg = $("#people-msg");
+    if (!rows.length) {
+      alert("내려받을 가입자가 없습니다. 검색어·유형·학교 필터를 확인해 주세요.");
+      return;
+    }
+    const xlsx = window.MoaXlsx;
+    if (!xlsx || typeof xlsx.build !== "function") {
+      alert("엑셀 생성기(xlsx.js)를 불러오지 못했습니다. 화면을 새로고침한 뒤 다시 눌러 주세요.");
+      return;
+    }
+    const header = [
+      "번호", "이메일", "닉네임", "회원유형", "회사명", "학교명", "인증방식", "인증 완료",
+      "카카오 연동", "최근 접속", "제보 수", "글 수", "댓글 수", "활동 합계", "상태", "가입일"
+    ];
+    const body = rows.map((row, index) => {
+      const type = String(row.memberType || "worker");
+      const school = type === "student" ? String(row.schoolName || row.schoolLabel || "학교 소속") : "";
+      const status = row.status === "banned" ? "영구 차단" : (row.status === "suspended" ? "정지" : "정상");
+      const welfare = Number(row.welfareCount) || 0;
+      const posts = Number(row.postCount) || 0;
+      const comments = Number(row.commentCount) || 0;
+      return [
+        index + 1,
+        String(row.email || ""),
+        String(row.nickname || ""),
+        String(row.memberTypeLabel || (type === "student" ? "대학생" : (type === "jobseeker" ? "취준생" : "직장인"))),
+        type === "student" ? "" : String(row.company || ""),
+        school,
+        String(row.verificationLabel || (row.verified ? "인증" : "미인증")),
+        row.verified ? "인증" : "미인증",
+        row.kakaoLinked ? "연동" : "미연동",
+        row.lastActiveAt ? fmtDateTime(row.lastActiveAt) : "-",
+        welfare,
+        posts,
+        comments,
+        Number(row.activityTotal ?? (welfare + posts + comments)),
+        status,
+        fmtDateTime(row.createdAt)
+      ];
+    });
+    const bytes = xlsx.build([{
+      name: "가입자",
+      rows: [header, ...body],
+      widths: [6, 26, 14, 10, 20, 16, 18, 10, 10, 18, 9, 9, 9, 10, 10, 18]
+    }]);
+    const stamp = (() => {
+      const d = new Date();
+      return `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}_${pad(d.getHours())}${pad(d.getMinutes())}`;
+    })();
+    const blob = xlsx.toBlob(bytes);
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `회사복지모아_가입자_${stamp}.xlsx`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 5000);
+    if (msg) {
+      const filtered = peopleFilterText() || state.people.typeFilter || activeSchoolKey();
+      msg.textContent = filtered
+        ? `지금 걸린 필터의 가입자 ${fmtCount(rows.length)}명을 엑셀 파일로 내려받았습니다(전체 ${fmtCount((state.people.users || {}).total)}명 중).`
+        : `가입자 ${fmtCount(rows.length)}명을 엑셀 파일로 내려받았습니다.`;
+    }
   }
 
   function renderPeople() {
@@ -3925,7 +4024,7 @@
 
     if (!u || !s) {
       const note = state.people.error ? esc(state.people.error) : (signedIn() ? "‘새로고침’을 눌러 불러와 주세요." : "아이디로 로그인하면 불러옵니다.");
-      setHtml(usersTbody, `<tr><td colspan="8" class="muted small">${note}</td></tr>`);
+      setHtml(usersTbody, `<tr><td colspan="12" class="muted small">${note}</td></tr>`);
       setHtml(itemsTbody, `<tr><td colspan="7" class="muted small">${note}</td></tr>`);
       setHtml(tipsTbody, `<tr><td colspan="4" class="muted small">${note}</td></tr>`);
       [usersCount, itemsCount, tipsCount].forEach((el) => { if (el) el.textContent = ""; });
@@ -3940,13 +4039,11 @@
     const needle = peopleFilterText();
     const allUsers = (u.users || []).slice().sort((a, b) => String(b.createdAt || "").localeCompare(String(a.createdAt || "")));
     /* 유형(직장인·대학생·취준생)과 학교(이메일 도메인) 필터는 위 표에서 누른 값으로 화면에서만 거른다.
-       직장인 버튼은 회사 메일이 없는 직장인(worker_unverified)까지 함께 본다. */
+       직장인 버튼은 회사 메일이 없는 직장인(worker_unverified)까지 함께 본다.
+       같은 목록을 📊 엑셀 다운로드(peopleFilteredRows)가 그대로 쓴다. */
     const typeFilter = String(state.people.typeFilter || "");
     const schoolKey = activeSchoolKey();
-    let users = allUsers;
-    if (typeFilter) users = users.filter((row) => peopleTypeMatches(row, typeFilter));
-    if (schoolKey) users = users.filter((row) => String(row.memberType || "") === "student" && (String(row.schoolDomain || "") || SCHOOL_NO_DOMAIN) === schoolKey);
-    if (needle) users = users.filter((row) => peopleMatchesFilter(row, needle));
+    const users = peopleFilteredRows();
     renderPeopleTypeFilter();
     renderPeopleSchoolChip();
     if (usersCount) usersCount.textContent = (needle || typeFilter || schoolKey)
@@ -3965,23 +4062,34 @@
         const domainCell = row.companyDomainStatus === "pending"
           ? `<span class="badge read">도메인 확인 대기</span><span class="cell-sub"><button type="button" class="btn btn-sm btn-ghost" data-domain-action="verified" data-id="${id}">✓ 도메인 확인</button></span>`
           : "";
+        // 인증 방식 칸(v=101) — 방식 배지 + 미인증이면 ‘✓ 수동 승인’, HR 은 배지와 해제/인증 버튼.
+        const verifyTone = row.verificationMethod === "unverified"
+          ? ""
+          : (row.verificationMethod === "company_mail_pending" || row.verificationMethod === "manual" ? "read" : "new");
+        const verifyLabel = row.verificationLabel || (row.verified ? "인증" : "미인증");
+        const verifyActions = row.verified
+          ? ""
+          : `<span class="cell-sub"><button type="button" class="btn btn-sm btn-ghost" data-verify-action="approve" data-id="${id}" data-email="${esc(row.email)}" title="명함 5장으로 재직을 확인했으면 누르세요 — 이메일 인증 없이 바로 가입 승인됩니다">✓ 수동 승인</button></span>`;
+        const hrActions = row.hrVerified
+          ? `<span class="cell-sub"><button type="button" class="btn btn-sm btn-ghost" data-hr-action="revoke" data-id="${id}" data-email="${esc(row.email)}" title="기업 공식(HR) 인증을 해제합니다">🏅 HR 해제</button></span>`
+          : `<span class="cell-sub"><button type="button" class="btn btn-sm btn-ghost btn-hr" data-hr-action="grant" data-id="${id}" data-email="${esc(row.email)}" title="인사팀·HR 담당자로 확인했으면 누르세요 — 이 회원이 올리는 복지에 ‘기업 공식(HR)’ 마크가 붙습니다">🏅 HR 인증</button></span>`;
         return `
         <tr>
           <td class="pick"><input type="checkbox" class="people-check" data-id="${id}"${picked.includes(id) ? " checked" : ""} aria-label="${esc(row.email)} 선택"></td>
-          <td><b>${esc(row.email)}</b>${id ? `<span class="cell-sub">#${id}</span>` : ""}${row.nickname ? `<span class="cell-sub">닉네임 ${esc(row.nickname)}</span>` : ""}</td>
+          <td><b>${esc(row.email)}</b>${id ? `<span class="cell-sub">#${id}</span>` : ""}</td>
+          <td>${row.nickname ? `<b>${esc(row.nickname)}</b>` : '<span class="muted">—</span>'}</td>
+          <td><span class="badge">${esc(row.memberTypeLabel || "직장인")}</span></td>
           <td>${peopleAffiliationCell(row)}</td>
-          <td>${row.verified ? '<span class="badge new">인증</span>' : `<span class="badge">미인증</span><span class="cell-sub"><button type="button" class="btn btn-sm btn-ghost" data-verify-action="approve" data-id="${id}" data-email="${esc(row.email)}" title="명함 5장으로 재직을 확인했으면 누르세요 — 이메일 인증 없이 바로 가입 승인됩니다">✓ 수동 승인</button></span>`}
-            ${row.hrVerified
-              ? `<span class="badge hr" title="기업 인사팀(HR) 담당자로 확인된 회원 — 올리는 복지에 ‘기업 공식(HR)’ 마크가 붙습니다">🏅 기업 공식(HR)</span><span class="cell-sub"><button type="button" class="btn btn-sm btn-ghost" data-hr-action="revoke" data-id="${id}" data-email="${esc(row.email)}">해제</button></span>`
-              : `<span class="cell-sub"><button type="button" class="btn btn-sm btn-ghost btn-hr" data-hr-action="grant" data-id="${id}" data-email="${esc(row.email)}" title="인사팀·HR 담당자로 확인했으면 누르세요 — 이 회원이 올리는 복지에 ‘기업 공식(HR)’ 마크가 붙습니다">🏅 HR 인증</button></span>`}
-          </td>
+          <td><span class="badge ${verifyTone}">${esc(verifyLabel)}</span>${row.hrVerified ? '<span class="cell-sub">🏅 기업 공식(HR)</span>' : ""}${verifyActions}${hrActions}</td>
           <td>${row.kakaoLinked ? `<span class="badge read">연동</span>${row.kakaoNickname ? `<span class="cell-sub">${esc(row.kakaoNickname)}</span>` : ""}` : "<span class=\"muted\">—</span>"}</td>
+          <td>${row.lastActiveAt ? esc(fmtDateTime(row.lastActiveAt)) : '<span class="muted">—</span>'}</td>
+          <td class="num-cell">${peopleActivityCell(row)}</td>
           <td>${statusCell}${domainCell}</td>
           <td>${esc(fmtDateTime(row.createdAt))}</td>
           <td class="row-actions"><button type="button" class="btn btn-sm btn-danger" data-delete-user="${id}" data-email="${esc(row.email)}" title="이 회원을 계정째 지웁니다(남긴 글·댓글은 작성자 표시만 비워집니다)">🗑️ 삭제</button></td>
         </tr>`;
       }).join("")
-      : `<tr><td colspan="8" class="muted small">${needle || typeFilter || schoolKey ? "조건에 맞는 가입자가 없습니다." : "아직 가입자가 없습니다."}</td></tr>`);
+      : `<tr><td colspan="12" class="muted small">${needle || typeFilter || schoolKey ? "조건에 맞는 가입자가 없습니다." : "아직 가입자가 없습니다."}</td></tr>`);
     syncPeopleSelectionUi();
 
     const items = s.items || [];
