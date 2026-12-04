@@ -1007,6 +1007,10 @@
     initStatsOrder();
     // 카드 접기/펼치기(v=80) — 💰 개인 재무·📊 통계 카드마다 머리 오른쪽에 ‘▾ 접기’ 버튼. 접힘 상태는 이 브라우저에 저장.
     initCardCollapse();
+    // 📱 폰에서 표를 카드로(v=103) — .cards-sm 표의 칸 이름을 채우고, 표를 다시 그릴 때마다 따라간다.
+    initTableCards();
+    // ℹ️ 안내·설명 글 접기(v=103) — 모든 탭의 긴 안내 문단을 ‘안내 보기’ 단추로 접어 둔다.
+    initNoteFold();
     // 일별/월별/연도별 트렌드 전환 — 일별은 응답에 실려 오고, 기간(14/30/90)을 바꿀 때만 다시 부른다.
     const statsTrendMode = $("#stats-trend-mode");
     if (statsTrendMode) statsTrendMode.addEventListener("click", (event) => {
@@ -5206,6 +5210,133 @@
       event.preventDefault();
       toggleCollapse(key);
     });
+  }
+
+  /* ───────────── 📱 폰에서 표를 카드로 (2026-12-05 v=103) ─────────────
+     `.cards-sm` 이 붙은 표는 768px 이하에서 CSS 가 한 줄을 카드 한 장으로 바꾼다.
+     칸 이름은 여기서 thead 의 th 글자를 읽어 각 td 의 data-label 로 넣고, 제목 칸
+     (th[data-card-title])은 카드 맨 윗줄로 키운다. 표는 자료를 받을 때마다 통째로 다시 그려지므로
+     화면이 바뀌면(MutationObserver) 새로 만들어진 칸에 이름을 다시 채운다.
+     → 좁은 폰에서 칸이 뭉개져 ‘여/기/어/때/…’처럼 한 글자씩 세로로 늘어서던 문제를 없앤다. */
+  let tableCardTimer = 0;
+
+  function decorateCardTables() {
+    $$(".stats-table.cards-sm").forEach((table) => {
+      const headRow = table.tHead && table.tHead.rows[0];
+      if (!headRow) return;
+      const metas = Array.from(headRow.cells).map((th) => ({
+        label: (th.textContent || "").replace(/\s+/g, " ").trim(),
+        title: th.hasAttribute("data-card-title")
+      }));
+      $$("tbody > tr", table).forEach((tr) => {
+        const cells = Array.from(tr.cells);
+        /* ‘아직 자료가 없습니다’ 같은 한 칸짜리 빈 줄 — 칸 이름도 제목도 붙이지 않는다. */
+        if (cells.length === 1 && cells[0].hasAttribute("colspan")) {
+          tr.classList.add("is-empty");
+          cells[0].removeAttribute("data-label");
+          cells[0].classList.remove("tc-title", "is-open");
+          return;
+        }
+        cells.forEach((td, index) => {
+          const meta = metas[index] || { label: "", title: false };
+          if (meta.label) td.setAttribute("data-label", meta.label);
+          else td.removeAttribute("data-label");
+          td.classList.toggle("tc-title", Boolean(meta.title));
+        });
+      });
+    });
+  }
+
+  function initTableCards() {
+    decorateCardTables();
+    if (document.body.dataset.tableCardsBound === "1") return;   // 다시 로그인해도 한 번만 건다
+    document.body.dataset.tableCardsBound = "1";
+    /* 카드 제목(두 줄로 잘린 줄)을 누르면 전체가 펼쳐지고, 다시 누르면 두 줄로 돌아간다. */
+    document.addEventListener("click", (event) => {
+      const target = event.target;
+      if (!target || !target.closest) return;
+      const title = target.closest(".cards-sm td.tc-title");
+      if (!title) return;
+      if (target.closest("a, button, input, select, label")) return;
+      title.classList.toggle("is-open");
+    });
+    if (!window.MutationObserver) return;
+    new MutationObserver(() => {
+      clearTimeout(tableCardTimer);
+      tableCardTimer = setTimeout(decorateCardTables, 120);
+    }).observe(document.getElementById("editor") || document.body, { childList: true, subtree: true });
+  }
+
+  /* ───────────── ℹ️ 안내·설명 글 접기 (2026-12-05 v=103) ─────────────
+     모든 탭의 긴 안내 문단(p.note)과 화면 머리 설명글을 ‘ℹ️ 안내 보기 ▾’ 단추 하나로 접어 둔다.
+     · 40자보다 짧은 줄은 접지 않는다 — 진행·결과를 알리는 한 줄까지 숨기지 않기 위해서다.
+     · 서버 자료를 불러와 내용이 바뀐 안내글은 저절로 펼쳐, 결과·오류 안내를 놓치지 않게 한다.
+     · 접힘 상태는 화면을 쓰는 동안만 유지하고, 새로 열면 다시 기본(접힘)에서 시작한다. */
+  const NOTE_FOLD_MIN = 40;
+  const NOTE_FOLD_SKIP = { "stats-intro": 1, "fin-intro": 1 };   // 카드 접기(v=83)가 이미 맡는다
+  const noteFolds = new WeakMap();        // 안내 문단 → { btn, word, last }
+  let noteFoldObserver = null;
+  let noteFoldTimer = 0;
+
+  function noteFoldText(el) {
+    return (el.textContent || "").replace(/\s+/g, " ").trim();
+  }
+
+  function noteFoldSync(note, open) {
+    const meta = noteFolds.get(note);
+    if (!meta) return;
+    note.classList.toggle("is-collapsed", !open);
+    meta.btn.classList.toggle("is-open", open);
+    meta.btn.setAttribute("aria-expanded", open ? "true" : "false");
+    const label = meta.btn.querySelector(".nt-text");
+    const next = `${meta.word} ${open ? "접기" : "보기"}`;
+    if (label && label.textContent !== next) label.textContent = next;
+    meta.btn.title = open ? `${meta.word}를 접어 둡니다` : `${meta.word}를 펼쳐 읽습니다`;
+  }
+
+  function ensureNoteFolds() {
+    $$("p.note, .panel-head > p").forEach((el) => {
+      if (noteFolds.has(el) || el.classList.contains("note-fold")) return;
+      if (el.id && NOTE_FOLD_SKIP[el.id]) return;
+      if (el.hasAttribute("hidden") || el.closest("details")) return;
+      if (noteFoldText(el).length < NOTE_FOLD_MIN) return;
+      const inHead = Boolean(el.parentElement && el.parentElement.classList.contains("panel-head"));
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "note-toggle";
+      btn.innerHTML = '<span class="nt-ico" aria-hidden="true">ℹ️</span><span class="nt-text"></span><span class="nt-chev" aria-hidden="true">▾</span>';
+      const titleRow = inHead && el.parentElement ? el.parentElement.querySelector(".panel-title-row") : null;
+      if (titleRow) titleRow.appendChild(btn);
+      else el.parentElement.insertBefore(btn, el);
+      noteFolds.set(el, { btn: btn, word: inHead ? "설명" : "안내", last: noteFoldText(el) });
+      el.classList.add("note-fold", "is-collapsed");
+      noteFoldSync(el, false);
+      btn.addEventListener("click", () => noteFoldSync(el, el.classList.contains("is-collapsed")));
+    });
+  }
+
+  /* 안내글 내용이 바뀌면(서버 자료를 받아 결과·오류·건수를 적을 때) 그 안내글은 펼친다. */
+  function refreshNoteFolds() {
+    ensureNoteFolds();
+    $$(".note-fold").forEach((note) => {
+      const meta = noteFolds.get(note);
+      if (!meta) return;
+      const text = noteFoldText(note);
+      if (text === meta.last) return;
+      meta.last = text;
+      if (note.classList.contains("is-collapsed")) noteFoldSync(note, true);
+    });
+  }
+
+  function initNoteFold() {
+    ensureNoteFolds();
+    if (noteFoldObserver || !window.MutationObserver) return;
+    noteFoldObserver = new MutationObserver(() => {
+      clearTimeout(noteFoldTimer);
+      noteFoldTimer = setTimeout(refreshNoteFolds, 150);
+    });
+    noteFoldObserver.observe(document.getElementById("editor") || document.body,
+      { childList: true, subtree: true, characterData: true });
   }
 
   /* ───────────── 📊 방문 통계 (2026-11-19) ─────────────
