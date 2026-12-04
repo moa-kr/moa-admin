@@ -3493,7 +3493,9 @@
   /* ───────────── 📊 회사별 가입자 · 수동 승인 수합 (2026-11-29 v=74) ─────────────
      복지모아 GET /api/admin/users 가 함께 내려주는 companyStats 를 그대로 그린다.
      회사명(행)을 누르면 아래 ‘가입자’ 목록 검색창에 그 회사명이 들어가 그 회사만 추려 보고,
-     같은 행을 다시 누르거나 ‘전체 보기’를 누르면 풀린다. 서버를 다시 부르지 않고 화면에서만 거른다. */
+     같은 행을 다시 누르거나 ‘전체 보기’를 누르면 풀린다. 서버를 다시 부르지 않고 화면에서만 거른다.
+     2026-12-04 v=99 부터 서버(복지모아 v0.87.5)가 이 표에서 대학생을 빼고 내려준다 — 대학생은
+     아래 ‘🏫 학교별 수합’에만 들어가고, ‘(미지정)’에는 회사가 없는 취준생만 남는다. */
 
   function companyStatsList() {
     const data = state.people.users || {};
@@ -3584,8 +3586,12 @@
     const sum = (list, key) => list.reduce((total, row) => total + row[key], 0);
 
     if (badges) {
+      const students = Number(data.studentTotal) || 0;
+      const companySum = Number.isFinite(Number(data.companyAssignedTotal))
+        ? Number(data.companyAssignedTotal)
+        : sum(rows, "total");
       badges.innerHTML = [
-        `<span class="badge">전체 회사 <b>${esc(fmtCount(rows.length))}</b>곳</span>`,
+        `<span class="badge">전체 회사 <b>${esc(fmtCount(rows.length))}</b>곳 · <b>${esc(fmtCount(companySum))}</b>명 <span class="muted">(대학생 ${esc(fmtCount(students))}명 제외)</span></span>`,
         `<span class="badge ${pendingRows.length ? "read" : "empty"}">수동승인 대기(미인증) <b>${esc(fmtCount(pendingRows.length))}</b>곳 · <b>${esc(fmtCount(sum(pendingRows, "unverified")))}</b>명</span>`,
         `<span class="badge ${manualRows.length ? "new" : "empty"}">수동승인 완료 이력 <b>${esc(fmtCount(manualRows.length))}</b>곳 · <b>${esc(fmtCount(sum(manualRows, "manualVerified")))}</b>명</span>`
       ].join("");
@@ -3618,7 +3624,16 @@
       const tail = active
         ? `${head} 지금 ‘${active}’ 가입자만 보고 있습니다 — 다시 누르거나 ‘전체 보기’를 누르면 풀립니다.`
         : `${head} 다시 누르거나 ‘전체 보기’를 누르면 풀립니다.`;
-      msg.textContent = `${tail} 회사명이 없는 대학생·취준생은 ‘(미지정)’에 들어가는데, 대학생은 아래 ‘🏫 학교별 수합’에서 학교로 뽑아 볼 수 있습니다.`;
+      // 대학생은 2026-12-04 v=99 부터 이 표에 넣지 않는다 — ‘(미지정)’에는 회사가 없는 취준생만 남는다.
+      const students = Number(data.studentTotal) || 0;
+      const companySum = Number.isFinite(Number(data.companyAssignedTotal))
+        ? Number(data.companyAssignedTotal)
+        : sum(rows, "total");
+      const total = Number(data.total) || 0;
+      const reconcile = students
+        ? ` 회사별 ${fmtCount(companySum)}명 + 대학생 ${fmtCount(students)}명 = 전체 ${fmtCount(total)}명입니다.`
+        : "";
+      msg.textContent = `${tail} 회사명이 없는 취준생은 ‘(미지정)’에 들어갑니다. 대학생은 이 표에 넣지 않고 아래 ‘🏫 학교별 수합’에서만 셉니다.${reconcile}`;
     }
   }
 
@@ -3766,8 +3781,8 @@
         : `‘${SCHOOL_VIEWS[schoolView()]}’ 학교만 모았습니다.`;
       const activeRow = rows.find((row) => row.key === active);
       msg.textContent = activeRow
-        ? `${head} 지금 ‘${activeRow.label}’(${activeRow.domain || SCHOOL_NO_DOMAIN}) 학생만 보고 있습니다 — 다시 누르거나 ‘전체 보기’를 누르면 풀립니다.`
-        : `${head} 다시 누르거나 ‘전체 보기’를 누르면 풀립니다.`;
+        ? `${head} 지금 ‘${activeRow.label}’(${activeRow.domain || SCHOOL_NO_DOMAIN}) 학생만 보고 있습니다 — 다시 누르거나 ‘전체 보기’를 누르면 풀립니다. 대학생은 위 ‘회사별 수합’에는 넣지 않고 이 표에서만 셉니다.`
+        : `${head} 다시 누르거나 ‘전체 보기’를 누르면 풀립니다. 대학생은 위 ‘회사별 수합’에는 넣지 않고 이 표에서만 셉니다.`;
     }
   }
 
