@@ -737,7 +737,7 @@ body.is-wide-view .preview-rail, body.is-wide-view #btn-preview-toggle { display
   /* 폰에서는 날짜 칸에 비고를 글로 두면 8칸 표가 좁아져 글자가 세로로 쪼개진다.
      비고는 📝 표시(누르면 말풍선)로 바꾸고, 표는 읽을 수 있는 최소 폭을 준다. */
   /* 폰에서는 8칸을 다 넣으면 글자가 뭉개져서, 핵심 칸만 남긴다(2026-11-28 v=65 — 표가 5칸으로 줄어
-     게시물·댓글만 숨긴다. 팔로워·좋아요는 그대로 보인다). */
+     게시물·댓글만 숨긴다. 팔로워·좋아요는 그대로 보인다). 이 표는 다열 표라 v=105 에서도 가로 스크롤을 그대로 둔다. */
   #social-table th, #social-table td { padding: 8px 6px; }
   #social-table th:nth-child(3), #social-table td:nth-child(3),
   #social-table th:nth-child(5), #social-table td:nth-child(5) { display: none; }
@@ -866,13 +866,8 @@ body.is-wide-view .preview-rail, body.is-wide-view #btn-preview-toggle { display
   /* 목록 하단 보기 버튼은 폰에서 한 줄을 다 쓸어 엄지로 누르기 쉽게 한다. */
   .stats-more { padding: 9px 0 1px; }
   .stats-more .btn { width: 100%; min-width: 0; padding: 8px 12px; }
-  /* 5칸짜리 표가 366px 카드에 다 들어가지 않아 화면 이름이 한 글자씩 쪼개졌다.
-     장식인 '체류 비중' 막대 칸은 폰에서 빼고(평균 체류는 숫자로 남아 있다), 이름 칸에 최소 폭을 주어
-     한 줄로 읽히게 한다. 2026-11-26 v=57 */
-  #stats-pages th:nth-child(5), #stats-pages td:nth-child(5) { display: none; }
-  #stats-pages td:first-child { min-width: 120px; }
-  #stats-pages code { max-width: 100px; }
-  #stats-pages th, #stats-pages td { padding: 8px 6px; }
+  /* v=105 — 이 표는 폰에서 2단 카드가 되므로(v=57 의 '체류 비중 칸 숨김'·최소 폭·코드 폭 제한)이 필요 없다.
+     카드 모양은 파일 끝 「2026-12-05 v=105」 블록이 맡는다. */
 }
 
 /* ───────── 카드 머리 한 줄 정렬 (2026-11-30 v=85) ─────────
@@ -1134,7 +1129,7 @@ body.is-wide-view .preview-rail, body.is-wide-view #btn-preview-toggle { display
 
   /* 카드로 바꾸지 않은 표(통계 수치표 등) — 칸이 뭉개지지 않게 표만 가로로 넘긴다 */
   .stats-table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
-  .stats-table:not(.cards-sm) { min-width: 520px; }
+  .stats-table:not(.cards-sm):not(.cards-pages) { min-width: 520px; }
 }
 
 /* ── 3) ℹ️ 안내·설명 글 접기 (2026-12-05 v=103) ─────────────────────────────
@@ -1159,4 +1154,68 @@ body.is-wide-view .preview-rail, body.is-wide-view #btn-preview-toggle { display
 .note-fold.is-collapsed { display: none !important; }
 @media (max-width: 640px) {
   .note-toggle { padding: 5px 11px; font-size: 12px; }
+}
+
+/* ═════════ 2026-12-05 v=105 — 📊 「페이지 · 탭별 체류시간」만 폰에서 2단 카드로 ═════════ */
+
+/* 390px 한 화면 폭에 억지 없이 다 들어가는 표는 가로 스크롤을 없앤다.
+   이 표(화면 · 경로 · 조회수 · 평균 체류 · 체류 비중)는 카드 한 장에 위에서 아래로 읽으면
+   스크롤 없이 끝난다. 반대로 칸이 많아 구기면 오히려 읽기 나빠지는 표(기간별 트렌드·최근 게시물
+   조회수·SNS 기록 추이)는 v=104 그대로 표 + 최소 폭 520px + 가로 스크롤을 유지한다. */
+@media (max-width: 768px) {
+  /* 페이지 · 탭별 체류시간(#stats-pages) — 2단 카드 ────────────────────────────
+     화면명(굵게) ········· 오른쪽 조회수 / 사이트·경로 칩 ····· 평균 체류 / 맨 아래 체류 비중 막대. */
+  #stats-pages { display: block; width: 100%; min-width: 0 !important; }
+  #stats-pages thead { display: none; }
+  #stats-pages tbody { display: block; }
+  #stats-pages tbody > tr {
+    display: grid; grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas: "name views" "path dwell" "share share";
+    align-items: center; column-gap: 10px; row-gap: 2px;
+    background: #fff; border: 1px solid var(--line); border-radius: 12px;
+    padding: 10px 12px 9px; margin: 0 0 9px;
+  }
+  #stats-pages tbody > tr:last-child { margin-bottom: 0; }
+  #stats-pages tbody > tr.is-empty { border-style: dashed; }
+  #stats-pages td { display: block; border: 0; padding: 0; margin: 0; min-width: 0; text-align: left; }
+  #stats-pages tbody > tr > td[colspan] { grid-column: 1 / -1; }
+  /* 왼쪽 위 — 화면명 */
+  #stats-pages .pg-name { grid-area: name; font-size: 13.5px; font-weight: 800; line-height: 1.35; }
+  #stats-pages .pg-name b { font-weight: 800; }
+  #stats-pages .pg-name .cell-sub { display: none; }   /* 사이트는 아래 칩에 경로와 함께 */
+  /* 오른쪽 위 — 조회수 */
+  #stats-pages .pg-views {
+    grid-area: views; text-align: right; font-size: 13.5px; font-weight: 800;
+    white-space: nowrap; font-variant-numeric: tabular-nums;
+  }
+  #stats-pages .pg-views::before {
+    content: "조회"; margin-right: 4px; font-size: 10.5px; font-weight: 800; color: #8d97ad;
+  }
+  /* 왼쪽 아래 — 사이트 · 경로 칩 */
+  #stats-pages .pg-path {
+    grid-area: path; justify-self: start; max-width: 100%;
+    display: inline-flex; align-items: center; gap: 4px; flex-wrap: wrap;
+    margin-top: 3px; padding: 2px 9px; border-radius: 999px;
+    background: #f4f6fc; border: 1px solid #e4e9f4;
+  }
+  #stats-pages .pg-path::before {
+    content: attr(data-site) " ·"; font-size: 10.5px; font-weight: 800; color: #5b6784;
+  }
+  /* 경로는 두 줄까지만 — 아주 긴 주소(회사 상세 등)는 말줄임하고, 전체 값은 title(길게 누르기·마우스)로 남긴다. */
+  #stats-pages .pg-path code {
+    background: none; padding: 0; font-size: 11px; font-weight: 700; color: var(--blue);
+    min-width: 0; max-width: 100%; white-space: normal; overflow-wrap: anywhere;
+    display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden;
+  }
+  /* 오른쪽 아래 — 평균 체류 */
+  #stats-pages .pg-dwell {
+    grid-area: dwell; text-align: right; font-size: 12.5px; font-weight: 700;
+    white-space: nowrap; font-variant-numeric: tabular-nums;
+  }
+  #stats-pages .pg-dwell::before {
+    content: "평균 체류"; margin-right: 4px; font-size: 10.5px; font-weight: 800; color: #8d97ad;
+  }
+  /* 맨 아래 — 체류 비중 막대 */
+  #stats-pages .pg-share { grid-area: share; margin-top: 7px; }
+  #stats-pages .pg-share .mini-bar { display: block; width: 100%; height: 6px; }
 }

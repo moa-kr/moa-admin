@@ -5576,14 +5576,17 @@
     const total = pages.length;
     const shown = statsPagesShown(total);
     const maxAvg = Math.max(1, ...pages.map((page) => Number(page.avgDurationSec) || 0));
+    /* 폰(v=105) — 한 줄이 카드 한 장이 된다: 화면명 / 오른쪽 조회수, 아래 사이트·경로 칩 / 평균 체류,
+       맨 아래 체류 비중 막대. ‘조회’·‘평균 체류’ 이름표와 사이트 이름표는 CSS(::before·data-site)가
+       그리므로 표 글자(접힌 카드 요약이 읽는 값)는 데스크톱과 똑같이 숫자만 남는다. */
     body.innerHTML = pages.slice(0, shown).map((page) => {
       const width = Math.max(3, Math.round(((Number(page.avgDurationSec) || 0) / maxAvg) * 100));
       return `<tr>
-        <td><b>${esc(page.label || page.path)}</b><span class="cell-sub">${esc(page.siteLabel)}</span></td>
-        <td><code>${esc(page.path)}</code></td>
-        <td class="num">${fmtCount(page.views)}</td>
-        <td class="num">${esc(page.avgDurationText || fmtDuration(page.avgDurationSec))}</td>
-        <td><span class="mini-bar" aria-hidden="true"><i style="width:${width}%"></i></span></td>
+        <td class="pg-name"><b>${esc(page.label || page.path)}</b><span class="cell-sub">${esc(page.siteLabel)}</span></td>
+        <td class="pg-path" data-site="${esc(page.siteLabel)}"><code title="${esc(page.path)}">${esc(page.path)}</code></td>
+        <td class="num pg-views">${fmtCount(page.views)}</td>
+        <td class="num pg-dwell">${esc(page.avgDurationText || fmtDuration(page.avgDurationSec))}</td>
+        <td class="pg-share"><span class="mini-bar" aria-hidden="true"><i style="width:${width}%"></i></span></td>
       </tr>`;
     }).join("");
 
