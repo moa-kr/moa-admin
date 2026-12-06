@@ -5649,7 +5649,7 @@
           const width = Math.max(2, Math.round((row.count / maxRef) * 100));
           const hosts = (row.hosts || []).filter((host) => host.host && host.host !== "direct").slice(0, 4);
           const hostLine = hosts.length
-            ? `<div class="bar-hosts">${hosts.map((host) => `<span>${esc(host.host)} ${fmtCount(host.count)}</span>`).join("")}</div>`
+            ? `<div class="bar-hosts">${hosts.map((host) => `<span>${esc(host.label || host.host)} ${fmtCount(host.count)}</span>`).join("")}</div>`
             : "";
           return `<div class="bar-row"><span class="bar-label">${esc(row.label)}</span>
             <span class="bar-track"><i style="width:${width}%"></i></span>
