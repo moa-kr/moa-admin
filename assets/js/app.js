@@ -40,6 +40,11 @@
      자료는 공개 정적 파일이 아니라 복지모아 서버(/api/admin/personal-finance)에만 있고,
      로그인 토큰이 있어야 읽고 쓸 수 있다. finance.js 가 표·저장을 맡는다. */
   const FINANCE_TAB = "finance";
+  /* 📝 메모장 — 회사 PC(노션 차단) ↔ 주디(AI)의 작업 지시·메모. 개인 재무와 같이 사이트 설정이 아니라서
+     탭 줄이 아니라 헤더 오른쪽 「🗒️ 메모장」 버튼(#btn-memo)으로 열고, 자료는 서버(/api/admin/memos,
+     복지모아 PostgreSQL 의 admin_memos 표)에만 있다. 로그인 토큰이 있어야 읽고 쓸 수 있으며,
+     작성·목록·수정·상태·주디 답변은 memo.js 가 맡는다. */
+  const MEMO_TAB = "memo";
   /* 실제 미리보기(iframe)를 띄울 사이트별 출처 — postMessage 대상·허용 검사에 쓴다. */
   const PREVIEW_ORIGIN = {
     pokemoa: "https://pokemoa.co.kr",
@@ -218,9 +223,10 @@
   /* ───────────── 처음 열 화면(v=85) ─────────────
      모아 어드민은 이제 `📊 통계`로 열린다. 주소에 탭을 적어 둔 경우(`#stats`·`#finance`·?tab=notice,
      `#통계`처럼 한글도 됨)만 그 탭으로 열고, 탭을 바꾸면 주소의 `#` 도 같이 따라가 새로고침해도 그 자리에 선다. */
-  const TAB_IDS = ["notice", "order", "copy", "deploy", "policy", "people", "inquiry", "stats", FINANCE_TAB];
+  const TAB_IDS = ["notice", "order", "copy", "deploy", "policy", "people", "inquiry", "stats", FINANCE_TAB, MEMO_TAB];
   const TAB_ALIAS = {
     "통계": "stats", "방문통계": "stats", "재무": "finance", "개인재무": "finance",
+    "메모": "memo", "메모장": "memo", "작업메모": "memo", "지시": "memo", "memo": "memo",
     "공지": "notice", "팝업": "notice", "순서": "order", "문구": "copy",
     "저장": "deploy", "배포": "deploy", "가입자": "people", "문의": "inquiry", "홈": "stats",
     "권한": "policy", "글쓰기": "policy", "글쓰기권한": "policy", "권한설정": "policy"
@@ -513,6 +519,7 @@
     const session = state.session || {};
     if (session.mode !== "idpw") return;
     if (window.MOA_FINANCE) window.MOA_FINANCE.clear();
+    if (window.MOA_MEMO) window.MOA_MEMO.clear();
     clearSession();
     state.session = null;
     showGate();
@@ -651,9 +658,10 @@
       if (!ok) return;
     }
     if (window.MOA_FINANCE) window.MOA_FINANCE.clear();
+    if (window.MOA_MEMO) window.MOA_MEMO.clear();
     clearSession();
     state.session = null;
-    // 다시 불러오기 전에 잠금 화면 상태로 되돌려 둔다(개인 재무 탭·버튼이 남지 않도록).
+    // 다시 불러오기 전에 잠금 화면 상태로 되돌려 둔다(개인 재무·메모장 탭·버튼이 남지 않도록).
     updateSessionUi();
     location.reload();
   }
@@ -683,6 +691,12 @@
       window.MOA_FINANCE.init({ request: (path, opts) => apiRequest(path, opts) });
       if (signedIn() && state.tab === FINANCE_TAB) window.MOA_FINANCE.enter();
       if (!signedIn()) window.MOA_FINANCE.clear();
+    }
+    // 📝 메모장도 같은 방식 — 로그인한 뒤에만 서버 자료를 읽는다(memo.js 가 인증 헤더를 붙여 부른다).
+    if (window.MOA_MEMO) {
+      window.MOA_MEMO.init({ request: (path, opts) => apiRequest(path, opts) });
+      if (signedIn() && state.tab === MEMO_TAB) window.MOA_MEMO.enter();
+      if (!signedIn()) window.MOA_MEMO.clear();
     }
     // ‘⑤ 저장·배포’로 열렸으면 태블릿 중계 서버 버전을 먼저 조용히 확인한다
     // (복지모아 설정 불러오기를 기다리지 않도록 pullConfig 앞에서 부른다).
@@ -716,11 +730,12 @@
     // 개인 재무 탭·바로가기는 실제 로그인(아이디·GitHub 토큰·관리자 키)에서만 보인다. 데모 모드에서는 숨김.
     const authed = signedIn();
     $$('[data-auth-only]').forEach((el) => { el.hidden = !authed; });
-    if (!authed && state.tab === FINANCE_TAB) {
+    if (!authed && (state.tab === FINANCE_TAB || state.tab === MEMO_TAB)) {
       state.tab = "notice";
       applyTab();
     }
     if (!authed && window.MOA_FINANCE) window.MOA_FINANCE.clear();
+    if (!authed && window.MOA_MEMO) window.MOA_MEMO.clear();
     renderChecks();
   }
 
@@ -794,8 +809,13 @@
     // ⑥ 권한 — 복지모아 서버의 글쓰기 권한이라 회사복지모아 화면에서만 보인다(v=97).
     const policyTab = $('.tab[data-tab="policy"]');
     if (policyTab) policyTab.hidden = state.site !== "bokjimoa";
+    // 💰 개인 재무 모드에서는 두 사이트 pill 이 모두 선택 해제되므로, 어느 사이트도 현재가 아님을
+    //    site-switch 를 살짝 죽이고, 헤더의 「💰 개인 재무」 버튼을 눌린 모양(.is-on)으로 남깁니다.
     const financeTab = $('.tab[data-tab="finance"]');
     if (financeTab) financeTab.hidden = true;
+    // 📝 메모장도 사이트와 무관한 운영 도구라 탭 줄에서는 감추고 헤더 버튼(#btn-memo)으로만 연다.
+    const memoTab = $('.tab[data-tab="memo"]');
+    if (memoTab) memoTab.hidden = true;
   }
 
   /* 그 사이트에서 뜻이 있는 탭인가 — 사이트를 바꿨을 때 남아 있으면 ① 공지·팝업으로 돌린다. */
@@ -822,21 +842,28 @@
     // ⑥ 권한도 회사복지모아 화면에서만 연다(v=97) — #policy 로 바로 들어와도 ① 공지·팝업으로.
     if (state.tab === "policy" && state.site !== "bokjimoa") state.tab = "notice";
     if (state.tab === FINANCE_TAB && !signedIn()) state.tab = "notice";
+    if (state.tab === MEMO_TAB && !signedIn()) state.tab = "notice";
     syncTabs();
-    // 💰 개인 재무 모드는 어느 사이트 화면도 아니다 — 두 사이트 pill 을 모두 해제하고
-    //    헤더의 「💰 개인 재무」 버튼을 눌린 모양(.is-on)으로 남겨 지금 보는 화면을 알린다.
+    // 💰 개인 재무·🗒️ 메모장 모드는 어느 사이트 화면도 아니다 — 두 사이트 pill 을 모두 해제하고
+    //    헤더의 그 버튼을 눌린 모양(.is-on)으로 남겨 지금 보는 화면을 알린다.
     const financeMode = state.tab === FINANCE_TAB;
+    const memoMode = state.tab === MEMO_TAB;
     $$(".site-btn").forEach((btn) => {
-      const on = !financeMode && btn.dataset.site === state.site;
+      const on = !(financeMode || memoMode) && btn.dataset.site === state.site;
       btn.classList.toggle("is-active", on);
       btn.setAttribute("aria-selected", on ? "true" : "false");
     });
     const siteSwitch = $(".site-switch");
-    if (siteSwitch) siteSwitch.classList.toggle("is-finance", financeMode);
+    if (siteSwitch) siteSwitch.classList.toggle("is-finance", financeMode || memoMode);
     const financeBtn = $("#btn-finance");
     if (financeBtn) {
       financeBtn.classList.toggle("is-on", financeMode);
       financeBtn.setAttribute("aria-pressed", financeMode ? "true" : "false");
+    }
+    const memoBtn = $("#btn-memo");
+    if (memoBtn) {
+      memoBtn.classList.toggle("is-on", memoMode);
+      memoBtn.setAttribute("aria-pressed", memoMode ? "true" : "false");
     }
     // 📊 통계는 아래 탭 줄이 아니라 헤더 버튼으로 열리므로(v=78), 그 버튼도 같은 방식으로 눌린 모양을 맞춘다.
     const statsBtn = $("#btn-stats");
@@ -852,7 +879,7 @@
     //  · 💰 개인 재무 : 표 4개가 한눈에 들어오도록
     //  · 📊 통계     : 표·차트가 많아 360px 레일을 비켜 두면 좁다(통계는 사이트 설정을 고치는
     //                  화면이 아니라 미리보기가 쓸모도 없다). 다른 탭(①~⑤)은 지금처럼 레일을 둔다.
-    const wideView = state.tab === FINANCE_TAB || state.tab === "stats";
+    const wideView = state.tab === FINANCE_TAB || state.tab === MEMO_TAB || state.tab === "stats";
     const layout = $(".layout");
     if (layout) layout.classList.toggle("is-wide", wideView);
     // ‘미리보기’ 버튼은 헤더(topbar2)에 있어 .layout 안쪽 선택자로는 숨길 수 없다 — body 에도 표시한다.
@@ -872,13 +899,17 @@
     const saveTop = $("#btn-save-top");
     if (saveTop) {
       const onFinance = state.tab === FINANCE_TAB;
-      saveTop.textContent = onFinance ? "저장" : "저장 및 사이트 반영";
-      saveTop.title = onFinance ? "개인 재무 표를 지금 서버(클라우드)에 저장합니다." : "";
+      const onMemo = state.tab === MEMO_TAB;
+      saveTop.textContent = onMemo ? "메모 저장" : onFinance ? "저장" : "저장 및 사이트 반영";
+      saveTop.title = onMemo
+        ? "지금 작성 중인 메모를 서버에 저장합니다(펼쳐서 고치는 중이면 그 메모)."
+        : onFinance ? "개인 재무 표를 지금 서버(클라우드)에 저장합니다." : "";
     }
   }
 
   function setTab(tabId) {
     if (tabId === FINANCE_TAB && !signedIn()) tabId = "notice";
+    if (tabId === MEMO_TAB && !signedIn()) tabId = "notice";
     // 👥 가입자·글은 복지모아 자료다(v=94) — 회사복지모아 화면의 탭으로만 연다.
     // 포케모아 화면에서는 탭 자체가 숨어 있어 누를 수 없고, 주소(#people)로 들어와도 열지 않는다.
     if (tabId === "people" && state.site !== "bokjimoa") return;
@@ -887,6 +918,7 @@
     saveUi();
     applyTab();
     if (tabId === FINANCE_TAB && window.MOA_FINANCE) window.MOA_FINANCE.enter();
+    if (tabId === MEMO_TAB && window.MOA_MEMO) window.MOA_MEMO.enter();
     if (tabId === "inquiry") renderInquiries();
     if (tabId === "policy") loadWritePolicy();
     if (tabId === "stats") { loadStats(); loadSocialStats(); loadSocialLive(); }
@@ -951,6 +983,15 @@
     // 헤더의 ‘📊 통계’ 버튼(v=78) — 아래 탭 줄에서 올라온 바로가기. 같은 화면의 통계 패널을 연다.
     const statsBtn = $("#btn-stats");
     if (statsBtn) statsBtn.addEventListener("click", () => setTab("stats"));
+    // 헤더의 ‘🗒️ 메모장’ 버튼(2026-12-08 v=109) — 회사 PC ↔ 주디 작업 지시·메모 화면을 연다.
+    const memoBtn = $("#btn-memo");
+    if (memoBtn) {
+      memoBtn.addEventListener("click", (event) => {
+        event.preventDefault();
+        if (!signedIn()) { gateError("메모장은 로그인한 뒤에 열립니다."); return; }
+        setTab(MEMO_TAB);
+      });
+    }
 
     // 포케모아 팝업 버튼 동작(재고 찾기 · 탭 열기 · 링크 열기 · 닫기만)
     const figureAction = $("#figure-popup-action");
@@ -1174,6 +1215,11 @@
       // 💰 개인 재무 탭의 ‘저장’ 은 사이트 설정이 아니라 개인 재무 표를 지금 바로 저장한다(0.5초 자동 저장 대기를 건너뜀).
       if (state.tab === FINANCE_TAB) {
         if (window.MOA_FINANCE) window.MOA_FINANCE.saveNow();
+        return;
+      }
+      // 📝 메모장의 ‘메모 저장’ 은 사이트 설정이 아니라 지금 쓰는 메모를 서버에 저장한다(v=109).
+      if (state.tab === MEMO_TAB) {
+        if (window.MOA_MEMO) window.MOA_MEMO.saveNow();
         return;
       }
       setTab("deploy");
@@ -6817,7 +6863,7 @@
   const TAB_ORDER_KEY = "moa-admin-tab-order-v1";
 
   function tabButtons() {
-    return $$("#tabs .tab").filter((btn) => btn.dataset.tab && btn.dataset.tab !== FINANCE_TAB);
+    return $$("#tabs .tab").filter((btn) => btn.dataset.tab && btn.dataset.tab !== FINANCE_TAB && btn.dataset.tab !== MEMO_TAB);
   }
   function defaultTabOrder() {
     return tabButtons().map((btn) => btn.dataset.tab);

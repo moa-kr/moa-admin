@@ -1,0 +1,168 @@
+/* ───────── 헤더 「🗒️ 메모장」 (2026-12-08 v=109) ─────────
+   💰 개인 재무·📊 통계 옆. 메모장 화면을 보는 동안은 파란 바탕(.is-on)으로 눌린 모양을 남기고,
+   폰 폭에서는 「메모」로 줄여 씁니다. */
+.topbar-right .btn-memo { gap: 5px; background: rgba(255, 255, 255, .1); color: #fff; border-color: rgba(255, 255, 255, .16); }
+.topbar-right .btn-memo:hover { background: rgba(255, 255, 255, .18); }
+.topbar-right .btn-memo.is-on { background: #e8eefe; color: #1d4ed8; border-color: #c7d8fd; }
+.topbar-right .btn-memo.is-on:hover { background: #dde8fe; color: #1d4ed8; }
+.topbar-right .btn-memo .memo-short { display: none; }
+@media (max-width: 620px) {
+  .topbar-right .btn-memo .memo-long { display: none; }
+  .topbar-right .btn-memo .memo-short { display: inline; }
+}
+
+/* 모아 어드민 — 📝 메모장 (2026-12-08 v=109)
+   회사 PC ↔ 주디 작업 지시·메모 카드. 모든 선택자는 #memo-root 안으로 한정해
+   어드민 화면(admin.css)의 카드·입력 스타일과 부딪히지 않게 한다. */
+
+#memo-root {
+  --memo-line: #e3e7ef;
+  --memo-line2: #eef1f7;
+  --memo-muted: #5b6784;
+  --memo-brand: #2c5bf6;
+  --memo-wait: #8a5a00;
+  --memo-wait-soft: #fff5d6;
+  --memo-done: #067a53;
+  --memo-done-soft: #e6f7f0;
+  --memo-mono: ui-monospace, "SF Mono", Menlo, Consolas, "Nanum Gothic Coding", monospace;
+}
+
+/* ───────── 새 메모 쓰기 ───────── */
+#memo-root .memo-compose {
+  background: #fff; border: 1px solid var(--memo-line); border-radius: 14px;
+  padding: 14px; margin-bottom: 14px; box-shadow: 0 1px 3px rgba(16, 31, 60, .05);
+}
+#memo-root .memo-compose-head { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+#memo-root .memo-title-input {
+  flex: 1 1 auto; min-width: 0; border: 1px solid var(--memo-line); border-radius: 10px;
+  padding: 9px 12px; font: inherit; font-size: 15px; font-weight: 800; color: var(--ink);
+  background: #fcfdff;
+}
+#memo-root .memo-keys {
+  flex: none; font-size: 11.5px; font-weight: 700; color: var(--memo-muted);
+  background: var(--memo-line2); border-radius: 999px; padding: 4px 9px; white-space: nowrap;
+}
+#memo-root .memo-content-input {
+  width: 100%; box-sizing: border-box; min-height: 170px; resize: vertical;
+  border: 1px solid var(--memo-line); border-radius: 12px; padding: 12px 14px;
+  font: inherit; font-size: 14px; line-height: 1.7; color: var(--ink); background: #fcfdff;
+}
+#memo-root .memo-content-input:focus,
+#memo-root .memo-title-input:focus { outline: none; border-color: #9db4f8; box-shadow: 0 0 0 3px rgba(44, 91, 246, .12); }
+#memo-root .memo-compose-foot {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 10px;
+}
+#memo-root .memo-status-pick { font-size: 12px; font-weight: 700; color: var(--memo-muted); display: inline-flex; align-items: center; gap: 6px; }
+#memo-root .memo-status-pick select {
+  border: 1px solid var(--memo-line); border-radius: 9px; padding: 5px 8px; font: inherit; font-size: 12.5px; font-weight: 700;
+  background: #fff; color: var(--ink);
+}
+#memo-root .memo-sync { margin-left: auto; font-size: 12px; font-weight: 700; color: var(--memo-muted); }
+#memo-root .memo-sync.is-ok { color: var(--memo-done); }
+#memo-root .memo-sync.is-bad { color: #b4232a; }
+
+/* ───────── 필터 줄 ───────── */
+#memo-root .memo-bar {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 12px;
+}
+#memo-root .memo-filters { display: flex; flex-wrap: wrap; gap: 6px; }
+#memo-root .memo-chip {
+  border: 1px solid var(--memo-line); background: #fff; color: var(--memo-muted);
+  border-radius: 999px; padding: 6px 12px; font: inherit; font-size: 12.5px; font-weight: 700; cursor: pointer;
+}
+#memo-root .memo-chip b { font-weight: 800; color: var(--ink); margin-left: 3px; }
+#memo-root .memo-chip:hover { background: #f6f8fd; }
+#memo-root .memo-chip.is-active { background: #eef3ff; border-color: #c7d8fd; color: #1d4ed8; }
+#memo-root .memo-chip.is-active b { color: #1d4ed8; }
+#memo-root .memo-bar #memo-refresh { margin-left: auto; }
+
+#memo-root .memo-warn {
+  background: #fff5d6; border: 1px solid #f3e0a4; color: #7a5200;
+  border-radius: 10px; padding: 9px 12px; font-size: 12.5px; font-weight: 700; margin-bottom: 12px;
+}
+
+/* ───────── 목록 ───────── */
+#memo-root .memo-list { display: flex; flex-direction: column; gap: 10px; }
+#memo-root .memo-empty {
+  background: #fff; border: 1px dashed var(--memo-line); border-radius: 14px;
+  padding: 22px 16px; text-align: center; color: var(--memo-muted); font-size: 13px; line-height: 1.7;
+}
+#memo-root .memo-item {
+  background: #fff; border: 1px solid var(--memo-line); border-radius: 14px;
+  padding: 12px 14px; box-shadow: 0 1px 2px rgba(16, 31, 60, .04);
+}
+#memo-root .memo-item.is-open { border-color: #cfd9f1; box-shadow: 0 2px 10px rgba(16, 31, 60, .07); }
+#memo-root .memo-item.is-done { background: #fdfefd; }
+#memo-root .memo-item-head { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+#memo-root .memo-badge {
+  flex: none; font-size: 11px; font-weight: 800; border-radius: 20px; padding: 3px 9px;
+  background: var(--memo-wait-soft); color: var(--memo-wait);
+}
+#memo-root .memo-badge.done { background: var(--memo-done-soft); color: var(--memo-done); }
+#memo-root .memo-item-title {
+  flex: 1 1 auto; min-width: 0; text-align: left; border: 0; background: none; padding: 0;
+  font: inherit; font-size: 14.5px; font-weight: 800; color: var(--ink); cursor: pointer;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+#memo-root .memo-item-title:hover { color: var(--memo-brand); text-decoration: underline; }
+#memo-root .memo-item-meta { flex: none; font-size: 11.5px; font-weight: 600; color: #8b96ad; }
+#memo-root .memo-preview {
+  margin: 8px 0 0; font-size: 12.5px; line-height: 1.65; color: #44506b;
+  white-space: pre-wrap; word-break: break-word; max-height: 4.6em; overflow: hidden;
+}
+#memo-root .memo-reply-preview {
+  margin-top: 8px; padding: 7px 10px; border-radius: 9px; background: #f4f7ff;
+  border: 1px solid #e2e9fb; font-size: 12px; line-height: 1.6; color: #33406a;
+  white-space: pre-wrap; word-break: break-word; max-height: 3.4em; overflow: hidden;
+}
+#memo-root .memo-reply-preview span { margin-right: 4px; }
+#memo-root .memo-item-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 10px; }
+#memo-root .btn-xs { padding: 4px 9px; font-size: 11.5px; border-radius: 8px; }
+#memo-root .btn-memo-done { background: #e6f7f0; border-color: #bde6d5; color: #067a53; font-weight: 800; }
+#memo-root .btn-memo-done:hover { background: #d8f2e7; }
+
+/* 펼친 본문 — 코드·요청문을 그대로 보여 준다 */
+#memo-root .memo-body {
+  margin: 10px 0 0; padding: 12px 14px; background: #f8fafd; border: 1px solid var(--memo-line2);
+  border-radius: 11px; font-family: var(--memo-mono); font-size: 12.5px; line-height: 1.7;
+  color: #1f2a44; white-space: pre-wrap; word-break: break-word; max-height: 60vh; overflow: auto;
+}
+
+/* 수정 */
+#memo-root .memo-edit { margin-top: 10px; display: flex; flex-direction: column; gap: 8px; }
+#memo-root .memo-edit-label { display: flex; flex-direction: column; gap: 5px; font-size: 12px; font-weight: 800; color: var(--memo-muted); }
+#memo-root .memo-edit-title,
+#memo-root .memo-edit-content,
+#memo-root .memo-reply-input {
+  border: 1px solid var(--memo-line); border-radius: 10px; padding: 9px 11px;
+  font: inherit; font-size: 13.5px; color: var(--ink); background: #fff; width: 100%; box-sizing: border-box;
+}
+#memo-root .memo-edit-title { font-weight: 800; }
+#memo-root .memo-edit-content { font-family: var(--memo-mono); font-size: 12.5px; line-height: 1.7; resize: vertical; min-height: 160px; }
+#memo-root .memo-edit-actions,
+#memo-root .memo-reply-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+#memo-root .memo-hint { font-size: 11.5px; color: #8b96ad; font-weight: 600; }
+
+/* 주디 답변 */
+#memo-root .memo-reply {
+  margin-top: 10px; padding: 11px 12px; border-radius: 12px;
+  background: #f6f9ff; border: 1px solid #e2e9fb;
+}
+#memo-root .memo-reply-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; margin-bottom: 7px; }
+#memo-root .memo-reply-head strong { font-size: 12.5px; color: #24356b; }
+#memo-root .memo-reply-head span { font-size: 11.5px; color: #6b7896; }
+#memo-root .memo-reply-input { min-height: 74px; resize: vertical; background: #fff; font-size: 13px; line-height: 1.65; }
+#memo-root .memo-reply-actions { margin-top: 7px; }
+#memo-root .memo-done-at, #memo-root .memo-by { font-size: 11.5px; font-weight: 700; color: #6b7896; }
+
+@media (max-width: 640px) {
+  #memo-root .memo-compose { padding: 11px; }
+  #memo-root .memo-content-input { min-height: 140px; font-size: 13.5px; }
+  #memo-root .memo-keys { display: none; }
+  #memo-root .memo-item { padding: 11px; }
+  #memo-root .memo-item-title { white-space: normal; }
+  #memo-root .memo-item-meta { flex-basis: 100%; order: 3; }
+  #memo-root .memo-sync { margin-left: 0; flex-basis: 100%; }
+  #memo-root .memo-bar #memo-refresh { margin-left: 0; }
+  #memo-root .memo-body { font-size: 12px; }
+}

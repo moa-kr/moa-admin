@@ -18,6 +18,7 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2032%2032'%3E%3Crect%20width='32'%20height='32'%20rx='9'%20fill='%231E293B'/%3E%3Crect%20x='7.0'%20y='7.0'%20width='7.5'%20height='7.5'%20rx='2.2'%20fill='%23FFFFFF'/%3E%3Crect%20x='17.5'%20y='7.0'%20width='7.5'%20height='7.5'%20rx='2.2'%20fill='%23FFFFFF'%20opacity='.55'/%3E%3Crect%20x='7.0'%20y='17.5'%20width='7.5'%20height='7.5'%20rx='2.2'%20fill='%23FFFFFF'%20opacity='.55'/%3E%3Cpath%20d='M18.35%2021.45L20.55%2023.62L24.55%2018.95'%20fill='none'%20stroke='%23FFFFFF'%20stroke-width='1.62'%20stroke-linecap='round'%20stroke-linejoin='round'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="assets/css/admin.css?v=107">
 <link rel="stylesheet" href="assets/css/finance.css?v=92">
+<link rel="stylesheet" href="assets/css/memo.css?v=109">
 </head>
 <body>
 
@@ -89,7 +90,7 @@
       </span>
       <span class="topbar-title">모아 어드민</span>
       <span class="mode-chip" id="mode-chip">데모 모드</span>
-      <span class="build-chip" id="build-chip" title="지금 보고 있는 화면의 빌드 번호입니다. 이 번호가 다르면 새로고침해 주세요.">v=107</span>
+      <span class="build-chip" id="build-chip" title="지금 보고 있는 화면의 빌드 번호입니다. 이 번호가 다르면 새로고침해 주세요.">v=109</span>
     </div>
 
     <div class="site-switch" role="tablist" aria-label="사이트 선택">
@@ -108,6 +109,9 @@
       <a class="btn btn-sm btn-ghost btn-blog" id="btn-blog" href="https://blog.naver.com/y__woni" target="_blank" rel="noopener noreferrer" title="여조원 부장님 네이버 블로그 — 새 창에서 열립니다" aria-label="네이버 블로그 (새 창에서 열기)"><span class="btn-blog-ico" aria-hidden="true">📝</span><span class="btn-blog-label">블로그</span></a>
       <!-- 앱 설치(PWA) — 브라우저가 설치를 제안할 수 있을 때만 pwa.js 가 보여 준다. -->
       <button type="button" class="btn btn-sm btn-ghost app-install" id="app-install" hidden title="모아 어드민을 폰 홈 화면에 앱처럼 설치합니다"><span aria-hidden="true">📲</span> <span class="btn-install-label">앱 설치</span></button>
+      <!-- 📝 메모장 바로가기 — 회사 PC(노션 차단)에서 작업 지시·메모를 붙여넣는 곳. 로그인한 뒤에만 보입니다.
+           블로그(📝)와 헷갈리지 않도록 아이콘은 🗒️, 화면 안 제목은 ‘📝 메모장’으로 둡니다. -->
+      <button type="button" class="btn btn-sm btn-ghost btn-memo" id="btn-memo" aria-pressed="false" data-auth-only hidden title="회사 PC ↔ 주디 작업 지시·메모 — 같은 화면의 ‘📝 메모장’을 엽니다"><span aria-hidden="true">🗒️</span> <span class="memo-long">메모장</span><span class="memo-short">메모</span></button>
       <!-- 개인 재무 바로가기 — 로그인한 뒤에만 app.js 가 hidden 을 풉니다(데모·비로그인 화면 미노출) -->
       <a class="btn btn-sm btn-finance" id="btn-finance" href="#" role="button" aria-pressed="false" data-auth-only hidden title="개인 자산·현금흐름 표 — 같은 화면의 ‘💰 개인 재무’ 탭을 엽니다"><span aria-hidden="true">💰</span> <span class="fin-long">개인 재무</span><span class="fin-short">재무</span></a>
       <!-- 📊 방문 통계 — 아래 탭 줄에 있던 ‘📊 통계’를 헤더의 「💰 개인 재무」 바로 오른쪽으로 올렸습니다(v=79, 2026-11-29).
@@ -1220,6 +1224,55 @@
         </div>
       </section>
 
+      <!-- 📝 메모장 (2026-12-08 v=109) — 회사 PC(노션 차단) ↔ 주디(AI)의 작업 지시·메모.
+           메모는 공개 정적 화면이 아니라 복지모아 서버 DB(admin_memos)에만 저장되고, 로그인한 운영자만 읽고 쓴다.
+           아래는 빈 상태에서 시작한다(샘플 메모를 코드에 두지 않는다). 비우면 memo.js 가 서버에서 받아 그린다. -->
+      <section class="panel" data-panel="memo" hidden>
+        <div class="panel-head">
+          <div class="panel-title-row"><h2>📝 메모장</h2></div>
+          <p>회사 PC에서 하실 일을 <b>그대로 붙여넣고 저장</b>해 두면, 주디가 확인하고 처리한 뒤 <b>「🤖 주디 메모/답변」</b>에 결과를 남깁니다. 노션이 막힌 회사 PC에서도 열리도록 모아 어드민 안에 두었고, 내용은 <b>로그인한 운영자만</b> 읽고 쓸 수 있는 서버(복지모아 PostgreSQL · <code>admin_memos</code>)에만 저장됩니다. 폰에서도 같은 메모가 보입니다.</p>
+        </div>
+
+        <div id="memo-root">
+          <!-- 새 메모 -->
+          <div class="memo-compose">
+            <div class="memo-compose-head">
+              <input type="text" class="memo-title-input" id="memo-title" maxlength="200" placeholder="제목 (비워 두면 본문 첫 줄로 채웁니다)" autocomplete="off">
+              <span class="memo-keys">Ctrl + Enter 로 바로 저장</span>
+            </div>
+            <textarea class="memo-content-input" id="memo-content" rows="8" placeholder="회사 PC에서 하실 일·요청·코드를 그대로 붙여넣으세요.&#10;예) 포켓몬카드모아 상세 카드에 ‘재입고 알림’ 버튼을 붙여 주세요. 파일: assets/js/app.js 의 카드 그리는 부분"></textarea>
+            <div class="memo-compose-foot">
+              <label class="memo-status-pick">상태
+                <select id="memo-status">
+                  <option value="pending">대기 중</option>
+                  <option value="done">처리 완료</option>
+                </select>
+              </label>
+              <button type="button" class="btn btn-sm btn-primary" id="memo-save">저장</button>
+              <button type="button" class="btn btn-sm btn-ghost" id="memo-clear">입력 지우기</button>
+              <span class="memo-sync" id="memo-sync">로그인하면 불러옵니다</span>
+            </div>
+          </div>
+
+          <!-- 상태 필터 · 새로고침 -->
+          <div class="memo-bar">
+            <div class="memo-filters" id="memo-filters">
+              <button type="button" class="memo-chip is-active" data-memo-filter="all">전체 <b>0</b></button>
+              <button type="button" class="memo-chip" data-memo-filter="pending">대기 중 <b>0</b></button>
+              <button type="button" class="memo-chip" data-memo-filter="done">처리 완료 <b>0</b></button>
+            </div>
+            <button type="button" class="btn btn-sm btn-ghost" id="memo-refresh" title="서버에서 지금 다시 읽습니다(주디가 남긴 답변도 함께)">🔄 새로고침</button>
+          </div>
+
+          <div class="memo-warn" id="memo-warn" hidden></div>
+
+          <!-- 목록 — 비어 있으면 안내 문구만 보인다 -->
+          <div class="memo-list" id="memo-list">
+            <p class="memo-empty">로그인하면 서버에 저장된 메모를 불러옵니다.</p>
+          </div>
+        </div>
+      </section>
+
       <!-- 💰 개인 재무 — 로그인한 운영자에게만 보인다. 아래 표는 모두 빈 상태에서 시작하고,
            로그인 뒤 서버(GET /api/admin/personal-finance)에서 실제 자료를 받아 그린다.
            공개 저장소 코드에는 어떤 개인 수치도 두지 않는다. -->
@@ -1608,8 +1661,9 @@
 
 <script src="assets/js/sites.js?v=95"></script>
 <script src="assets/js/finance.js?v=92"></script>
+<script src="assets/js/memo.js?v=109"></script>
 <script src="assets/js/xlsx.js?v=107"></script>
-<script src="assets/js/app.js?v=108"></script>
+<script src="assets/js/app.js?v=109"></script>
 <script src="assets/js/pwa.js?v=92"></script>
 </body>
 </html>
