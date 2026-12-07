@@ -52,7 +52,7 @@
 #memo-root .memo-compose-foot {
   display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 10px;
 }
-#memo-root .memo-status-pick { font-size: 12px; font-weight: 700; color: var(--memo-muted); display: inline-flex; align-items: center; gap: 6px; }
+#memo-root .memo-status-pick { flex: 0 0 auto; white-space: nowrap; font-size: 12px; font-weight: 700; color: var(--memo-muted); display: inline-flex; align-items: center; gap: 6px; }
 #memo-root .memo-status-pick select {
   border: 1px solid var(--memo-line); border-radius: 9px; padding: 5px 8px; font: inherit; font-size: 12.5px; font-weight: 700;
   background: #fff; color: var(--ink);
