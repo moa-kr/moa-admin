@@ -124,6 +124,25 @@
   }
   function agentOf(id) { return state.byId[String(id)] || null; }
 
+  /* 서버 주소 — 이 화면은 moa-kr.github.io 에서 열리므로, 서버가 준 '/api/…' 상대 주소에는
+     복지모아 주소를 붙어야 <img>/<video> 가 실제 파일을 찾는다(2026-12-09 v=115).
+     bokjimoa.com 이 보안 확인 페이지를 돌려줄 때를 위해 Render 직접 주소를 한 번 더 둔다. */
+  function apiOrigins() {
+    const list = [];
+    const primary = String((typeof window !== "undefined" && window.MOA_ADMIN_API) || "").replace(/\/+$/, "");
+    if (primary) list.push(primary);
+    if (primary && primary.indexOf("bokjimoa.com") !== -1) list.push("https://bokjimoa.onrender.com");
+    return list;
+  }
+  function absoluteUrl(path) {
+    const raw = String(path || "");
+    if (!raw) return "";
+    if (/^(https?:|blob:|data:)/i.test(raw)) return raw;
+    const origins = apiOrigins();
+    if (!origins.length) return raw;
+    return origins[0] + (raw.charAt(0) === "/" ? "" : "/") + raw;
+  }
+
   /* ───────── 📎 사진·동영상 (2026-12-09 v=115) ───────── */
   function fmtSize(bytes) {
     const size = Number(bytes) || 0;
@@ -260,8 +279,8 @@
     const items = list.map((att) => {
       const name = esc(att.filename || "첨부파일");
       const size = esc(att.sizeLabel || fmtSize(att.size));
-      const url = esc(att.url || "");
-      const download = esc(att.downloadUrl || att.url || "");
+      const url = esc(absoluteUrl(att.url || ""));
+      const download = esc(absoluteUrl(att.downloadUrl || att.url || ""));
       if (att.kind === "video") {
         return `<figure class="tc-att is-video">
           <video src="${url}" controls playsinline preload="metadata"></video>
@@ -767,6 +786,19 @@
       if (el.id === "tc-file") { addFiles(el.files); el.value = ""; return; }
       if (el.id === "tc-f-type") { syncModalFields(); return; }
     });
+
+    /* 미디어 로드 실패 — bokjimoa.com 보안 확인 페이지를 만나면 Render 직접 주소로 한 번 더 시도한다. */
+    r.addEventListener("error", (event) => {
+      const el = event.target;
+      if (!el || (el.tagName !== "IMG" && el.tagName !== "VIDEO")) return;
+      const origins = apiOrigins();
+      if (origins.length < 2 || el.getAttribute("data-tc-fallback") === "1") return;
+      const src = el.getAttribute("src") || "";
+      if (src.indexOf(origins[0]) !== 0) return;
+      el.setAttribute("data-tc-fallback", "1");
+      el.setAttribute("src", origins[1] + src.slice(origins[0].length));
+      if (el.tagName === "VIDEO") { try { el.load(); } catch (err) { /* 무시 */ } }
+    }, true);
 
     /* 끌어다 놓기 — 타임라인·입력칸 어디에 놓아도 받는다. */
     r.addEventListener("dragover", (event) => {
