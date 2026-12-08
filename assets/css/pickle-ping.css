@@ -1,0 +1,54 @@
+/* 모아 어드민 — 📣 코코·주디 호출 (2026-12-08 v=114)
+   💬 팀 채팅·📝 메모장 두 화면의 상단 호출 바. 두 화면이 같은 모양을 쓰도록
+   선택자는 모두 [data-pp-bar] 안으로 한정한다(admin.css 의 카드·버튼 규칙과 부딪히지 않게). */
+
+[data-pp-bar] {
+  --pp-line: #e3e7ef;
+  --pp-muted: #5b6784;
+  display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px;
+  background: #fff; border: 1px solid var(--pp-line); border-radius: 14px;
+  padding: 10px 12px; margin-bottom: 12px; box-shadow: 0 1px 3px rgba(16, 31, 60, .05);
+}
+
+[data-pp-bar] .pp-head { display: flex; align-items: baseline; gap: 8px; flex: none; }
+[data-pp-bar] .pp-title { font-size: 13px; font-weight: 800; color: #1b1d23; white-space: nowrap; }
+[data-pp-bar] .pp-where { font-size: 11px; font-weight: 700; color: var(--pp-muted); white-space: nowrap; }
+
+[data-pp-bar] .pp-actions { display: flex; flex-wrap: wrap; gap: 6px; flex: none; }
+[data-pp-bar] .pp-call { font-weight: 800; }
+
+[data-pp-bar] .pp-status { display: flex; flex-wrap: wrap; gap: 6px; margin-left: auto; min-width: 0; }
+
+[data-pp-bar] .pp-badge {
+  display: inline-flex; align-items: center; gap: 6px; max-width: 100%;
+  border-radius: 999px; padding: 4px 10px; font-size: 12px; font-weight: 700;
+  border: 1px solid #e6eaf2; background: #f6f8fb; color: #7a869b; white-space: nowrap;
+}
+[data-pp-bar] .pp-badge b { font-weight: 800; }
+[data-pp-bar] .pp-dot { font-size: 13px; line-height: 1; }
+
+[data-pp-bar] .pp-badge.is-pending {
+  background: #fff5e6; border-color: #f6dcae; color: #8a5300;
+  box-shadow: 0 0 0 3px rgba(246, 190, 90, .14);
+}
+[data-pp-bar] .pp-badge.is-done { background: #eaf7ee; border-color: #bfe6cb; color: #1b6b37; }
+[data-pp-bar] .pp-badge.is-idle { font-weight: 600; }
+
+[data-pp-bar] .pp-sub {
+  font-weight: 700; font-size: 11px; opacity: .9;
+  max-width: 220px; overflow: hidden; text-overflow: ellipsis;
+}
+
+[data-pp-bar] .pp-ack {
+  border: 0; background: #8a5300; color: #fff; border-radius: 999px;
+  padding: 1px 8px; font: inherit; font-size: 11px; font-weight: 800; cursor: pointer;
+}
+[data-pp-bar] .pp-ack:hover { background: #6d4100; }
+[data-pp-bar] .pp-ack:disabled { opacity: .5; cursor: default; }
+
+[data-pp-bar] .pp-error { flex-basis: 100%; margin: 0; color: #b4232a; font-size: 12px; font-weight: 700; }
+
+@media (max-width: 720px) {
+  [data-pp-bar] .pp-status { margin-left: 0; flex-basis: 100%; }
+  [data-pp-bar] .pp-sub { max-width: 150px; }
+}

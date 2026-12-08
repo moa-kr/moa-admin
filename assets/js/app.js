@@ -528,6 +528,7 @@
     if (window.MOA_FINANCE) window.MOA_FINANCE.clear();
     if (window.MOA_MEMO) window.MOA_MEMO.clear();
     if (window.MOA_TEAM_CHAT) window.MOA_TEAM_CHAT.clear();
+    if (window.MOA_PICKLE_PING) window.MOA_PICKLE_PING.clear();
     clearSession();
     state.session = null;
     showGate();
@@ -668,6 +669,7 @@
     if (window.MOA_FINANCE) window.MOA_FINANCE.clear();
     if (window.MOA_MEMO) window.MOA_MEMO.clear();
     if (window.MOA_TEAM_CHAT) window.MOA_TEAM_CHAT.clear();
+    if (window.MOA_PICKLE_PING) window.MOA_PICKLE_PING.clear();
     clearSession();
     state.session = null;
     // 다시 불러오기 전에 잠금 화면 상태로 되돌려 둔다(개인 재무·메모장 탭·버튼이 남지 않도록).
@@ -713,6 +715,12 @@
       if (signedIn() && state.tab === TEAMCHAT_TAB) window.MOA_TEAM_CHAT.enter();
       if (!signedIn()) window.MOA_TEAM_CHAT.clear();
     }
+    // 📣 코코·주디 호출(v=114) — 팀 채팅·메모장 위쪽 같은 바로, 로그인한 뒤에만 서버 신호를 읽고 쓴다.
+    if (window.MOA_PICKLE_PING) {
+      window.MOA_PICKLE_PING.init({ request: (path, opts) => apiRequest(path, opts) });
+      if (signedIn() && (state.tab === TEAMCHAT_TAB || state.tab === MEMO_TAB)) window.MOA_PICKLE_PING.enter();
+      if (!signedIn()) window.MOA_PICKLE_PING.clear();
+    }
     // ‘⑤ 저장·배포’로 열렸으면 태블릿 중계 서버 버전을 먼저 조용히 확인한다
     // (복지모아 설정 불러오기를 기다리지 않도록 pullConfig 앞에서 부른다).
     if (state.tab === "deploy" && state.site === "pokemoa") checkRelay(true);
@@ -753,6 +761,7 @@
     if (!authed && window.MOA_FINANCE) window.MOA_FINANCE.clear();
     if (!authed && window.MOA_MEMO) window.MOA_MEMO.clear();
     if (!authed && window.MOA_TEAM_CHAT) window.MOA_TEAM_CHAT.clear();
+    if (!authed && window.MOA_PICKLE_PING) window.MOA_PICKLE_PING.clear();
     renderChecks();
   }
 
@@ -951,6 +960,7 @@
     if (tabId === FINANCE_TAB && window.MOA_FINANCE) window.MOA_FINANCE.enter();
     if (tabId === MEMO_TAB && window.MOA_MEMO) window.MOA_MEMO.enter();
     if (tabId === TEAMCHAT_TAB && window.MOA_TEAM_CHAT) window.MOA_TEAM_CHAT.enter();
+    if ((tabId === MEMO_TAB || tabId === TEAMCHAT_TAB) && window.MOA_PICKLE_PING) window.MOA_PICKLE_PING.enter();
     if (tabId === "inquiry") {
       /* ④ 문의 — 아이디 로그인·관리자 키가 있으면 탭을 열 때 바로 자동 연결한다(2026-12-08).
          종전에는 ‘새로고침’을 눌러야 연결돼, 진입 직후 ‘연결 전’으로 보였다. */

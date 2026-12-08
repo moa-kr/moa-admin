@@ -20,6 +20,7 @@
 <link rel="stylesheet" href="assets/css/finance.css?v=92">
 <link rel="stylesheet" href="assets/css/memo.css?v=110">
 <link rel="stylesheet" href="assets/css/team-chat.css?v=113">
+<link rel="stylesheet" href="assets/css/pickle-ping.css?v=114">
 </head>
 <body>
 
@@ -91,7 +92,7 @@
       </span>
       <span class="topbar-title">모아 어드민</span>
       <span class="mode-chip" id="mode-chip">데모 모드</span>
-      <span class="build-chip" id="build-chip" title="지금 보고 있는 화면의 빌드 번호입니다. 이 번호가 다르면 새로고침해 주세요.">v=113</span>
+      <span class="build-chip" id="build-chip" title="지금 보고 있는 화면의 빌드 번호입니다. 이 번호가 다르면 새로고침해 주세요.">v=114</span>
     </div>
 
     <div class="site-switch" role="tablist" aria-label="사이트 선택">
@@ -1238,6 +1239,9 @@
         </div>
 
         <div id="memo-root">
+          <!-- 📣 코코·주디 호출 (2026-12-08 v=114) — pickle-ping.js 가 서버 신호를 받아 배지를 그린다.
+               누르면 코코·주디에게 각각 호출 신호가 남고, 각자 확인(ack)하면 이 배지가 ‘확인됨’으로 바뀐다. -->
+          <div class="pp-bar" data-pp-bar data-pp-source="memo"></div>
           <!-- 새 메모 -->
           <div class="memo-compose">
             <div class="memo-compose-head">
@@ -1288,6 +1292,10 @@
         </div>
 
         <div id="tc-root">
+          <!-- 📣 코코·주디 호출 (2026-12-08 v=114) — 팀 채팅에서도 같은 호출 바를 쓴다(source=team-chat).
+               한쪽이 확인해도 다른 쪽 신호는 그대로 남는다. -->
+          <div class="pp-bar" data-pp-bar data-pp-source="team-chat"></div>
+
           <!-- 참여자 배지 바 · 에이전트 추가 -->
           <div class="tc-bar">
             <div class="tc-agents" id="tc-agents"></div>
@@ -1764,8 +1772,9 @@
 <script src="assets/js/finance.js?v=92"></script>
 <script src="assets/js/memo.js?v=110"></script>
 <script src="assets/js/team-chat.js?v=113"></script>
+<script src="assets/js/pickle-ping.js?v=114"></script>
 <script src="assets/js/xlsx.js?v=107"></script>
-<script src="assets/js/app.js?v=113"></script>
+<script src="assets/js/app.js?v=114"></script>
 <script src="assets/js/pwa.js?v=92"></script>
 </body>
 </html>

@@ -5,6 +5,19 @@
 - **주소**: <https://moa-kr.github.io/moa-admin/> (검색엔진 비노출: `noindex, nofollow`)
 - **저장 형식**: [`config/site-config.schema.json`](config/site-config.schema.json) · 설명서 [`SCHEMA.md`](SCHEMA.md)
 
+## 2026-12-08 · v=114 — 📣 코코·주디 호출 (팀 채팅·메모장 공통 신호)
+
+**💬 팀 채팅**과 **📝 메모장** 두 화면 위쪽에 같은 **「📣 코코·주디 호출」** 바를 두었습니다.
+코코와 주디는 서로 다른 피클이라 **각자 자기 신호를 보고, 처리한 뒤 자기 신호만 끕니다** — 한쪽이 확인해도 다른 쪽 ‘호출 중’ 배지는 그대로 남습니다.
+
+- **버튼**: `📣 코코·주디 호출`(둘 다) · `🥥 코코만` · `🐰 주디만`. 누른 화면이 `source`가 됩니다(`team-chat` · `memo`).
+- **배지**: 대상별로 `코코 호출 중 · 3분 전 · 팀 채팅`(노란색) → 확인하면 `코코 확인됨 · 23:41`(초록색), 신호가 없으면 `신호 없음`(회색).
+  배지 옆 **확인** 버튼은 그 신호를 확인 처리해 끕니다(다른 대상은 그대로). 20초마다 조용히 다시 읽어, 코코·주디가 각자 확인하면 새로고침 없이 바뀝니다.
+- **자료 위치**: 공개 정적 파일이 아니라 복지모아 서버 DB(`admin_pickle_pings`) — 관리자 인증(`requireAdminAuth`: 로그인 토큰 또는 `x-sync-key`)을 통과해야 합니다.
+  `POST /api/admin/pickle-ping` `{ targets:[…], source, note? }` · `GET /api/admin/pickle-ping`(대상별 상태) · `GET /api/admin/pickle-ping?target=coco`(그 대상만: `pending` 불리언) · `POST /api/admin/pickle-ping/ack` `{ target }`.
+  5분마다 도는 확인 스크립트는 `x-sync-key` 로 `GET …?target=coco` 를 읽어 `pending: true` 일 때만 깨어나면 됩니다.
+- 캐시 버전 `?v=114`(화면·app.js·pickle-ping.css·pickle-ping.js), `version.json` `v=114`, 서비스 워커 캐시 `moa-admin-shell-v54`.
+
 ## 2026-12-08 · v=112~113 — 💬 팀 채팅 (부장님 · 코코 · 주디 + 외부 AI 에이전트)
 
 코코·주디와 **한 방에서** 지시하고 답을 받는 방을 모아 어드민 안에 두었습니다.
