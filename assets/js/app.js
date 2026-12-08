@@ -45,6 +45,11 @@
      복지모아 PostgreSQL 의 admin_memos 표)에만 있다. 로그인 토큰이 있어야 읽고 쓸 수 있으며,
      작성·목록·수정·상태·주디 답변은 memo.js 가 맡는다. */
   const MEMO_TAB = "memo";
+  /* 💬 팀 채팅(2026-12-08 v=112) — 부장님·코코·주디가 한 방에서 대화하고 외부 AI 에이전트를 더 붙이는 방.
+     메모장과 같이 사이트 설정이 아니라서 탭 줄이 아니라 헤더 오른쪽 「💬 팀 채팅」 버튼(#btn-teamchat)으로 열고,
+     자료는 서버(/api/admin/team-chat/*, 복지모아 PostgreSQL 의 admin_team_chat_* 표)에만 있다.
+     로그인 토큰이 있어야 읽고 쓸 수 있으며, 말풍선·멘션·에이전트 관리는 team-chat.js 가 맡는다. */
+  const TEAMCHAT_TAB = "team-chat";
   /* 실제 미리보기(iframe)를 띄울 사이트별 출처 — postMessage 대상·허용 검사에 쓴다. */
   const PREVIEW_ORIGIN = {
     pokemoa: "https://pokemoa.co.kr",
@@ -223,10 +228,12 @@
   /* ───────────── 처음 열 화면(v=85) ─────────────
      모아 어드민은 이제 `📊 통계`로 열린다. 주소에 탭을 적어 둔 경우(`#stats`·`#finance`·?tab=notice,
      `#통계`처럼 한글도 됨)만 그 탭으로 열고, 탭을 바꾸면 주소의 `#` 도 같이 따라가 새로고침해도 그 자리에 선다. */
-  const TAB_IDS = ["notice", "order", "copy", "deploy", "policy", "people", "inquiry", "stats", FINANCE_TAB, MEMO_TAB];
+  const TAB_IDS = ["notice", "order", "copy", "deploy", "policy", "people", "inquiry", "stats", FINANCE_TAB, MEMO_TAB, TEAMCHAT_TAB];
   const TAB_ALIAS = {
     "통계": "stats", "방문통계": "stats", "재무": "finance", "개인재무": "finance",
     "메모": "memo", "메모장": "memo", "작업메모": "memo", "지시": "memo", "memo": "memo",
+    "팀채팅": TEAMCHAT_TAB, "채팅": TEAMCHAT_TAB, "팀": TEAMCHAT_TAB, "대화": TEAMCHAT_TAB,
+    "teamchat": TEAMCHAT_TAB, "chat": TEAMCHAT_TAB,
     "공지": "notice", "팝업": "notice", "순서": "order", "문구": "copy",
     "저장": "deploy", "배포": "deploy", "가입자": "people", "문의": "inquiry", "홈": "stats",
     "권한": "policy", "글쓰기": "policy", "글쓰기권한": "policy", "권한설정": "policy"
@@ -520,6 +527,7 @@
     if (session.mode !== "idpw") return;
     if (window.MOA_FINANCE) window.MOA_FINANCE.clear();
     if (window.MOA_MEMO) window.MOA_MEMO.clear();
+    if (window.MOA_TEAM_CHAT) window.MOA_TEAM_CHAT.clear();
     clearSession();
     state.session = null;
     showGate();
@@ -659,6 +667,7 @@
     }
     if (window.MOA_FINANCE) window.MOA_FINANCE.clear();
     if (window.MOA_MEMO) window.MOA_MEMO.clear();
+    if (window.MOA_TEAM_CHAT) window.MOA_TEAM_CHAT.clear();
     clearSession();
     state.session = null;
     // 다시 불러오기 전에 잠금 화면 상태로 되돌려 둔다(개인 재무·메모장 탭·버튼이 남지 않도록).
@@ -698,6 +707,12 @@
       if (signedIn() && state.tab === MEMO_TAB) window.MOA_MEMO.enter();
       if (!signedIn()) window.MOA_MEMO.clear();
     }
+    // 💬 팀 채팅도 같은 방식 — 로그인한 뒤에만 서버 대화를 읽는다(v=112).
+    if (window.MOA_TEAM_CHAT) {
+      window.MOA_TEAM_CHAT.init({ request: (path, opts) => apiRequest(path, opts) });
+      if (signedIn() && state.tab === TEAMCHAT_TAB) window.MOA_TEAM_CHAT.enter();
+      if (!signedIn()) window.MOA_TEAM_CHAT.clear();
+    }
     // ‘⑤ 저장·배포’로 열렸으면 태블릿 중계 서버 버전을 먼저 조용히 확인한다
     // (복지모아 설정 불러오기를 기다리지 않도록 pullConfig 앞에서 부른다).
     if (state.tab === "deploy" && state.site === "pokemoa") checkRelay(true);
@@ -731,12 +746,13 @@
     // 개인 재무 탭·바로가기는 실제 로그인(아이디·GitHub 토큰·관리자 키)에서만 보인다. 데모 모드에서는 숨김.
     const authed = signedIn();
     $$('[data-auth-only]').forEach((el) => { el.hidden = !authed; });
-    if (!authed && (state.tab === FINANCE_TAB || state.tab === MEMO_TAB)) {
+    if (!authed && (state.tab === FINANCE_TAB || state.tab === MEMO_TAB || state.tab === TEAMCHAT_TAB)) {
       state.tab = "notice";
       applyTab();
     }
     if (!authed && window.MOA_FINANCE) window.MOA_FINANCE.clear();
     if (!authed && window.MOA_MEMO) window.MOA_MEMO.clear();
+    if (!authed && window.MOA_TEAM_CHAT) window.MOA_TEAM_CHAT.clear();
     renderChecks();
   }
 
@@ -817,6 +833,9 @@
     // 📝 메모장도 사이트와 무관한 운영 도구라 탭 줄에서는 감추고 헤더 버튼(#btn-memo)으로만 연다.
     const memoTab = $('.tab[data-tab="memo"]');
     if (memoTab) memoTab.hidden = true;
+    // 💬 팀 채팅도 마찬가지 — 탭 줄이 아니라 헤더 버튼(#btn-teamchat)으로만 연다(v=112).
+    const teamChatTab = $('.tab[data-tab="team-chat"]');
+    if (teamChatTab) teamChatTab.hidden = true;
   }
 
   /* 그 사이트에서 뜻이 있는 탭인가 — 사이트를 바꿨을 때 남아 있으면 ① 공지·팝업으로 돌린다. */
@@ -844,18 +863,20 @@
     if (state.tab === "policy" && state.site !== "bokjimoa") state.tab = "notice";
     if (state.tab === FINANCE_TAB && !signedIn()) state.tab = "notice";
     if (state.tab === MEMO_TAB && !signedIn()) state.tab = "notice";
+    if (state.tab === TEAMCHAT_TAB && !signedIn()) state.tab = "notice";
     syncTabs();
-    // 💰 개인 재무·🗒️ 메모장 모드는 어느 사이트 화면도 아니다 — 두 사이트 pill 을 모두 해제하고
+    // 💰 개인 재무·🗒️ 메모장·💬 팀 채팅 모드는 어느 사이트 화면도 아니다 — 두 사이트 pill 을 모두 해제하고
     //    헤더의 그 버튼을 눌린 모양(.is-on)으로 남겨 지금 보는 화면을 알린다.
     const financeMode = state.tab === FINANCE_TAB;
     const memoMode = state.tab === MEMO_TAB;
+    const teamChatMode = state.tab === TEAMCHAT_TAB;
     $$(".site-btn").forEach((btn) => {
-      const on = !(financeMode || memoMode) && btn.dataset.site === state.site;
+      const on = !(financeMode || memoMode || teamChatMode) && btn.dataset.site === state.site;
       btn.classList.toggle("is-active", on);
       btn.setAttribute("aria-selected", on ? "true" : "false");
     });
     const siteSwitch = $(".site-switch");
-    if (siteSwitch) siteSwitch.classList.toggle("is-finance", financeMode || memoMode);
+    if (siteSwitch) siteSwitch.classList.toggle("is-finance", financeMode || memoMode || teamChatMode);
     const financeBtn = $("#btn-finance");
     if (financeBtn) {
       financeBtn.classList.toggle("is-on", financeMode);
@@ -865,6 +886,11 @@
     if (memoBtn) {
       memoBtn.classList.toggle("is-on", memoMode);
       memoBtn.setAttribute("aria-pressed", memoMode ? "true" : "false");
+    }
+    const teamChatBtn = $("#btn-teamchat");
+    if (teamChatBtn) {
+      teamChatBtn.classList.toggle("is-on", teamChatMode);
+      teamChatBtn.setAttribute("aria-pressed", teamChatMode ? "true" : "false");
     }
     // 📊 통계는 아래 탭 줄이 아니라 헤더 버튼으로 열리므로(v=78), 그 버튼도 같은 방식으로 눌린 모양을 맞춘다.
     const statsBtn = $("#btn-stats");
@@ -880,7 +906,7 @@
     //  · 💰 개인 재무 : 표 4개가 한눈에 들어오도록
     //  · 📊 통계     : 표·차트가 많아 360px 레일을 비켜 두면 좁다(통계는 사이트 설정을 고치는
     //                  화면이 아니라 미리보기가 쓸모도 없다). 다른 탭(①~⑤)은 지금처럼 레일을 둔다.
-    const wideView = state.tab === FINANCE_TAB || state.tab === MEMO_TAB || state.tab === "stats";
+    const wideView = state.tab === FINANCE_TAB || state.tab === MEMO_TAB || state.tab === TEAMCHAT_TAB || state.tab === "stats";
     const layout = $(".layout");
     if (layout) layout.classList.toggle("is-wide", wideView);
     // ‘미리보기’ 버튼은 헤더(topbar2)에 있어 .layout 안쪽 선택자로는 숨길 수 없다 — body 에도 표시한다.
@@ -901,16 +927,20 @@
     if (saveTop) {
       const onFinance = state.tab === FINANCE_TAB;
       const onMemo = state.tab === MEMO_TAB;
-      saveTop.textContent = onMemo ? "메모 저장" : onFinance ? "저장" : "저장 및 사이트 반영";
-      saveTop.title = onMemo
-        ? "지금 작성 중인 메모를 서버에 저장합니다(펼쳐서 고치는 중이면 그 메모)."
-        : onFinance ? "개인 재무 표를 지금 서버(클라우드)에 저장합니다." : "";
+      const onTeamChat = state.tab === TEAMCHAT_TAB;
+      saveTop.textContent = onTeamChat ? "채팅 보내기" : onMemo ? "메모 저장" : onFinance ? "저장" : "저장 및 사이트 반영";
+      saveTop.title = onTeamChat
+        ? "지금 입력칸의 말을 팀 채팅방에 바로 보냅니다."
+        : onMemo
+          ? "지금 작성 중인 메모를 서버에 저장합니다(펼쳐서 고치는 중이면 그 메모)."
+          : onFinance ? "개인 재무 표를 지금 서버(클라우드)에 저장합니다." : "";
     }
   }
 
   function setTab(tabId) {
     if (tabId === FINANCE_TAB && !signedIn()) tabId = "notice";
     if (tabId === MEMO_TAB && !signedIn()) tabId = "notice";
+    if (tabId === TEAMCHAT_TAB && !signedIn()) tabId = "notice";
     // 👥 가입자·글은 복지모아 자료다(v=94) — 회사복지모아 화면의 탭으로만 연다.
     // 포케모아 화면에서는 탭 자체가 숨어 있어 누를 수 없고, 주소(#people)로 들어와도 열지 않는다.
     if (tabId === "people" && state.site !== "bokjimoa") return;
@@ -920,6 +950,7 @@
     applyTab();
     if (tabId === FINANCE_TAB && window.MOA_FINANCE) window.MOA_FINANCE.enter();
     if (tabId === MEMO_TAB && window.MOA_MEMO) window.MOA_MEMO.enter();
+    if (tabId === TEAMCHAT_TAB && window.MOA_TEAM_CHAT) window.MOA_TEAM_CHAT.enter();
     if (tabId === "inquiry") {
       /* ④ 문의 — 아이디 로그인·관리자 키가 있으면 탭을 열 때 바로 자동 연결한다(2026-12-08).
          종전에는 ‘새로고침’을 눌러야 연결돼, 진입 직후 ‘연결 전’으로 보였다. */
@@ -997,6 +1028,15 @@
         event.preventDefault();
         if (!signedIn()) { gateError("메모장은 로그인한 뒤에 열립니다."); return; }
         setTab(MEMO_TAB);
+      });
+    }
+    // 헤더의 ‘💬 팀 채팅’ 버튼(2026-12-08 v=112) — 부장님·코코·주디가 한 방에서 대화하는 화면을 연다.
+    const teamChatBtn = $("#btn-teamchat");
+    if (teamChatBtn) {
+      teamChatBtn.addEventListener("click", (event) => {
+        event.preventDefault();
+        if (!signedIn()) { gateError("팀 채팅은 로그인한 뒤에 열립니다."); return; }
+        setTab(TEAMCHAT_TAB);
       });
     }
 
@@ -1227,6 +1267,11 @@
       // 📝 메모장의 ‘메모 저장’ 은 사이트 설정이 아니라 지금 쓰는 메모를 서버에 저장한다(v=109).
       if (state.tab === MEMO_TAB) {
         if (window.MOA_MEMO) window.MOA_MEMO.saveNow();
+        return;
+      }
+      // 💬 팀 채팅의 ‘채팅 보내기’ 는 사이트 설정이 아니라 지금 입력칸의 말을 방에 보낸다(v=112).
+      if (state.tab === TEAMCHAT_TAB) {
+        if (window.MOA_TEAM_CHAT) window.MOA_TEAM_CHAT.sendNow();
         return;
       }
       setTab("deploy");

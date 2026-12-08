@@ -5,6 +5,25 @@
 - **주소**: <https://moa-kr.github.io/moa-admin/> (검색엔진 비노출: `noindex, nofollow`)
 - **저장 형식**: [`config/site-config.schema.json`](config/site-config.schema.json) · 설명서 [`SCHEMA.md`](SCHEMA.md)
 
+## 2026-12-08 · v=112 — 💬 팀 채팅 (부장님 · 코코 · 주디 + 외부 AI 에이전트)
+
+코코·주디와 **한 방에서** 지시하고 답을 받는 방을 모아 어드민 안에 두었습니다.
+헤더 오른쪽 **「💬 팀 채팅」** 버튼(또는 `#team-chat` · `#팀채팅` · `?tab=chat`)으로 열리고, 메모장과 같이 **로그인한 운영자에게만** 보입니다.
+
+- **자료 위치**: 공개 정적 파일이 아니라 복지모아 서버 DB(`admin_team_chat_agents` · `admin_team_chat_messages`) —
+  `GET·POST /api/admin/team-chat/agents`, `PATCH·DELETE /api/admin/team-chat/agents/:id`,
+  `GET·POST /api/admin/team-chat/messages`, `DELETE /api/admin/team-chat/messages/:id`(한 줄), `DELETE /api/admin/team-chat/messages?scope=all`(방 비우기),
+  `POST /api/admin/team-chat/invoke`(외부 AI 호출). 메모장과 같은 `requireAdminAuth`(로그인 토큰 또는 `x-sync-key`)를 통과해야 합니다.
+- **기본 참여자**: 🧑‍💼 부장님(`boss`, 사람) · 🥥 코코(`coco`, 실행 담당 피클) · 🐰 주디(`judy`, 메인·컨펌 피클).
+  서버가 처음 한 번만 시드하고(`seed_markers: team-chat-agents-v1`), 지운 에이전트를 재시작이 되살리지 않습니다.
+- **말풍선 타임라인**: 보낸 사람별 이모지·색, 부장님은 오른쪽(파란 바탕)·에이전트는 왼쪽, `@이름` 하이라이트, 시각(오늘/날짜 구분선), 답글 인용, 메시지별 `↪ 답글`·`🗑`.
+- **입력**: 빠른 멘션 칩(`@코코`·`@주디`·`@전체` + 추가 에이전트), 보내는 사람 선택(기본 부장님, API 테스트하려면 코코·주디로 전환), `Enter` 전송 · `Shift+Enter` 줄바꿈.
+- **자동 새로고침**: 10초(끄면 `🔄 새로고침`으로만). 다른 사람이 쓰는 중·입력 중·모달 열림 때는 건너뜁니다.
+- **＋ 에이전트 추가**: 이름·이모지·색·역할 + 연결 방식 — **피클 브리지**(피클 앱에서 직접 답) · **외부 AI API**(provider openai/anthropic/gemini/custom, endpoint, model, API 키) · **웹훅**(주소로 내용만 전송).
+  API 키는 서버에만 저장되고 화면·응답에는 **끝 4자리**만 보입니다. 부장님(사람) 자리는 삭제할 수 없고, 추가한 에이전트를 지워도 지난 대화는 남습니다.
+- **외부 AI 호출**: `@이름` 으로 부르면 서버가 그 API 를 불러 답을 말풍선으로 저장합니다. 키가 없으면 밖으로 나가지 않고 안내만 보입니다.
+- 캐시 버전 `?v=112`(화면·team-chat.css·team-chat.js), `version.json` `v=112`, 서비스 워커 캐시 `moa-admin-shell-v52`.
+
 ## 2026-12-08 · v=109~110 — 📝 메모장 (회사 PC ↔ 주디 작업 지시·메모)
 
 회사 PC에서 노션이 막혀 있어, 작업 지시·메모를 주고받을 곳을 모아 어드민 안에 두었습니다.

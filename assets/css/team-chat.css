@@ -1,0 +1,209 @@
+/* ───────── 헤더 「💬 팀 채팅」 (2026-12-08 v=112) ─────────
+   🗒️ 메모장 옆. 팀 채팅 화면을 보는 동안은 파란 바탕(.is-on)으로 눌린 모양을 남기고,
+   폰 폭에서는 「채팅」으로 줄여 씁니다. */
+.topbar-right .btn-teamchat { gap: 5px; background: rgba(255, 255, 255, .1); color: #fff; border-color: rgba(255, 255, 255, .16); }
+.topbar-right .btn-teamchat:hover { background: rgba(255, 255, 255, .18); }
+.topbar-right .btn-teamchat.is-on { background: #e8eefe; color: #1d4ed8; border-color: #c7d8fd; }
+.topbar-right .btn-teamchat.is-on:hover { background: #dde8fe; color: #1d4ed8; }
+.topbar-right .btn-teamchat .tc-short { display: none; }
+@media (max-width: 620px) {
+  .topbar-right .btn-teamchat .tc-long { display: none; }
+  .topbar-right .btn-teamchat .tc-short { display: inline; }
+}
+
+/* 모아 어드민 — 💬 팀 채팅 (2026-12-08 v=112)
+   모든 선택자는 #tc-root 안으로 한정해 어드민 화면(admin.css)의 카드·입력 스타일과 부딪히지 않게 한다. */
+
+#tc-root {
+  --tc-line: #e3e7ef;
+  --tc-line2: #eef1f7;
+  --tc-muted: #5b6784;
+  --tc-brand: #2c5bf6;
+  --tc-mine: #eef3ff;
+  --tc-mine-line: #c7d8fd;
+  --tc-mono: ui-monospace, "SF Mono", Menlo, Consolas, "Nanum Gothic Coding", monospace;
+  display: block;
+}
+
+/* ───────── 참여자 배지 바 ───────── */
+#tc-root .tc-bar {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
+  background: #fff; border: 1px solid var(--tc-line); border-radius: 14px;
+  padding: 10px 12px; margin-bottom: 12px; box-shadow: 0 1px 3px rgba(16, 31, 60, .05);
+}
+#tc-root .tc-agents { display: flex; flex-wrap: wrap; gap: 6px; flex: 1 1 auto; min-width: 0; }
+#tc-root .tc-agent {
+  display: inline-flex; align-items: center; gap: 6px; max-width: 100%;
+  border: 1px solid var(--tc-line); background: #fbfcff; color: var(--ink);
+  border-radius: 999px; padding: 5px 11px 5px 7px; font: inherit; font-size: 12.5px; font-weight: 700;
+  cursor: pointer; white-space: nowrap;
+}
+#tc-root .tc-agent:hover { background: #f2f6ff; border-color: #cfdcf8; }
+#tc-root .tc-agent.is-user { cursor: default; background: #f7f8fb; }
+#tc-root .tc-agent .tc-dot {
+  width: 20px; height: 20px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center;
+  font-size: 12px; background: #e8eefc; flex: none;
+}
+#tc-root .tc-agent .tc-agent-role {
+  font-weight: 600; font-size: 11px; color: var(--tc-muted);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 190px;
+}
+#tc-root .tc-agent .tc-type {
+  font-size: 10px; font-weight: 800; color: #4b5a7d; background: var(--tc-line2);
+  border-radius: 999px; padding: 2px 6px;
+}
+#tc-root .tc-add { flex: none; }
+
+/* ───────── 타임라인 ───────── */
+#tc-root .tc-warn {
+  background: #fff5d6; border: 1px solid #f3e0a4; color: #7a5200;
+  border-radius: 10px; padding: 9px 12px; font-size: 12.5px; font-weight: 700; margin-bottom: 12px;
+}
+#tc-root .tc-timeline {
+  background: #fff; border: 1px solid var(--tc-line); border-radius: 16px;
+  padding: 14px 14px 6px; min-height: 320px; max-height: min(62vh, 720px); overflow-y: auto;
+  box-shadow: 0 1px 3px rgba(16, 31, 60, .05); margin-bottom: 12px;
+}
+#tc-root .tc-empty {
+  margin: 26px 8px; text-align: center; color: var(--tc-muted); font-size: 13px; line-height: 1.75;
+}
+#tc-root .tc-day {
+  display: flex; align-items: center; gap: 10px; margin: 10px 0 14px;
+  font-size: 11.5px; font-weight: 800; color: #8b96ad;
+}
+#tc-root .tc-day::before, #tc-root .tc-day::after { content: ""; flex: 1; height: 1px; background: var(--tc-line2); }
+
+#tc-root .tc-msg { display: flex; gap: 9px; align-items: flex-start; margin-bottom: 14px; }
+#tc-root .tc-msg.is-mine { flex-direction: row-reverse; }
+#tc-root .tc-avatar {
+  flex: none; width: 34px; height: 34px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
+  font-size: 17px; background: #eef2fb; border: 1px solid #dde5f5; margin-top: 2px;
+}
+#tc-root .tc-wrap { min-width: 0; max-width: min(76%, 720px); display: flex; flex-direction: column; gap: 4px; }
+#tc-root .tc-msg.is-mine .tc-wrap { align-items: flex-end; }
+#tc-root .tc-meta { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px; font-size: 11.5px; color: #8b96ad; }
+#tc-root .tc-name { font-size: 12.5px; font-weight: 800; color: var(--ink); }
+#tc-root .tc-role { font-size: 11px; color: #8b96ad; }
+#tc-root .tc-time { font-size: 11px; color: #98a3ba; }
+#tc-root .tc-via {
+  font-size: 10px; font-weight: 800; color: #4b5a7d; background: var(--tc-line2);
+  border-radius: 999px; padding: 2px 6px;
+}
+#tc-root .tc-bubble {
+  background: #f8fafd; border: 1px solid var(--tc-line2); border-radius: 14px 14px 14px 4px;
+  padding: 10px 13px; font-size: 14px; line-height: 1.7; color: var(--ink);
+  white-space: pre-wrap; word-break: break-word;
+}
+#tc-root .tc-msg.is-mine .tc-bubble {
+  background: var(--tc-mine); border-color: var(--tc-mine-line); border-radius: 14px 14px 4px 14px;
+}
+#tc-root .tc-at {
+  color: #1d4ed8; background: #e5edff; border-radius: 6px; padding: 0 3px; font-weight: 800;
+}
+#tc-root .tc-msg.is-mine .tc-at { color: #1e3fae; background: #dfe8ff; }
+#tc-root .tc-reply-quote {
+  font-size: 11.5px; color: #6b7896; background: #fbfcff; border-left: 3px solid #cfdcf8;
+  border-radius: 6px; padding: 4px 8px; max-width: 100%;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+#tc-root .tc-actions { display: flex; gap: 6px; opacity: .0; transition: opacity .15s ease; }
+#tc-root .tc-msg:hover .tc-actions, #tc-root .tc-msg:focus-within .tc-actions { opacity: 1; }
+#tc-root .tc-actions button {
+  border: 0; background: none; color: #98a3ba; font: inherit; font-size: 11.5px; font-weight: 700;
+  cursor: pointer; padding: 2px 4px; border-radius: 6px;
+}
+#tc-root .tc-actions button:hover { color: #b4232a; background: #fff1f0; }
+#tc-root .tc-actions button[data-tc-reply]:hover { color: #1d4ed8; background: #eef3ff; }
+#tc-root .tc-pending { display: flex; align-items: center; gap: 8px; color: #6b7896; font-size: 12px; font-weight: 700; margin: 0 0 14px 4px; }
+#tc-root .tc-pending .tc-dots { display: inline-flex; gap: 3px; }
+#tc-root .tc-pending .tc-dots i { width: 5px; height: 5px; border-radius: 50%; background: #94a3c4; animation: tc-blink 1.1s infinite; }
+#tc-root .tc-pending .tc-dots i:nth-child(2) { animation-delay: .18s; }
+#tc-root .tc-pending .tc-dots i:nth-child(3) { animation-delay: .36s; }
+@keyframes tc-blink { 0%, 80%, 100% { opacity: .25; } 40% { opacity: 1; } }
+
+/* ───────── 입력 ───────── */
+#tc-root .tc-compose {
+  background: #fff; border: 1px solid var(--tc-line); border-radius: 16px;
+  padding: 12px; box-shadow: 0 1px 3px rgba(16, 31, 60, .05);
+}
+#tc-root .tc-mentions { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 9px; }
+#tc-root .tc-chip {
+  border: 1px solid var(--tc-line); background: #fff; color: var(--tc-muted);
+  border-radius: 999px; padding: 4px 10px; font: inherit; font-size: 12px; font-weight: 700; cursor: pointer;
+}
+#tc-root .tc-chip:hover { background: #f2f6ff; border-color: #cfdcf8; color: #1d4ed8; }
+#tc-root .tc-chip.is-all { background: #fbfcff; }
+#tc-root .tc-compose-row { display: flex; align-items: flex-end; gap: 8px; }
+#tc-root .tc-sender { flex: none; display: flex; flex-direction: column; gap: 4px; font-size: 11px; font-weight: 800; color: var(--tc-muted); }
+#tc-root .tc-sender select {
+  border: 1px solid var(--tc-line); border-radius: 9px; padding: 8px 9px; font: inherit; font-size: 12.5px; font-weight: 700;
+  background: #fff; color: var(--ink); max-width: 132px;
+}
+#tc-root #tc-input {
+  flex: 1 1 auto; min-width: 0; min-height: 54px; max-height: 220px; resize: vertical;
+  border: 1px solid var(--tc-line); border-radius: 12px; padding: 10px 12px;
+  font: inherit; font-size: 14px; line-height: 1.6; color: var(--ink); background: #fcfdff;
+}
+#tc-root #tc-input:focus { outline: none; border-color: #9db4f8; box-shadow: 0 0 0 3px rgba(44, 91, 246, .12); }
+#tc-root #tc-send { flex: none; }
+#tc-root .tc-compose-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 9px; font-size: 11.5px; color: var(--tc-muted); }
+#tc-root .tc-auto { display: inline-flex; align-items: center; gap: 6px; font-weight: 700; cursor: pointer; }
+#tc-root .tc-compose-foot .tc-sync { margin-left: auto; font-weight: 700; }
+#tc-root .tc-sync.is-ok { color: #067a53; }
+#tc-root .tc-sync.is-bad { color: #b4232a; }
+#tc-root .tc-reply-bar {
+  display: flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 700; color: #33406a;
+  background: #f4f7ff; border: 1px solid #e2e9fb; border-radius: 10px; padding: 6px 9px; margin-bottom: 8px;
+}
+#tc-root .tc-reply-bar span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#tc-root .tc-reply-bar button { flex: none; margin-left: auto; }
+#tc-root .tc-hint { font-size: 11px; color: #8b96ad; font-weight: 600; line-height: 1.5; }
+#tc-root .btn-xs { padding: 4px 9px; font-size: 11.5px; border-radius: 8px; }
+#tc-root .tc-clear { color: #b4232a; }
+
+/* ───────── 에이전트 추가/수정 모달 ───────── */
+#tc-root .tc-modal {
+  position: fixed; inset: 0; z-index: 60; display: flex; align-items: center; justify-content: center;
+  background: rgba(16, 31, 60, .42); padding: 16px;
+}
+#tc-root .tc-modal-card {
+  width: min(560px, 100%); max-height: min(90vh, 760px); overflow-y: auto;
+  background: #fff; border-radius: 18px; box-shadow: 0 20px 60px rgba(16, 31, 60, .28);
+}
+#tc-root .tc-modal-head {
+  display: flex; align-items: center; gap: 10px; padding: 15px 18px 10px;
+  border-bottom: 1px solid var(--tc-line2); position: sticky; top: 0; background: #fff; z-index: 1;
+}
+#tc-root .tc-modal-head h3 { flex: 1 1 auto; font-size: 16px; }
+#tc-root .tc-x { border: 0; background: none; font-size: 16px; color: #8b96ad; cursor: pointer; padding: 4px 6px; border-radius: 8px; }
+#tc-root .tc-x:hover { background: var(--tc-line2); color: var(--ink); }
+#tc-root .tc-modal-body { padding: 14px 18px; display: flex; flex-direction: column; gap: 11px; }
+#tc-root .tc-field { display: flex; flex-direction: column; gap: 5px; font-size: 12px; font-weight: 800; color: var(--tc-muted); }
+#tc-root .tc-field em { font-style: normal; font-weight: 600; color: #9aa3b8; font-size: 11px; }
+#tc-root .tc-field input, #tc-root .tc-field select {
+  border: 1px solid var(--tc-line); border-radius: 10px; padding: 9px 11px;
+  font: inherit; font-size: 13.5px; font-weight: 500; color: var(--ink); background: #fff; width: 100%;
+}
+#tc-root .tc-field input[type="color"] { padding: 3px; height: 38px; cursor: pointer; }
+#tc-root .tc-row2 { display: flex; gap: 10px; }
+#tc-root .tc-row2 .tc-field { flex: 1 1 0; min-width: 0; }
+#tc-root .tc-row2 .tc-field-emoji { flex: 0 0 76px; }
+#tc-root .tc-row2 .tc-field-color { flex: 0 0 62px; }
+#tc-root .tc-modal-foot {
+  display: flex; align-items: center; gap: 8px; padding: 12px 18px 16px;
+  border-top: 1px solid var(--tc-line2); position: sticky; bottom: 0; background: #fff;
+}
+#tc-root .tc-spacer { flex: 1 1 auto; }
+
+@media (max-width: 640px) {
+  #tc-root .tc-timeline { padding: 12px 10px 4px; max-height: none; }
+  #tc-root .tc-wrap { max-width: 84%; }
+  #tc-root .tc-bubble { font-size: 13.5px; }
+  #tc-root .tc-compose-row { flex-wrap: wrap; }
+  #tc-root .tc-sender { flex: 1 1 100%; flex-direction: row; align-items: center; gap: 8px; }
+  #tc-root .tc-sender select { max-width: none; flex: 1 1 auto; }
+  #tc-root #tc-input { flex-basis: 100%; order: 3; }
+  #tc-root #tc-send { order: 4; width: 100%; }
+  #tc-root .tc-row2 { flex-wrap: wrap; }
+  #tc-root .tc-agent .tc-agent-role { max-width: 120px; }
+}

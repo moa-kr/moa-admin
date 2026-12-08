@@ -19,6 +19,7 @@
 <link rel="stylesheet" href="assets/css/admin.css?v=107">
 <link rel="stylesheet" href="assets/css/finance.css?v=92">
 <link rel="stylesheet" href="assets/css/memo.css?v=110">
+<link rel="stylesheet" href="assets/css/team-chat.css?v=112">
 </head>
 <body>
 
@@ -90,7 +91,7 @@
       </span>
       <span class="topbar-title">모아 어드민</span>
       <span class="mode-chip" id="mode-chip">데모 모드</span>
-      <span class="build-chip" id="build-chip" title="지금 보고 있는 화면의 빌드 번호입니다. 이 번호가 다르면 새로고침해 주세요.">v=110</span>
+      <span class="build-chip" id="build-chip" title="지금 보고 있는 화면의 빌드 번호입니다. 이 번호가 다르면 새로고침해 주세요.">v=112</span>
     </div>
 
     <div class="site-switch" role="tablist" aria-label="사이트 선택">
@@ -112,6 +113,9 @@
       <!-- 📝 메모장 바로가기 — 회사 PC(노션 차단)에서 작업 지시·메모를 붙여넣는 곳. 로그인한 뒤에만 보입니다.
            블로그(📝)와 헷갈리지 않도록 아이콘은 🗒️, 화면 안 제목은 ‘📝 메모장’으로 둡니다. -->
       <button type="button" class="btn btn-sm btn-ghost btn-memo" id="btn-memo" aria-pressed="false" data-auth-only hidden title="회사 PC ↔ 주디 작업 지시·메모 — 같은 화면의 ‘📝 메모장’을 엽니다"><span aria-hidden="true">🗒️</span> <span class="memo-long">메모장</span><span class="memo-short">메모</span></button>
+      <!-- 💬 팀 채팅 바로가기(2026-12-08 v=112) — 부장님·코코·주디가 한 방에서 대화하고 외부 AI 에이전트를
+           더 붙이는 방. 메모장과 같이 로그인한 뒤에만 보입니다. -->
+      <button type="button" class="btn btn-sm btn-ghost btn-teamchat" id="btn-teamchat" aria-pressed="false" data-auth-only hidden title="부장님·코코·주디 팀 채팅 — 같은 화면의 ‘💬 팀 채팅’을 엽니다"><span aria-hidden="true">💬</span> <span class="tc-long">팀 채팅</span><span class="tc-short">채팅</span></button>
       <!-- 개인 재무 바로가기 — 로그인한 뒤에만 app.js 가 hidden 을 풉니다(데모·비로그인 화면 미노출) -->
       <a class="btn btn-sm btn-finance" id="btn-finance" href="#" role="button" aria-pressed="false" data-auth-only hidden title="개인 자산·현금흐름 표 — 같은 화면의 ‘💰 개인 재무’ 탭을 엽니다"><span aria-hidden="true">💰</span> <span class="fin-long">개인 재무</span><span class="fin-short">재무</span></a>
       <!-- 📊 방문 통계 — 아래 탭 줄에 있던 ‘📊 통계’를 헤더의 「💰 개인 재무」 바로 오른쪽으로 올렸습니다(v=79, 2026-11-29).
@@ -1273,6 +1277,103 @@
         </div>
       </section>
 
+      <!-- 💬 팀 채팅 (2026-12-08 v=112) — 부장님·코코·주디가 한 방에서 지시하고 답하는 방.
+           대화는 공개 정적 화면이 아니라 복지모아 서버 DB(admin_team_chat_agents · admin_team_chat_messages)에만
+           저장되고, 로그인한 운영자만 읽고 쓴다. 아래는 빈 상태에서 시작한다(샘플 대화를 코드에 두지 않는다).
+           team-chat.js 가 서버에서 참여자·대화를 받아 그린다. -->
+      <section class="panel" data-panel="team-chat" hidden>
+        <div class="panel-head">
+          <div class="panel-title-row"><h2>💬 팀 채팅</h2></div>
+          <p>부장님이 지시하면 <b>코코(실행)</b>·<b>주디(메인·컨펌)</b>가 같은 방에 답을 남깁니다. <b>@코코</b>·<b>@주디</b>·<b>@전체</b>로 부르고, 필요하면 <b>＋ 에이전트 추가</b>로 다른 AI(외부 API·웹훅)도 이 방에 들일 수 있습니다. 대화는 <b>로그인한 운영자만</b> 읽고 쓸 수 있는 서버(복지모아 PostgreSQL · <code>admin_team_chat_messages</code>)에만 저장되고, 외부 AI 키도 서버에만 두고 화면에는 끝 4자리만 보입니다.</p>
+        </div>
+
+        <div id="tc-root">
+          <!-- 참여자 배지 바 · 에이전트 추가 -->
+          <div class="tc-bar">
+            <div class="tc-agents" id="tc-agents"></div>
+            <button type="button" class="btn btn-sm btn-ghost tc-add" id="tc-agent-add" title="이름·이모지·역할·연결 방식을 골라 새 에이전트를 방에 더합니다">＋ 에이전트 추가</button>
+          </div>
+
+          <div class="tc-warn" id="tc-warn" hidden></div>
+
+          <!-- 타임라인 — team-chat.js 가 말풍선을 그린다 -->
+          <div class="tc-timeline" id="tc-timeline" aria-live="polite">
+            <p class="tc-empty">로그인하면 팀 채팅을 불러옵니다.</p>
+          </div>
+
+          <!-- 입력 -->
+          <div class="tc-compose">
+            <div class="tc-mentions" id="tc-mentions"></div>
+            <div class="tc-reply-bar" id="tc-reply-bar" hidden></div>
+            <div class="tc-compose-row">
+              <label class="tc-sender"><span>보내는 사람</span>
+                <select id="tc-sender"></select>
+              </label>
+              <textarea id="tc-input" rows="2" placeholder="부장님으로 보내기 — Enter 전송 · Shift+Enter 줄바꿈&#10;예) @코코 팀 채팅 탭 붙였어? 라이브 확인까지 부탁해"></textarea>
+              <button type="button" class="btn btn-sm btn-primary" id="tc-send">보내기</button>
+            </div>
+            <div class="tc-compose-foot">
+              <label class="tc-auto"><input type="checkbox" id="tc-auto" checked> 10초마다 새로고침</label>
+              <button type="button" class="btn btn-xs btn-ghost" id="tc-refresh" title="서버에서 지금 다시 읽습니다(코코·주디의 새 답도 함께)">🔄 새로고침</button>
+              <button type="button" class="btn btn-xs btn-ghost tc-clear" id="tc-clear-room" title="이 방의 대화만 모두 지웁니다(참여자는 그대로)">🧹 방 비우기</button>
+              <span class="tc-sync" id="tc-sync">로그인하면 불러옵니다</span>
+            </div>
+            <p class="tc-hint">💡 코코·주디는 피클 앱에서 이 방에 접속해 직접 답합니다. 외부 AI 에이전트는 @이름으로 부르면 서버가 그 API 를 불러 답을 말풍선으로 저장합니다(키가 없으면 안내만 뜹니다).</p>
+          </div>
+
+          <!-- 에이전트 추가/수정 모달 -->
+          <div class="tc-modal" id="tc-modal" hidden>
+            <div class="tc-modal-card" role="dialog" aria-modal="true" aria-labelledby="tc-modal-title">
+              <div class="tc-modal-head">
+                <h3 id="tc-modal-title">에이전트 추가</h3>
+                <button type="button" class="tc-x" id="tc-modal-close" aria-label="닫기">✕</button>
+              </div>
+              <div class="tc-modal-body">
+                <div class="tc-row2">
+                  <label class="tc-field">이름<input id="tc-f-name" maxlength="40" placeholder="예) 디자이너" autocomplete="off"></label>
+                  <label class="tc-field tc-field-emoji">이모지<input id="tc-f-emoji" maxlength="8" placeholder="🎨" autocomplete="off"></label>
+                  <label class="tc-field tc-field-color">색<input type="color" id="tc-f-color" value="#2c5bf6"></label>
+                </div>
+                <label class="tc-field">역할<input id="tc-f-role" maxlength="200" placeholder="예) 카드 이미지·썸네일 담당" autocomplete="off"></label>
+                <label class="tc-field">연결 방식
+                  <select id="tc-f-type">
+                    <option value="pickle">피클 브리지 — 피클 앱에서 직접 답함</option>
+                    <option value="external_api">외부 AI API — OpenAI · Claude · Gemini</option>
+                    <option value="webhook">웹훅 — 주소로 내용만 보냄</option>
+                  </select>
+                </label>
+                <div id="tc-f-external" hidden>
+                  <div class="tc-row2">
+                    <label class="tc-field">provider
+                      <select id="tc-f-provider">
+                        <option value="">openai (기본)</option>
+                        <option value="openai">openai</option>
+                        <option value="anthropic">anthropic</option>
+                        <option value="gemini">gemini</option>
+                        <option value="custom">custom</option>
+                      </select>
+                    </label>
+                    <label class="tc-field">모델<input id="tc-f-model" maxlength="80" placeholder="gpt-4o-mini" autocomplete="off"></label>
+                  </div>
+                  <label class="tc-field">endpoint <em>(비우면 공식 주소)</em><input id="tc-f-endpoint" maxlength="400" placeholder="https://api.openai.com/v1/chat/completions" autocomplete="off"></label>
+                  <label class="tc-field">API 키<input type="password" id="tc-f-key" maxlength="400" placeholder="sk-…" autocomplete="off"><span class="tc-hint" id="tc-f-key-hint">키는 서버에만 저장되고, 화면·응답에는 끝 4자리만 보입니다.</span></label>
+                </div>
+                <div id="tc-f-webhook" hidden>
+                  <label class="tc-field">웹훅 주소<input id="tc-f-hook" maxlength="400" placeholder="https://…" autocomplete="off"></label>
+                </div>
+                <p class="tc-hint" id="tc-f-notice"></p>
+              </div>
+              <div class="tc-modal-foot">
+                <button type="button" class="btn btn-sm btn-danger" id="tc-f-delete" hidden>삭제</button>
+                <span class="tc-spacer"></span>
+                <button type="button" class="btn btn-sm btn-ghost" id="tc-f-cancel">취소</button>
+                <button type="button" class="btn btn-sm btn-primary" id="tc-f-save">저장</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
       <!-- 💰 개인 재무 — 로그인한 운영자에게만 보인다. 아래 표는 모두 빈 상태에서 시작하고,
            로그인 뒤 서버(GET /api/admin/personal-finance)에서 실제 자료를 받아 그린다.
            공개 저장소 코드에는 어떤 개인 수치도 두지 않는다. -->
@@ -1662,6 +1763,7 @@
 <script src="assets/js/sites.js?v=96"></script>
 <script src="assets/js/finance.js?v=92"></script>
 <script src="assets/js/memo.js?v=110"></script>
+<script src="assets/js/team-chat.js?v=112"></script>
 <script src="assets/js/xlsx.js?v=107"></script>
 <script src="assets/js/app.js?v=111"></script>
 <script src="assets/js/pwa.js?v=92"></script>
