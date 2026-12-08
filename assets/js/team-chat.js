@@ -8,7 +8,8 @@
    - 참여자·에이전트 목록은 기본 접힘 — ‘👥 참여자 N’ 을 눌렀을 때만 펼쳐진다(v=117).
    - 📣 호출 기록(v=117) — pickle-ping 이 남긴 meta.kind==='ping' 메시지는 말풍선 대신
      타임라인 가운데의 한 줄 기록(‘📣 07:45 코코·주디 호출함’)으로 그린다.
-   - 말풍선 위에는 이름과 시간만 — ‘사람 · 지시와 최종 컨펌’ 같은 역할 라벨은 두지 않는다(v=117).
+   - 말풍선 위에는 역할 라벨을 두지 않는다(v=117). 내가 쓴 말(부장님)은 카톡처럼 이름 없이 시간만,
+     코코·주디 말에는 이름과 시간을 보여 준다(v=119).
    - 본문에 @코코 · @주디 · @전체 처럼 쓰면 멘션이 자동으로 붙는다(서버도 같은 규칙으로 다시 확인한다).
    - 외부 AI API 에이전트를 @이름 으로 부르면 서버가 그 API 를 불러 답을 말풍선으로 저장한다.
      키가 없으면 아무 것도 보내지 않고 ‘키를 넣으면 답한다’는 안내만 뜬다.
@@ -648,7 +649,7 @@
       <div class="tc-avatar" style="background:${esc(color)}22" aria-hidden="true">${esc(message.senderEmoji || "💬")}</div>
       <div class="tc-wrap">
         <div class="tc-meta">
-          <b class="tc-name">${esc(message.senderName)}</b>
+          ${mine ? "" : `<b class="tc-name">${esc(message.senderName)}</b>`}
           <span class="tc-time" title="${esc(message.createdAt || "")}">${esc(fmtTime(message.createdAt))}</span>
           ${via}
         </div>
