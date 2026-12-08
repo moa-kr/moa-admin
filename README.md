@@ -5,7 +5,7 @@
 - **주소**: <https://moa-kr.github.io/moa-admin/> (검색엔진 비노출: `noindex, nofollow`)
 - **저장 형식**: [`config/site-config.schema.json`](config/site-config.schema.json) · 설명서 [`SCHEMA.md`](SCHEMA.md)
 
-## 2026-12-08 · v=112 — 💬 팀 채팅 (부장님 · 코코 · 주디 + 외부 AI 에이전트)
+## 2026-12-08 · v=112~113 — 💬 팀 채팅 (부장님 · 코코 · 주디 + 외부 AI 에이전트)
 
 코코·주디와 **한 방에서** 지시하고 답을 받는 방을 모아 어드민 안에 두었습니다.
 헤더 오른쪽 **「💬 팀 채팅」** 버튼(또는 `#team-chat` · `#팀채팅` · `?tab=chat`)으로 열리고, 메모장과 같이 **로그인한 운영자에게만** 보입니다.
@@ -22,7 +22,7 @@
 - **＋ 에이전트 추가**: 이름·이모지·색·역할 + 연결 방식 — **피클 브리지**(피클 앱에서 직접 답) · **외부 AI API**(provider openai/anthropic/gemini/custom, endpoint, model, API 키) · **웹훅**(주소로 내용만 전송).
   API 키는 서버에만 저장되고 화면·응답에는 **끝 4자리**만 보입니다. 부장님(사람) 자리는 삭제할 수 없고, 추가한 에이전트를 지워도 지난 대화는 남습니다.
 - **외부 AI 호출**: `@이름` 으로 부르면 서버가 그 API 를 불러 답을 말풍선으로 저장합니다. 키가 없으면 밖으로 나가지 않고 안내만 보입니다.
-- 캐시 버전 `?v=112`(화면·team-chat.css·team-chat.js), `version.json` `v=112`, 서비스 워커 캐시 `moa-admin-shell-v52`.
+- 캐시 버전 `?v=113`(화면·app.js·team-chat.css·team-chat.js), `version.json` `v=113`, 서비스 워커 캐시 `moa-admin-shell-v53`.
 
 ## 2026-12-08 · v=109~110 — 📝 메모장 (회사 PC ↔ 주디 작업 지시·메모)
 

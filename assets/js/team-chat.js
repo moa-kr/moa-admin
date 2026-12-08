@@ -462,7 +462,11 @@
     const chips = $("#tc-mentions");
     if (chips) chips.innerHTML = mentionChipsHtml();
     const select = $("#tc-sender");
-    if (select) select.innerHTML = senderOptionsHtml();
+    if (select) {
+      select.innerHTML = senderOptionsHtml();
+      // 브라우저가 새로고침 뒤 select 값을 예전 값으로 되살릴 때가 있다 — 지금 보내는 사람(state.sender)으로 맞춘다.
+      select.value = state.sender;
+    }
     renderTimeline();
     scrollBottom(!opts.keepScroll);
   }
