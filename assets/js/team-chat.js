@@ -671,7 +671,7 @@
   function callRecordHtml(message) {
     const text = String(message.content || "").replace(/^📣\s*/, "");
     const where = message.meta && message.meta.source === "memo" ? "메모장" : "";
-    return `<div class="tc-call" data-tc-msg="${esc(message.id)}" title="${esc(message.meta && message.meta.by ? message.meta.by + "님이 호출" : "호출 기록")} · ${esc(message.createdAt || "")}">
+    return `<div class="tc-call" data-tc-msg="${esc(message.id)}" title="${esc(message.meta && message.meta.by ? message.meta.by + " 호출" : "호출 기록")} · ${esc(message.createdAt || "")}">
       <span class="tc-call-emoji" aria-hidden="true">📣</span>
       <b class="tc-call-time">${esc(fmtTime(message.createdAt))}</b>
       <span class="tc-call-text">${esc(text)}</span>

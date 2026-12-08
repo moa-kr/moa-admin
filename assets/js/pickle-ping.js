@@ -1,4 +1,4 @@
-/* 모아 어드민 — 📣 코코·주디 호출 (2026-12-08 v=114 · 한 줄 배치 2026-12-09 v=117)
+/* 모아 어드민 — 📣 코코·주디 호출 (2026-12-08 v=114 · 한 줄 배치 2026-12-09 v=117~118)
    💬 팀 채팅과 📝 메모장 양쪽 상단에 같은 호출 바를 그린다.
 
    - 누르면 복지모아 서버(/api/admin/pickle-ping, admin_pickle_pings 표)에 대상별 신호를 남긴다.
@@ -6,6 +6,7 @@
      (POST /api/admin/pickle-ping/ack). 한쪽이 확인해도 다른 쪽 ‘대기’ 배지는 그대로 남는다.
    - 배지는 서버가 돌려준 상태를 그대로 보여 준다. 좁은 화면에서도 한 줄에 들어가게
      ‘호출 중’ / ‘확인됨’ 과 이모지만 남기고, 지난 시간·부른 화면은 title 로 넘긴다(v=117).
+     바에는 따로 제목을 두지 않는다 — 첫 버튼이 ‘📣 코코·주디 호출’ 이라 중복이었다(v=118).
    - 부르면 같은 순간 대화방에도 기록 한 줄을 남긴다 — POST /api/admin/team-chat/messages
      (senderId 'boss', meta.kind 'ping'). 팀 채팅은 이를 말풍선 대신 가운데 한 줄로 그린다(v=117).
    - 20초마다 조용히 다시 읽어, 코코·주디가 각자 확인하면 새로고침 없이 ‘확인됨’으로 바뀐다.
@@ -206,8 +207,13 @@
     const where = source === "memo" ? "메모장" : source === "team-chat" ? "팀 채팅" : "팀 채팅·메모장";
     const badges = TARGETS.map((target) => badgeHtml(pingOf(target.id))).join("");
     const status = state.loaded ? badges : `<span class="pp-badge is-idle">불러오는 중…</span>`;
-    return `<span class="pp-title" title="${esc(where)}에서 부르기">📣 <span class="pp-title-long">코코·주디 호출</span><span class="pp-title-short">호출</span></span>
-      <span class="pp-actions">
+    /* 제목은 두지 않는다(v=118) — 첫 버튼이 이미 ‘📣 코코·주디 호출’ 이라 같은 말이 두 번 나왔다.
+       부른 화면(팀 채팅/메모장)은 바 전체 title 로만 알려 준다. */
+    if (container.getAttribute("data-pp-where") !== where) {
+      container.setAttribute("data-pp-where", where);
+      container.title = `${where}에서 코코·주디 부르기`;
+    }
+    return `<span class="pp-actions">
         <button type="button" class="btn btn-xs btn-primary pp-call" data-pp-call="all" title="코코와 주디에게 각각 호출 신호를 보냅니다"><span class="pp-btn-long">📣 코코·주디 호출</span><span class="pp-btn-short">📣 둘 다</span></button>
         <button type="button" class="btn btn-xs btn-ghost" data-pp-call="coco" title="코코에게만 호출 신호를 보냅니다">🥥<span class="pp-btn-long"> 코코만</span></button>
         <button type="button" class="btn btn-xs btn-ghost" data-pp-call="judy" title="주디에게만 호출 신호를 보냅니다">🐰<span class="pp-btn-long"> 주디만</span></button>

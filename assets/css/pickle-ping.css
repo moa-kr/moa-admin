@@ -18,12 +18,6 @@
 }
 [data-pp-bar]::-webkit-scrollbar { height: 0; }
 
-[data-pp-bar] .pp-title {
-  flex: none; font-size: 12.5px; font-weight: 800; color: #1b1d23; white-space: nowrap;
-  padding-right: 2px;
-}
-[data-pp-bar] .pp-title-short { display: none; }
-
 [data-pp-bar] .pp-actions { display: flex; align-items: center; gap: 4px; flex: none; }
 /* admin.css 에는 btn-xs 가 없다 — 이 바 안에서만 한 줄에 들어가는 크기로 눌러 준다. */
 [data-pp-bar] .pp-actions .btn { white-space: nowrap; padding: 5px 9px; font-size: 11.5px; font-weight: 700; border-radius: 9px; }
@@ -61,12 +55,15 @@
 
 [data-pp-bar] .pp-error { flex: none; margin: 0; color: #b4232a; font-size: 11.5px; font-weight: 700; white-space: nowrap; }
 
-/* 폰 — 제목·버튼은 짧게, 배지의 지난 시간은 title 로. 그래도 한 줄이 넘치면 그 줄만 밀린다. */
+/* 폰 — 버튼은 짧게, 배지의 지난 시간은 title 로. 그래도 한 줄이 넘치면 그 줄만 밀린다. */
 @media (max-width: 720px) {
   [data-pp-bar] { padding: 7px 9px; gap: 5px; }
-  [data-pp-bar] .pp-title-long, [data-pp-bar] .pp-btn-long { display: none; }
-  [data-pp-bar] .pp-title-short, [data-pp-bar] .pp-btn-short { display: inline; }
-  [data-pp-bar] .pp-title { font-size: 12px; }
+  [data-pp-bar] .pp-btn-long { display: none; }
+  [data-pp-bar] .pp-btn-short { display: inline; }
   [data-pp-bar] .pp-badge { padding: 3px 7px; font-size: 11px; }
   [data-pp-bar] .pp-sub { display: none; }
+}
+/* 아주 좁은 폰 — 이미 확인된 배지는 접어 두고 ‘호출 중’ 만 남긴다(확인 시각은 title). */
+@media (max-width: 480px) {
+  [data-pp-bar] .pp-badge.is-done { display: none; }
 }

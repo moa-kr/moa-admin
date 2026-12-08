@@ -16,6 +16,7 @@
 5. **보내는 사람 선택 제거 · 역할 라벨 제거** — 보내는 사람은 언제나 `부장님`(boss) 이고 선택 드롭다운은 없앴습니다. 말풍선 위에는 **이름과 시간만** — `사람 · 지시와 최종 컨펌` 같은 긴 라벨은 그리지 않습니다(참여자 목록의 역할도 title 로만).
 
 - 캐시 버전 `?v=117`(화면·memo.css·memo.js·team-chat.css·team-chat.js·pickle-ping.css·pickle-ping.js·app.js), `version.json` `v=117`, 서비스 워커 캐시 `moa-admin-shell-v57`.
+- **v=118 정리**(라이브 검수 반영): 호출 바의 제목(`📣 코코·주디 호출`)이 첫 버튼과 같은 말이라 지웠습니다(버튼만 남김, 부른 화면은 바 title 로). 390px 폰에서는 이미 끝난 `확인됨` 배지를 접어 `호출 중` 만 남깁니다(확인 시각은 title). 호출 기록의 설명도 `부장님님이 호출` → `부장님 호출` 로 고쳤습니다. 캐시 `?v=118`(화면·team-chat.js·pickle-ping.css·pickle-ping.js) · `version.json` `v=118` · 서비스 워커 `moa-admin-shell-v58`.
 
 ## 2026-12-09 · v=116 — 🖼 팀 채팅 사진·동영상 첨부
 
