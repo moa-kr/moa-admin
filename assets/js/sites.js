@@ -314,7 +314,7 @@
     { id: "hero", tab: "home", label: "첫 화면 소개", titleKey: "heroTitle", copyKeys: ["heroTag", "heroTitle", "heroDescription", "heroPrice1Label", "heroPrice2Label", "heroPrice3Label", "ctaLabel", "ctaLabel2"], note: "히어로 제목·설명·가격 박스·버튼 문구를 여기서 고칩니다." },
     /* v=95 — 사이트에 실제로 있는 GS25 팜사이즈 원더 피규어 섹션. 문구가 data-copy 없이 마크업에 있어 편집 키는 없고, 노출 스위치만 씁니다. */
     { id: "figure", tab: "home", label: "GS25 팜사이즈 원더 피규어 소개", copyKeys: [], note: "GS25 팜사이즈 원더 피규어 소개 카드입니다. 문구는 이미지·버튼과 함께 마크업에 있어 여기서는 노출만 켜고 끕니다." },
-    { id: "pricing", tab: "home", label: "70,000원에 살 수 있는 곳, 채널별 조건까지", copyKeys: ["pricingEyebrow", "pricingDesc", "pricingLink", "pricingSource"] },
+    { id: "pricing", tab: "home", label: "30th 살 수 있는 곳, 채널별 조건까지", copyKeys: ["pricingEyebrow", "pricingDesc", "pricingLink", "pricingSource"] },
     { id: "boxes", tab: "home", label: "30th 말고 다른 박스, 정가로 사는 곳", copyKeys: ["boxesEyebrow", "boxesDesc", "boxesLink", "boxesSource"] },
     { id: "offline", tab: "home", label: "이마트·롯데마트·홈플러스·토이저러스·아트박스·자판기·카드샵에서 정가로 사는 곳", copyKeys: ["offlineEyebrow", "offlineDesc", "offlineLink", "offlineArtName", "offlineArtSub", "offlineShopName", "offlineShopSub", "offlineVendingName", "offlineVendingSub", "offlineMartName", "offlineMartSub"] },
     { id: "issues", tab: "schedule", label: "카드 뉴스·소식", titleKey: "issuesTitle", copyKeys: ["issuesEyebrow", "issuesTitle", "issuesDesc", "issuesLink"] },

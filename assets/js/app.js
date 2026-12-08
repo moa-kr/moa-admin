@@ -710,6 +710,7 @@
     }
     // 마지막으로 보던 탭이 ‘📊 통계’·‘👥 가입자·글’이면 바로 자료를 불러온다(빈 화면으로 열리지 않도록).
     if (state.tab === "stats") { loadStats(); loadSocialStats(); loadSocialLive(); }
+    if (state.tab === "inquiry" && (state.session.mode === "idpw" || state.session.key)) loadInquiries();
     if (state.tab === "people" && state.site === "bokjimoa") loadPeople();
   }
 
@@ -919,7 +920,13 @@
     applyTab();
     if (tabId === FINANCE_TAB && window.MOA_FINANCE) window.MOA_FINANCE.enter();
     if (tabId === MEMO_TAB && window.MOA_MEMO) window.MOA_MEMO.enter();
-    if (tabId === "inquiry") renderInquiries();
+    if (tabId === "inquiry") {
+      /* ④ 문의 — 아이디 로그인·관리자 키가 있으면 탭을 열 때 바로 자동 연결한다(2026-12-08).
+         종전에는 ‘새로고침’을 눌러야 연결돼, 진입 직후 ‘연결 전’으로 보였다. */
+      const session = state.session || {};
+      if (!state.inquiries.loading && (session.mode === "idpw" || session.key)) loadInquiries();
+      else renderInquiries();
+    }
     if (tabId === "policy") loadWritePolicy();
     if (tabId === "stats") { loadStats(); loadSocialStats(); loadSocialLive(); }
     if (tabId === "people") loadPeople();
@@ -2758,6 +2765,9 @@
       $("#inquiry-conn").className = "status-pill";
       return;
     }
+    /* 불러오는 동안에도 ‘연결 전’으로 보이지 않게 상태를 먼저 알린다(2026-12-08). */
+    const connPill = $("#inquiry-conn");
+    if (connPill) { connPill.textContent = "연결 확인 중"; connPill.className = "status-pill wait"; }
     const status = $("#inquiry-status").value;
     state.inquiries.loading = true;
     info.textContent = "불러오는 중…";
