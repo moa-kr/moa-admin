@@ -1,10 +1,14 @@
-/* 모아 어드민 — 💬 팀 채팅 (2026-12-08 v=112 · 첨부 2026-12-09 v=115)
+/* 모아 어드민 — 💬 팀 채팅 (2026-12-08 v=112 · 첨부 v=115 · UI 개선 2026-12-09 v=117)
    부장님·코코·주디가 한 방에서 지시하고 답하는 화면. 나중에 다른 AI 에이전트(외부 API·웹훅)를
    더 붙일 수 있다.
 
    - 자료는 공개 정적 파일이 아니라 복지모아 서버(/api/admin/team-chat/*, admin_team_chat_* 표)에만 있고,
      로그인 토큰(또는 관리자 키)이 있어야 읽고 쓸 수 있다. app.js 가 넘겨준 요청 함수(request)를 쓴다.
-   - 보내는 사람은 기본 ‘부장님’. 코코·주디로 바꿔 API 테스트도 할 수 있다.
+   - 보내는 사람은 언제나 부장님(boss). 사람이 쓰는 화면이라 고르는 칸을 두지 않는다(v=117).
+   - 참여자·에이전트 목록은 기본 접힘 — ‘👥 참여자 N’ 을 눌렀을 때만 펼쳐진다(v=117).
+   - 📣 호출 기록(v=117) — pickle-ping 이 남긴 meta.kind==='ping' 메시지는 말풍선 대신
+     타임라인 가운데의 한 줄 기록(‘📣 07:45 코코·주디 호출함’)으로 그린다.
+   - 말풍선 위에는 이름과 시간만 — ‘사람 · 지시와 최종 컨펌’ 같은 역할 라벨은 두지 않는다(v=117).
    - 본문에 @코코 · @주디 · @전체 처럼 쓰면 멘션이 자동으로 붙는다(서버도 같은 규칙으로 다시 확인한다).
    - 외부 AI API 에이전트를 @이름 으로 부르면 서버가 그 API 를 불러 답을 말풍선으로 저장한다.
      키가 없으면 아무 것도 보내지 않고 ‘키를 넣으면 답한다’는 안내만 뜬다.
@@ -19,7 +23,8 @@
   const POLL_MS = 10000;
   const STALE_MS = 15000;
   const MENTION_ALL = "all";
-  const TYPE_LABEL = { user: "사람", pickle: "피클", external_api: "외부 AI", webhook: "웹훅" };
+  /* 보내는 사람은 부장님(boss) 고정 — 서버도 senderId 가 없으면 boss 로 저장한다. */
+  const SENDER_ID = "boss";
   /* 첨부 한도 — 서버(lib/admin-team-chat-attachments.js)와 같은 값. 여기서 먼저 막아
      큰 파일을 올렸다가 기다릴 필요 없이 바로 알려 준다. */
   const ATTACH_MAX = 5;
@@ -43,7 +48,8 @@
     byId: {},
     messages: [],
     total: 0,
-    sender: "boss",
+    sender: SENDER_ID,
+    membersOpen: false,
     replyTo: null,
     auto: true,
     lastSync: "",
@@ -363,8 +369,7 @@
     state.total = Number(data.total) || state.messages.length;
     state.loaded = true;
     state.lastSync = data.serverTime || new Date().toISOString();
-    // 보내는 사람이 사라졌으면 부장님으로 되돌린다.
-    if (!state.byId[state.sender]) state.sender = (state.byId.boss ? "boss" : (state.agents[0] || {}).id) || "boss";
+    state.sender = SENDER_ID;
     setSync(`서버와 연결됨 · ${fmtShort(state.lastSync)}`, "ok");
     renderAll({ keepScroll: Boolean(opts.keepScroll) });
   }
@@ -569,16 +574,27 @@
   }
 
   /* ───────── 그리기 ───────── */
+  /* 참여자 배지 — 접힌 패널 안에서도 한 줄에 들어가도록 이모지·이름만. 역할은 title 로만 알려 준다. */
   function agentBadgesHtml() {
     return state.agents.map((agent) => {
-      const typeLabel = TYPE_LABEL[agent.type] || "";
-      const role = agent.role ? `<span class="tc-agent-role">${esc(agent.role)}</span>` : "";
-      return `<button type="button" class="tc-agent${agent.type === "user" ? " is-user" : ""}" data-tc-agent="${esc(agent.id)}" title="${esc(agent.name)}${agent.role ? " · " + esc(agent.role) : ""}">`
+      const hint = `${agent.name}${agent.role ? " · " + agent.role : ""}`;
+      return `<button type="button" class="tc-agent${agent.type === "user" ? " is-user" : ""}" data-tc-agent="${esc(agent.id)}" title="${esc(hint)}">`
         + `<span class="tc-dot" style="background:${esc(agent.color || "#e8eefc")}22">${esc(agent.emoji)}</span>`
-        + `<span>${esc(agent.name)}</span>${role}`
-        + (typeLabel ? `<span class="tc-type">${esc(typeLabel)}</span>` : "")
+        + `<span>${esc(agent.name)}</span>`
         + `</button>`;
     }).join("");
+  }
+
+  /* 참여자 패널 접기/펴기 — 기본은 접힘(v=117). */
+  function renderMembers() {
+    const box = $("#tc-members");
+    const toggle = $("#tc-members-toggle");
+    const panel = $("#tc-members-panel");
+    const count = $("#tc-members-count");
+    if (count) count.textContent = String(state.agents.length || 0);
+    if (toggle) toggle.setAttribute("aria-expanded", state.membersOpen ? "true" : "false");
+    if (panel) panel.hidden = !state.membersOpen;
+    if (box) box.classList.toggle("is-open", state.membersOpen);
   }
 
   function mentionChipsHtml() {
@@ -587,13 +603,6 @@
       .map((agent) => `<button type="button" class="tc-chip" data-tc-mention="${esc(agent.name)}">@${esc(agent.name)}</button>`);
     chips.push(`<button type="button" class="tc-chip is-all" data-tc-mention="전체">@전체</button>`);
     return chips.join("");
-  }
-
-  function senderOptionsHtml() {
-    return state.agents.map((agent) => {
-      const label = `${agent.emoji} ${agent.name}`;
-      return `<option value="${esc(agent.id)}"${agent.id === state.sender ? " selected" : ""}>${esc(label)}</option>`;
-    }).join("");
   }
 
   function highlightMentions(text) {
@@ -640,7 +649,6 @@
       <div class="tc-wrap">
         <div class="tc-meta">
           <b class="tc-name">${esc(message.senderName)}</b>
-          ${agent && agent.role ? `<span class="tc-role">${esc(agent.role)}</span>` : ""}
           <span class="tc-time" title="${esc(message.createdAt || "")}">${esc(fmtTime(message.createdAt))}</span>
           ${via}
         </div>
@@ -653,6 +661,22 @@
         </div>
       </div>
     </article>`;
+  }
+
+  /* 📣 호출 기록 — pickle-ping 이 POST /messages 로 남긴 meta.kind==='ping' 메시지.
+     말풍선이 아니라 타임라인 가운데 한 줄로 그려, 대화와 호출 기록이 섞이지 않게 한다. */
+  function isCallRecord(message) {
+    return Boolean(message && message.meta && message.meta.kind === "ping");
+  }
+  function callRecordHtml(message) {
+    const text = String(message.content || "").replace(/^📣\s*/, "");
+    const where = message.meta && message.meta.source === "memo" ? "메모장" : "";
+    return `<div class="tc-call" data-tc-msg="${esc(message.id)}" title="${esc(message.meta && message.meta.by ? message.meta.by + "님이 호출" : "호출 기록")} · ${esc(message.createdAt || "")}">
+      <span class="tc-call-emoji" aria-hidden="true">📣</span>
+      <b class="tc-call-time">${esc(fmtTime(message.createdAt))}</b>
+      <span class="tc-call-text">${esc(text)}</span>
+      ${where ? `<span class="tc-call-where">${esc(where)}</span>` : ""}
+    </div>`;
   }
 
   function renderTimeline() {
@@ -674,6 +698,7 @@
         html += `<div class="tc-day"><span>${esc(dayLabel(key))}</span></div>`;
         lastDay = key;
       }
+      if (isCallRecord(message)) { html += callRecordHtml(message); return; }
       html += messageHtml(message);
     });
     state.pending.forEach((row) => {
@@ -697,12 +722,7 @@
     if (bar) bar.innerHTML = agentBadgesHtml();
     const chips = $("#tc-mentions");
     if (chips) chips.innerHTML = mentionChipsHtml();
-    const select = $("#tc-sender");
-    if (select) {
-      select.innerHTML = senderOptionsHtml();
-      // 브라우저가 새로고침 뒤 select 값을 예전 값으로 되살릴 때가 있다 — 지금 보내는 사람(state.sender)으로 맞춘다.
-      select.value = state.sender;
-    }
+    renderMembers();
     renderTimeline();
     scrollBottom(!opts.keepScroll);
   }
@@ -733,6 +753,11 @@
     r.__tcBound = true;
 
     r.addEventListener("click", (event) => {
+      if (event.target.closest("#tc-members-toggle")) {
+        state.membersOpen = !state.membersOpen;
+        renderMembers();
+        return;
+      }
       const agentBadge = event.target.closest("[data-tc-agent]");
       if (agentBadge) {
         const agent = agentOf(agentBadge.dataset.tcAgent);
@@ -782,7 +807,6 @@
         toast(state.auto ? "10초마다 새로고침합니다." : "자동 새로고침을 껐습니다 — 🔄 로 직접 받으세요.");
         return;
       }
-      if (el.id === "tc-sender") { state.sender = el.value || "boss"; return; }
       if (el.id === "tc-file") { addFiles(el.files); el.value = ""; return; }
       if (el.id === "tc-f-type") { syncModalFields(); return; }
     });
@@ -891,6 +915,8 @@
       state.replyTo = null;
       state.lastSync = "";
       state.error = "";
+      state.membersOpen = false;
+      state.sender = SENDER_ID;
       closeModal();
       closeLightbox();
       clearDrafts();
@@ -909,7 +935,12 @@
       toast("보낼 내용을 적거나 사진·동영상을 붙여 주세요.");
       return false;
     },
+    /* 📣 호출 기록(pickle-ping)이 방에 남은 뒤 — 열려 있는 타임라인을 조용히 다시 읽는다(v=117). */
+    refresh() {
+      if (!request || destroyed) return;
+      load({ silent: true, keepScroll: true });
+    },
     isLoaded() { return state.loaded; },
-    _debug: { state, load, send, openModal, saveAgent, addFiles, removeDraft, uploadDraft }
+    _debug: { state, load, send, openModal, saveAgent, addFiles, removeDraft, uploadDraft, renderMembers }
   };
 })();

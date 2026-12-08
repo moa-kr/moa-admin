@@ -18,9 +18,9 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2032%2032'%3E%3Crect%20width='32'%20height='32'%20rx='9'%20fill='%231E293B'/%3E%3Crect%20x='7.0'%20y='7.0'%20width='7.5'%20height='7.5'%20rx='2.2'%20fill='%23FFFFFF'/%3E%3Crect%20x='17.5'%20y='7.0'%20width='7.5'%20height='7.5'%20rx='2.2'%20fill='%23FFFFFF'%20opacity='.55'/%3E%3Crect%20x='7.0'%20y='17.5'%20width='7.5'%20height='7.5'%20rx='2.2'%20fill='%23FFFFFF'%20opacity='.55'/%3E%3Cpath%20d='M18.35%2021.45L20.55%2023.62L24.55%2018.95'%20fill='none'%20stroke='%23FFFFFF'%20stroke-width='1.62'%20stroke-linecap='round'%20stroke-linejoin='round'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="assets/css/admin.css?v=107">
 <link rel="stylesheet" href="assets/css/finance.css?v=92">
-<link rel="stylesheet" href="assets/css/memo.css?v=110">
-<link rel="stylesheet" href="assets/css/team-chat.css?v=116">
-<link rel="stylesheet" href="assets/css/pickle-ping.css?v=114">
+<link rel="stylesheet" href="assets/css/memo.css?v=117">
+<link rel="stylesheet" href="assets/css/team-chat.css?v=117">
+<link rel="stylesheet" href="assets/css/pickle-ping.css?v=117">
 </head>
 <body>
 
@@ -92,7 +92,7 @@
       </span>
       <span class="topbar-title">모아 어드민</span>
       <span class="mode-chip" id="mode-chip">데모 모드</span>
-      <span class="build-chip" id="build-chip" title="지금 보고 있는 화면의 빌드 번호입니다. 이 번호가 다르면 새로고침해 주세요.">v=116</span>
+      <span class="build-chip" id="build-chip" title="지금 보고 있는 화면의 빌드 번호입니다. 이 번호가 다르면 새로고침해 주세요.">v=117</span>
     </div>
 
     <div class="site-switch" role="tablist" aria-label="사이트 선택">
@@ -1296,10 +1296,18 @@
                한쪽이 확인해도 다른 쪽 신호는 그대로 남는다. -->
           <div class="pp-bar" data-pp-bar data-pp-source="team-chat"></div>
 
-          <!-- 참여자 배지 바 · 에이전트 추가 -->
-          <div class="tc-bar">
-            <div class="tc-agents" id="tc-agents"></div>
-            <button type="button" class="btn btn-sm btn-ghost tc-add" id="tc-agent-add" title="이름·이모지·역할·연결 방식을 골라 새 에이전트를 방에 더합니다">＋ 에이전트 추가</button>
+          <!-- 참여자 패널 (2026-12-09 v=117) — 기본은 접힘. ‘👥 참여자 N’ 을 누를 때만 목록·에이전트 추가가 보인다.
+               대화가 화면의 주인공이 되도록 목록은 한 줄 토글 뒤에 둔다. -->
+          <div class="tc-members" id="tc-members">
+            <button type="button" class="tc-members-toggle" id="tc-members-toggle" aria-expanded="false" aria-controls="tc-members-panel" title="참여자·에이전트 목록을 펼치거나 접습니다">
+              <span class="tc-members-face" aria-hidden="true">👥</span>
+              <span class="tc-members-label">참여자 <b id="tc-members-count">0</b></span>
+              <span class="tc-members-caret" aria-hidden="true">▾</span>
+            </button>
+            <div class="tc-members-panel" id="tc-members-panel" hidden>
+              <div class="tc-agents" id="tc-agents"></div>
+              <button type="button" class="btn btn-sm btn-ghost tc-add" id="tc-agent-add" title="이름·이모지·역할·연결 방식을 골라 새 에이전트를 방에 더합니다">＋ 에이전트 추가</button>
+            </div>
           </div>
 
           <div class="tc-warn" id="tc-warn" hidden></div>
@@ -1315,10 +1323,8 @@
             <div class="tc-reply-bar" id="tc-reply-bar" hidden></div>
             <!-- 📎 붙일 파일 미리보기 (2026-12-09 v=115) — 고르는 즉시 올리고, 올라간 뒤 보내기와 함께 붙는다. -->
             <div class="tc-drafts" id="tc-drafts" hidden></div>
+            <!-- 보내는 사람은 부장님(boss) 고정 (2026-12-09 v=117) — 사람이 쓰는 화면이라 고르는 칸을 두지 않는다. -->
             <div class="tc-compose-row">
-              <label class="tc-sender"><span>보내는 사람</span>
-                <select id="tc-sender"></select>
-              </label>
               <textarea id="tc-input" rows="2" placeholder="부장님으로 보내기 — Enter 전송 · Shift+Enter 줄바꿈&#10;예) @코코 팀 채팅 탭 붙였어? 라이브 확인까지 부탁해"></textarea>
               <button type="button" class="btn btn-sm btn-ghost tc-attach-btn" id="tc-attach" title="사진·동영상 붙이기 — 고르거나, 끌어다 놓거나, 캡처를 Ctrl+V 로 붙여넣으세요">📎<span class="tc-attach-long"> 첨부</span></button>
               <input type="file" id="tc-file" accept="image/png,image/jpeg,image/webp,image/gif,video/mp4,video/webm,video/quicktime" multiple hidden>
@@ -1786,11 +1792,11 @@
 
 <script src="assets/js/sites.js?v=96"></script>
 <script src="assets/js/finance.js?v=92"></script>
-<script src="assets/js/memo.js?v=110"></script>
-<script src="assets/js/team-chat.js?v=116"></script>
-<script src="assets/js/pickle-ping.js?v=114"></script>
+<script src="assets/js/memo.js?v=117"></script>
+<script src="assets/js/team-chat.js?v=117"></script>
+<script src="assets/js/pickle-ping.js?v=117"></script>
 <script src="assets/js/xlsx.js?v=107"></script>
-<script src="assets/js/app.js?v=116"></script>
+<script src="assets/js/app.js?v=117"></script>
 <script src="assets/js/pwa.js?v=92"></script>
 </body>
 </html>

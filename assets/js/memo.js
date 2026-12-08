@@ -1,4 +1,4 @@
-/* 모아 어드민 — 📝 메모장 (2026-12-08 v=109)
+/* 모아 어드민 — 📝 메모장 (2026-12-08 v=109 · 답변 칸 펼치기 2026-12-09 v=117)
    회사 PC(노션이 막혀 있음)에서 여조원 님이 붙여넣는 작업 지시·메모를 모아 어드민과 주디(AI)가
    같은 곳에서 주고받는다.
 
@@ -7,7 +7,9 @@
    - 새 메모: 제목 + 큰 본문 입력칸 → [저장] 또는 Ctrl(⌘)+Enter.
    - 목록: 제목·상태 배지(대기 중/처리 완료)·작성/수정 시각·본문 미리보기. 누르면 전체 본문이 펼쳐지고
      그 자리에서 수정·상태 전환·삭제·복사, 그리고 「🤖 주디 메모/답변」을 남길 수 있다.
-   - 45초마다 조용히 다시 읽어, 주디가 남긴 답변이 화면에 나타나게 한다(수정 중에는 건너뛴다). */
+   - 45초마다 조용히 다시 읽어, 주디가 남긴 답변이 화면에 나타나게 한다(수정 중·답변 타이핑 중에는 건너뛴다).
+   - 「🤖 주디 메모/답변」 칸과 본문은 내용 길이만큼 자동으로 펼쳐진다(v=117) —
+     고정 높이 안에서 스크롤하지 않고 한눈에 다 읽힌다. */
 (function () {
   "use strict";
 
@@ -96,6 +98,24 @@
   }
   function findMemo(id) {
     return state.memos.find((memo) => String(memo.id) === String(id)) || null;
+  }
+
+  /* ───────── 답변 칸 자동 펼치기 (2026-12-09 v=117) ─────────
+     내용만큼 높이를 잡아 내부 스크롤 없이 전부 보이게 한다. 화면이 숨어 있으면
+     scrollHeight 가 0 이므로 그때는 건드리지 않고, 탭을 열 때(enter) 다시 맞춘다. */
+  function fitTextarea(el) {
+    if (!el) return;
+    el.style.height = "auto";
+    const height = el.scrollHeight;
+    if (!height) return;
+    el.style.height = `${height + 2}px`;
+  }
+  function fitReplies() {
+    $$(".memo-reply-input, .memo-edit-content").forEach(fitTextarea);
+  }
+  function replyFocused() {
+    const el = document.activeElement;
+    return Boolean(el && el.hasAttribute && el.hasAttribute("data-memo-reply-input"));
   }
   function setSync(text, tone) {
     const chip = $("#memo-sync");
@@ -376,6 +396,7 @@
       return;
     }
     listEl.innerHTML = rows.map(memoItemHtml).join("");
+    fitReplies();
   }
 
   /* ───────── 입력 바인딩 ───────── */
@@ -454,6 +475,8 @@
 
     r.addEventListener("input", (event) => {
       const el = event.target;
+      if (!el || !el.classList) return;
+      if (el.classList.contains("memo-reply-input") || el.classList.contains("memo-edit-content")) fitTextarea(el);
       const id = el && el.dataset ? String(el.dataset.id || "") : "";
       if (!id || !state.editing[id]) return;
       if (el.hasAttribute("data-memo-edit-title")) state.editing[id].title = el.value;
@@ -473,6 +496,13 @@
         saveReply(String(el.dataset.id));
       }
     });
+
+    /* 창 크기·폰 회전 — 펼쳐 둔 답변 칸 높이를 다시 맞춘다. */
+    let fitTimer = 0;
+    window.addEventListener("resize", () => {
+      clearTimeout(fitTimer);
+      fitTimer = setTimeout(fitReplies, 150);
+    });
   }
 
   function startPolling() {
@@ -480,7 +510,8 @@
     state.pollTimer = setTimeout(function tick() {
       if (destroyed) return;
       const panel = document.querySelector('[data-panel="memo"]');
-      const busy = Object.keys(state.editing).length > 0;
+      // 고치거나 답변을 쓰는 중이면 새로 읽지 않는다 — 다시 그리면 아직 저장 안 한 글이 지워진다.
+      const busy = Object.keys(state.editing).length > 0 || replyFocused();
       if (request && panel && !panel.hidden && document.visibilityState === "visible" && !busy && !state.saving) {
         load({ silent: true });
       }
@@ -501,7 +532,7 @@
       if (!request) return;
       const stale = !state.loaded || (Date.now() - Date.parse(state.lastSync || 0)) > 60000;
       if (stale) await load({});
-      else renderList();
+      else { renderList(); fitReplies(); }
     },
     /* 위쪽 ‘저장’ 버튼 — 펼쳐서 고치는 중이면 그 메모를, 아니면 작성 중인 새 메모를 저장한다. */
     saveNow() {

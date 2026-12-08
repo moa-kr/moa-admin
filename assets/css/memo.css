@@ -121,11 +121,11 @@
 #memo-root .btn-memo-done { background: #e6f7f0; border-color: #bde6d5; color: #067a53; font-weight: 800; }
 #memo-root .btn-memo-done:hover { background: #d8f2e7; }
 
-/* 펼친 본문 — 코드·요청문을 그대로 보여 준다 */
+/* 펼친 본문 — 코드·요청문을 그대로 보여 준다. 길이 제한 없이 다 보이게(2026-12-09 v=117). */
 #memo-root .memo-body {
   margin: 10px 0 0; padding: 12px 14px; background: #f8fafd; border: 1px solid var(--memo-line2);
   border-radius: 11px; font-family: var(--memo-mono); font-size: 12.5px; line-height: 1.7;
-  color: #1f2a44; white-space: pre-wrap; word-break: break-word; max-height: 60vh; overflow: auto;
+  color: #1f2a44; white-space: pre-wrap; word-break: break-word; max-height: none; overflow: visible;
 }
 
 /* 수정 */
@@ -138,7 +138,7 @@
   font: inherit; font-size: 13.5px; color: var(--ink); background: #fff; width: 100%; box-sizing: border-box;
 }
 #memo-root .memo-edit-title { font-weight: 800; }
-#memo-root .memo-edit-content { font-family: var(--memo-mono); font-size: 12.5px; line-height: 1.7; resize: vertical; min-height: 160px; }
+#memo-root .memo-edit-content { font-family: var(--memo-mono); font-size: 12.5px; line-height: 1.7; resize: none; min-height: 160px; overflow: hidden; }
 #memo-root .memo-edit-actions,
 #memo-root .memo-reply-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 #memo-root .memo-hint { font-size: 11.5px; color: #8b96ad; font-weight: 600; }
@@ -151,7 +151,8 @@
 #memo-root .memo-reply-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; margin-bottom: 7px; }
 #memo-root .memo-reply-head strong { font-size: 12.5px; color: #24356b; }
 #memo-root .memo-reply-head span { font-size: 11.5px; color: #6b7896; }
-#memo-root .memo-reply-input { min-height: 74px; resize: vertical; background: #fff; font-size: 13px; line-height: 1.65; }
+/* 답변 칸 — 글 길이만큼 자동으로 펼쳐진다(높이는 memo.js 가 맞춘다). 내부 스크롤 대신 페이지 스크롤. */
+#memo-root .memo-reply-input { min-height: 74px; resize: none; overflow: hidden; background: #fff; font-size: 13px; line-height: 1.65; }
 #memo-root .memo-reply-actions { margin-top: 7px; }
 #memo-root .memo-done-at, #memo-root .memo-by { font-size: 11.5px; font-weight: 700; color: #6b7896; }
 

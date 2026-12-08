@@ -1,10 +1,13 @@
-/* 모아 어드민 — 📣 코코·주디 호출 (2026-12-08 v=114)
+/* 모아 어드민 — 📣 코코·주디 호출 (2026-12-08 v=114 · 한 줄 배치 2026-12-09 v=117)
    💬 팀 채팅과 📝 메모장 양쪽 상단에 같은 호출 바를 그린다.
 
    - 누르면 복지모아 서버(/api/admin/pickle-ping, admin_pickle_pings 표)에 대상별 신호를 남긴다.
      코코와 주디는 서로 다른 피클이라 **각자 자기 신호만** 보고, 처리한 뒤 자기 신호만 끈다
      (POST /api/admin/pickle-ping/ack). 한쪽이 확인해도 다른 쪽 ‘대기’ 배지는 그대로 남는다.
-   - 배지는 서버가 돌려준 상태를 그대로 보여 준다: ‘호출 중 · N분 전 · 팀 채팅’ / ‘확인됨’ / ‘신호 없음’.
+   - 배지는 서버가 돌려준 상태를 그대로 보여 준다. 좁은 화면에서도 한 줄에 들어가게
+     ‘호출 중’ / ‘확인됨’ 과 이모지만 남기고, 지난 시간·부른 화면은 title 로 넘긴다(v=117).
+   - 부르면 같은 순간 대화방에도 기록 한 줄을 남긴다 — POST /api/admin/team-chat/messages
+     (senderId 'boss', meta.kind 'ping'). 팀 채팅은 이를 말풍선 대신 가운데 한 줄로 그린다(v=117).
    - 20초마다 조용히 다시 읽어, 코코·주디가 각자 확인하면 새로고침 없이 ‘확인됨’으로 바뀐다.
      (탭이 보이지 않거나 호출 중일 때는 건너뛴다.)
    - 자료는 로그인 토큰(또는 관리자 키)이 있어야 읽고 쓸 수 있다. app.js 가 넘겨준 요청 함수(request)를 쓴다. */
@@ -114,6 +117,25 @@
     render();
   }
 
+  /* 📣 호출 기록 — 부른 순간을 대화방 타임라인에도 한 줄 남긴다(v=117).
+     호출 신호(pickle-ping)와는 별개 표(team_chat_messages)에 boss 이름으로 들어가고,
+     meta.kind='ping' 이라 팀 채팅이 말풍선 대신 가운데 한 줄로 그린다. */
+  async function recordCall(targets, source, labels) {
+    if (!request) return;
+    const meta = { kind: "ping", targets: targets.slice(0, 4), source: source || "both", by: "부장님" };
+    const res = await request("/api/admin/team-chat/messages", {
+      method: "POST",
+      json: true,
+      body: JSON.stringify({ senderId: "boss", content: `📣 ${labels} 호출함`, meta })
+    });
+    if (destroyed) return;
+    if (!res || !res.ok) {
+      toast("호출은 보냈지만 대화방 기록은 남기지 못했습니다.", true);
+      return;
+    }
+    if (window.MOA_TEAM_CHAT && window.MOA_TEAM_CHAT.refresh) window.MOA_TEAM_CHAT.refresh();
+  }
+
   async function callTargets(targets, source) {
     if (!request || state.busy) return;
     const picked = (targets || []).filter((id) => targetOf(id));
@@ -127,6 +149,7 @@
     if (!res.ok) { toast(res.error || "호출 신호를 보내지 못했습니다.", true); return; }
     const labels = picked.map((id) => pingOf(id).label).join("·");
     toast(`📣 ${labels} 호출 신호를 보냈습니다. 각자 확인하면 ‘확인됨’으로 바뀝니다.`);
+    await recordCall(picked, source, labels);
     await load({ silent: true });
   }
 
@@ -152,6 +175,8 @@
   }
 
   /* ───────── 그리기 ───────── */
+  /* 배지 — 좁은 화면에서도 한 줄에 들어가도록 이름 없이 이모지 + 상태만(2026-12-09 v=117).
+     지난 시간·부른 화면·호출 시각은 title 로 남긴다. 신호가 없으면 아무 것도 그리지 않는다. */
   function badgeHtml(ping) {
     const emoji = esc(ping.emoji || "📣");
     const label = esc(ping.label || ping.target);
@@ -161,39 +186,34 @@
       const note = ping.note ? ` · ${esc(ping.note)}` : "";
       const title = `${label} 호출 대기${ping.requestedAt ? ` · ${esc(fmtClock(ping.requestedAt))} 호출` : ""}${ping.note ? ` · ${esc(ping.note)}` : ""}`;
       return `<span class="pp-badge is-pending" title="${title}">`
-        + `<span class="pp-dot">${emoji}</span><b>${label} 호출 중</b>`
+        + `<span class="pp-dot">${emoji}</span><b>호출 중</b>`
         + `<span class="pp-sub">${esc(ago)}${source}${note}</span>`
-        + `<button type="button" class="pp-ack" data-pp-ack="${esc(ping.target)}" title="이 신호를 확인한 것으로 처리하고 끕니다(다른 대상 신호는 그대로)">확인</button>`
+        + `<button type="button" class="pp-ack" data-pp-ack="${esc(ping.target)}" title="${label} 신호를 확인한 것으로 처리하고 끕니다(다른 쪽 신호는 그대로)">확인</button>`
         + `</span>`;
     }
     if (ping.ackedAt) {
       const who = ping.ackedBy && ping.ackedBy !== ping.target ? `${esc(ping.ackedBy)} · ` : "";
-      return `<span class="pp-badge is-done" title="${esc(ping.label)} 확인 시각 ${esc(fmtClock(ping.ackedAt))}">`
-        + `<span class="pp-dot">${emoji}</span>${label} 확인됨`
+      return `<span class="pp-badge is-done" title="${label} 확인 시각 ${esc(fmtClock(ping.ackedAt))}">`
+        + `<span class="pp-dot">${emoji}</span>확인됨`
         + `<span class="pp-sub">${who}${esc(fmtAgo(ping.ackedAt))}</span>`
         + `</span>`;
     }
-    return `<span class="pp-badge is-idle"><span class="pp-dot">${emoji}</span>${label} 신호 없음</span>`;
+    return "";
   }
 
   function barHtml(container) {
     const source = container.dataset.ppSource || "both";
     const where = source === "memo" ? "메모장" : source === "team-chat" ? "팀 채팅" : "팀 채팅·메모장";
     const badges = TARGETS.map((target) => badgeHtml(pingOf(target.id))).join("");
-    const status = state.loaded
-      ? badges
-      : `<span class="pp-badge is-idle">불러오는 중…</span>`;
-    return `<div class="pp-head">
-        <span class="pp-title">📣 코코·주디 호출</span>
-        <span class="pp-where">${esc(where)}에서 부르기</span>
-      </div>
-      <div class="pp-actions">
-        <button type="button" class="btn btn-sm btn-primary pp-call" data-pp-call="all" title="코코와 주디에게 각각 호출 신호를 보냅니다">📣 코코·주디 호출</button>
-        <button type="button" class="btn btn-xs btn-ghost" data-pp-call="coco" title="코코에게만 호출 신호를 보냅니다">🥥 코코만</button>
-        <button type="button" class="btn btn-xs btn-ghost" data-pp-call="judy" title="주디에게만 호출 신호를 보냅니다">🐰 주디만</button>
-      </div>
-      <div class="pp-status" aria-live="polite">${status}</div>
-      ${state.error ? `<p class="pp-error">${esc(state.error)}</p>` : ""}`;
+    const status = state.loaded ? badges : `<span class="pp-badge is-idle">불러오는 중…</span>`;
+    return `<span class="pp-title" title="${esc(where)}에서 부르기">📣 <span class="pp-title-long">코코·주디 호출</span><span class="pp-title-short">호출</span></span>
+      <span class="pp-actions">
+        <button type="button" class="btn btn-xs btn-primary pp-call" data-pp-call="all" title="코코와 주디에게 각각 호출 신호를 보냅니다"><span class="pp-btn-long">📣 코코·주디 호출</span><span class="pp-btn-short">📣 둘 다</span></button>
+        <button type="button" class="btn btn-xs btn-ghost" data-pp-call="coco" title="코코에게만 호출 신호를 보냅니다">🥥<span class="pp-btn-long"> 코코만</span></button>
+        <button type="button" class="btn btn-xs btn-ghost" data-pp-call="judy" title="주디에게만 호출 신호를 보냅니다">🐰<span class="pp-btn-long"> 주디만</span></button>
+      </span>
+      <span class="pp-status" aria-live="polite">${status}</span>
+      ${state.error ? `<span class="pp-error">${esc(state.error)}</span>` : ""}`;
   }
 
   function render() {
