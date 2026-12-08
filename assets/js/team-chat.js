@@ -1,4 +1,4 @@
-/* 모아 어드민 — 💬 팀 채팅 (2026-12-08 v=112)
+/* 모아 어드민 — 💬 팀 채팅 (2026-12-08 v=112 · 첨부 2026-12-09 v=115)
    부장님·코코·주디가 한 방에서 지시하고 답하는 화면. 나중에 다른 AI 에이전트(외부 API·웹훅)를
    더 붙일 수 있다.
 
@@ -8,6 +8,9 @@
    - 본문에 @코코 · @주디 · @전체 처럼 쓰면 멘션이 자동으로 붙는다(서버도 같은 규칙으로 다시 확인한다).
    - 외부 AI API 에이전트를 @이름 으로 부르면 서버가 그 API 를 불러 답을 말풍선으로 저장한다.
      키가 없으면 아무 것도 보내지 않고 ‘키를 넣으면 답한다’는 안내만 뜬다.
+   - 📎 사진·동영상(v=115) — 고르거나 끌어다 놓거나(Ctrl+V) 붙이면 곧바로 서버에 올리고,
+     보내기를 누를 때 메시지에 함께 붙는다. 사진은 누르면 라이트박스로 크게 보고 원본을 저장하고,
+     동영상은 말풍선 안에서 그대로 재생한다(이미지 10MB·동영상 30MB·한 번에 5개).
    - 10초 자동 새로고침을 끄고 ‘🔄 새로고침’으로만 받을 수도 있다(쓰는 중에는 건너뛴다). */
 (function () {
   "use strict";
@@ -17,6 +20,12 @@
   const STALE_MS = 15000;
   const MENTION_ALL = "all";
   const TYPE_LABEL = { user: "사람", pickle: "피클", external_api: "외부 AI", webhook: "웹훅" };
+  /* 첨부 한도 — 서버(lib/admin-team-chat-attachments.js)와 같은 값. 여기서 먼저 막아
+     큰 파일을 올렸다가 기다릴 필요 없이 바로 알려 준다. */
+  const ATTACH_MAX = 5;
+  const IMAGE_MAX = 10 * 1024 * 1024;
+  const VIDEO_MAX = 30 * 1024 * 1024;
+  const ATTACH_TYPES = /^(image\/(png|jpeg|webp|gif)|video\/(mp4|webm|quicktime))$/;
 
   let request = null;
   let destroyed = false;
@@ -39,6 +48,9 @@
     auto: true,
     lastSync: "",
     pending: [],
+    drafts: [],
+    draftSeq: 0,
+    lightbox: false,
     modal: null,
     pollTimer: 0
   };
@@ -112,6 +124,189 @@
   }
   function agentOf(id) { return state.byId[String(id)] || null; }
 
+  /* ───────── 📎 사진·동영상 (2026-12-09 v=115) ───────── */
+  function fmtSize(bytes) {
+    const size = Number(bytes) || 0;
+    if (size < 1024) return `${size}B`;
+    if (size < 1024 * 1024) return `${(size / 1024).toFixed(size < 10 * 1024 ? 1 : 0)}KB`;
+    return `${(size / (1024 * 1024)).toFixed(size < 10 * 1024 * 1024 ? 1 : 0)}MB`;
+  }
+  function draftOf(key) { return state.drafts.find((draft) => draft.key === key) || null; }
+  function readyDrafts() { return state.drafts.filter((draft) => draft.status === "ready" && draft.id); }
+  function uploadingDrafts() { return state.drafts.filter((draft) => draft.status === "uploading"); }
+
+  /* 고른 파일을 한도(5개·형식·용량) 안에서 받아 바로 올린다. */
+  function addFiles(fileList) {
+    const files = Array.from(fileList || []);
+    if (!files.length) return;
+    if (!request) { toastError("로그인하면 사진·동영상을 붙일 수 있습니다."); return; }
+    let rejected = 0;
+    files.forEach((file) => {
+      if (rejected) return;
+      if (state.drafts.length >= ATTACH_MAX) {
+        toastError(`사진·동영상은 한 번에 ${ATTACH_MAX}개까지 붙일 수 있습니다. 보내거나 ✕ 로 지운 뒤 더 붙여 주세요.`);
+        rejected += 1;
+        return;
+      }
+      const mime = String(file.type || "").toLowerCase();
+      if (!ATTACH_TYPES.test(mime)) {
+        toastError(`‘${file.name || "파일"}’ 은(는) 붙일 수 없는 형식입니다 — 사진(PNG·JPG·WEBP·GIF)과 동영상(MP4·WEBM·MOV)만 됩니다.`);
+        return;
+      }
+      const video = mime.indexOf("video/") === 0;
+      const limit = video ? VIDEO_MAX : IMAGE_MAX;
+      if (file.size > limit) {
+        toastError(`‘${file.name || "파일"}’ 은(는) ${video ? "30MB" : "10MB"}를 넘습니다 (${fmtSize(file.size)}). 줄여서 다시 올려 주세요.`);
+        return;
+      }
+      state.draftSeq += 1;
+      const draft = {
+        key: `d${state.draftSeq}`,
+        file,
+        name: file.name || (video ? "동영상" : "사진"),
+        size: file.size,
+        kind: video ? "video" : "image",
+        mime,
+        preview: video ? "" : URL.createObjectURL(file),
+        status: "uploading",
+        id: "",
+        url: "",
+        error: ""
+      };
+      state.drafts.push(draft);
+      renderDrafts();
+      uploadDraft(draft.key);
+    });
+  }
+
+  async function uploadDraft(key) {
+    const draft = draftOf(key);
+    if (!draft || !request) return;
+    const path = `${BASE}/attachments?filename=${encodeURIComponent(draft.name)}`;
+    const res = await request(path, {
+      method: "POST",
+      headers: { "Content-Type": draft.mime || "application/octet-stream" },
+      body: draft.file
+    });
+    if (destroyed) return;
+    const row = draftOf(key);
+    if (!row) return;
+    if (!res || !res.ok) {
+      row.status = "error";
+      row.error = (res && res.error) || "첨부하지 못했습니다.";
+      renderDrafts();
+      return;
+    }
+    const attachment = (res.data && res.data.attachment) || null;
+    if (!attachment || !attachment.id) {
+      row.status = "error";
+      row.error = "서버가 첨부 주소를 주지 않았습니다.";
+      renderDrafts();
+      return;
+    }
+    row.status = "ready";
+    row.id = attachment.id;
+    row.url = attachment.url || `${BASE}/attachments/${attachment.id}`;
+    row.error = "";
+    renderDrafts();
+  }
+
+  /* 미리보기에서 ✕ — 아직 보내지 않은 첨부는 서버에서도 지운다(실패해도 화면은 지운다). */
+  async function removeDraft(key) {
+    const index = state.drafts.findIndex((draft) => draft.key === key);
+    if (index === -1) return;
+    const draft = state.drafts[index];
+    state.drafts.splice(index, 1);
+    if (draft.preview) URL.revokeObjectURL(draft.preview);
+    renderDrafts();
+    if (draft.status === "ready" && draft.id && request) {
+      request(`${BASE}/attachments/${draft.id}`, { method: "DELETE" });
+    }
+  }
+
+  function clearDrafts() {
+    state.drafts.forEach((draft) => { if (draft.preview) URL.revokeObjectURL(draft.preview); });
+    state.drafts = [];
+    renderDrafts();
+  }
+
+  function draftHtml(draft) {
+    const thumb = draft.kind === "image" && draft.preview
+      ? `<img src="${esc(draft.preview)}" alt="">`
+      : `<span class="tc-draft-icon">${draft.kind === "video" ? "🎬" : "🖼"}</span>`;
+    const state1 = draft.status === "uploading"
+      ? `<span class="tc-draft-state is-loading">올리는 중…</span>`
+      : draft.status === "error"
+        ? `<span class="tc-draft-state is-bad" title="${esc(draft.error)}">⚠ ${esc(draft.error)}</span>`
+        : `<span class="tc-draft-state is-ok">✓ 올라갔습니다</span>`;
+    return `<div class="tc-draft${draft.status === "error" ? " is-bad" : ""}" data-tc-draft="${esc(draft.key)}">
+      <div class="tc-draft-thumb">${thumb}</div>
+      <div class="tc-draft-meta"><b title="${esc(draft.name)}">${esc(draft.name)}</b><span>${esc(fmtSize(draft.size))} · ${draft.kind === "video" ? "동영상" : "사진"}</span>${state1}</div>
+      <button type="button" class="tc-draft-x" data-tc-draft-remove="${esc(draft.key)}" aria-label="이 첨부 취소">✕</button>
+    </div>`;
+  }
+
+  function renderDrafts() {
+    const box = $("#tc-drafts");
+    if (!box) return;
+    if (!state.drafts.length) { box.hidden = true; box.innerHTML = ""; return; }
+    const count = `<span class="tc-draft-count">${state.drafts.length}/${ATTACH_MAX}</span>`;
+    box.innerHTML = state.drafts.map(draftHtml).join("") + count;
+    box.hidden = false;
+  }
+
+  /* 말풍선 안의 첨부 — 사진은 누르면 라이트박스, 동영상은 그 자리에서 재생. */
+  function attachmentsHtml(list) {
+    const items = list.map((att) => {
+      const name = esc(att.filename || "첨부파일");
+      const size = esc(att.sizeLabel || fmtSize(att.size));
+      const url = esc(att.url || "");
+      const download = esc(att.downloadUrl || att.url || "");
+      if (att.kind === "video") {
+        return `<figure class="tc-att is-video">
+          <video src="${url}" controls playsinline preload="metadata"></video>
+          <figcaption><span class="tc-att-name" title="${name}">${name}</span><span class="tc-att-size">${size}</span><a class="tc-att-save" href="${download}" download title="원본 저장">⬇ 저장</a></figcaption>
+        </figure>`;
+      }
+      return `<figure class="tc-att is-image">
+        <button type="button" class="tc-att-open" data-tc-photo="${esc(att.id)}" data-tc-photo-url="${url}" data-tc-photo-name="${name}" data-tc-photo-dl="${download}" title="크게 보기">
+          <img src="${url}" alt="${name}" loading="lazy">
+        </button>
+        <figcaption><span class="tc-att-name" title="${name}">${name}</span><span class="tc-att-size">${size}</span><a class="tc-att-save" href="${download}" download title="원본 저장">⬇ 저장</a></figcaption>
+      </figure>`;
+    });
+    return `<div class="tc-atts${items.length > 1 ? " is-multi" : ""}">${items.join("")}</div>`;
+  }
+
+  function openLightbox(el) {
+    const box = $("#tc-lightbox");
+    if (!box) return;
+    const url = el.getAttribute("data-tc-photo-url") || "";
+    if (!url) return;
+    const name = el.getAttribute("data-tc-photo-name") || "사진";
+    const img = $("#tc-lightbox-img");
+    const label = $("#tc-lightbox-name");
+    const download = $("#tc-lightbox-download");
+    if (img) { img.src = url; img.alt = name; }
+    if (label) label.textContent = name;
+    if (download) {
+      download.href = el.getAttribute("data-tc-photo-dl") || url;
+      download.setAttribute("download", name);
+    }
+    box.hidden = false;
+    state.lightbox = true;
+  }
+
+  function closeLightbox() {
+    const box = $("#tc-lightbox");
+    if (!box || box.hidden) return;
+    box.hidden = true;
+    state.lightbox = false;
+    const img = $("#tc-lightbox-img");
+    if (img) img.removeAttribute("src");
+  }
+
+
   /* ───────── 서버 ───────── */
   function api(method, path, body) {
     if (!request) return Promise.resolve({ ok: false, error: "로그인하면 팀 채팅을 불러옵니다." });
@@ -170,12 +365,22 @@
     const input = $("#tc-input");
     if (!input || state.sending) return;
     const content = input.value.replace(/\s+$/, "");
-    if (!content.trim()) { input.focus(); toast("보낼 내용을 적어 주세요."); return; }
+    if (uploadingDrafts().length) {
+      toast("사진·동영상을 올리는 중입니다. 잠시만 기다려 주세요.");
+      return;
+    }
+    const ready = readyDrafts();
+    if (!content.trim() && !ready.length) {
+      if (state.drafts.length) toastError("올리지 못한 첨부가 있습니다. ✕ 로 지우거나 다시 골라 주세요.");
+      else { input.focus(); toast("보낼 내용을 적거나 사진·동영상을 붙여 주세요."); }
+      return;
+    }
     const mentions = detectMentions(content);
     state.sending = true;
     const btn = $("#tc-send");
-    if (btn) { btn.disabled = true; btn.textContent = "보내는 중…"; }
+    if (btn) { btn.disabled = true; btn.textContent = ready.length ? `보내는 중… (사진 ${ready.length})` : "보내는 중…"; }
     const payload = { senderId: state.sender, content, mentions };
+    if (ready.length) payload.attachments = ready.map((draft) => draft.id);
     if (state.replyTo) payload.replyTo = state.replyTo;
     const res = await api("POST", `${BASE}/messages`, payload);
     state.sending = false;
@@ -185,6 +390,7 @@
     input.value = "";
     state.replyTo = null;
     renderReplyBar();
+    clearDrafts();
     await load({ silent: true });
     scrollBottom();
     // 외부 AI·웹훅 에이전트를 @이름 으로 불렀으면 서버에 호출을 맡긴다(키가 없으면 안내만).
@@ -226,8 +432,11 @@
 
   async function deleteMessage(id) {
     const message = state.messages.find((row) => String(row.id) === String(id));
-    const preview = message ? String(message.content || "").slice(0, 40) : "이 메시지";
-    if (!window.confirm(`‘${preview}’ 메시지를 지울까요?\n지운 메시지는 되돌릴 수 없습니다.`)) return;
+    const files = message && Array.isArray(message.attachments) && message.attachments.length
+      ? `(첨부 ${message.attachments.length}개)`
+      : "";
+    const preview = message ? String(message.content || "").slice(0, 40) || (message.attachments && message.attachments[0] ? message.attachments[0].filename : "") : "이 메시지";
+    if (!window.confirm(`‘${preview}’ ${files}메시지를 지울까요?\n지운 메시지와 첨부는 되돌릴 수 없습니다.`)) return;
     const res = await api("DELETE", `${BASE}/messages/${encodeURIComponent(id)}`);
     if (destroyed) return;
     if (!res.ok) { toastError(res.error || "메시지를 지우지 못했습니다."); return; }
@@ -386,7 +595,11 @@
 
   function replyPreview(row) {
     if (!row) return "";
-    return String(row.content || "").replace(/\s+/g, " ").slice(0, 60);
+    const text = String(row.content || "").replace(/\s+/g, " ").slice(0, 60);
+    if (text) return text;
+    const files = Array.isArray(row.attachments) ? row.attachments : [];
+    if (!files.length) return "";
+    return files.some((att) => att.kind === "video") ? "[동영상]" : "[사진]";
   }
 
   function messageHtml(message, prev) {
@@ -400,6 +613,9 @@
     const quote = message.replyTo
       ? `<div class="tc-reply-quote">↪ ${reply ? esc(message.senderName) + "님이 답한 " + esc(replyPreview(reply)) : "지워진 메시지"}</div>`
       : "";
+    const files = Array.isArray(message.attachments) ? message.attachments : [];
+    const contentHtml = message.content ? `<div class="tc-bubble">${highlightMentions(message.content)}</div>` : "";
+    const filesHtml = files.length ? attachmentsHtml(files) : "";
     return `<article class="tc-msg${mine ? " is-mine" : ""}" data-tc-msg="${esc(message.id)}">
       <div class="tc-avatar" style="background:${esc(color)}22" aria-hidden="true">${esc(message.senderEmoji || "💬")}</div>
       <div class="tc-wrap">
@@ -409,7 +625,8 @@
           <span class="tc-time" title="${esc(message.createdAt || "")}">${esc(fmtTime(message.createdAt))}</span>
           ${via}
         </div>
-        <div class="tc-bubble">${highlightMentions(message.content)}</div>
+        ${contentHtml}
+        ${filesHtml}
         ${quote}
         <div class="tc-actions">
           <button type="button" data-tc-reply="${esc(message.id)}" title="이 메시지에 답글">↪ 답글</button>
@@ -527,6 +744,13 @@
       }
       if (event.target.closest("#tc-agent-add")) { openModal(null); return; }
       if (event.target.closest("#tc-clear-room")) { clearRoom(); return; }
+      if (event.target.closest("#tc-attach")) { const file = $("#tc-file"); if (file) file.click(); return; }
+      const draftX = event.target.closest("[data-tc-draft-remove]");
+      if (draftX) { removeDraft(draftX.getAttribute("data-tc-draft-remove")); return; }
+      const photo = event.target.closest("[data-tc-photo]");
+      if (photo) { openLightbox(photo); return; }
+      if (event.target.closest("#tc-lightbox-close")) { closeLightbox(); return; }
+      if (event.target.closest("#tc-lightbox-body") && event.target.id === "tc-lightbox-body") { closeLightbox(); return; }
       if (event.target.closest("#tc-modal-close") || event.target.closest("#tc-f-cancel")) { closeModal(); return; }
       if (event.target.closest("#tc-f-save")) { saveAgent(); return; }
       if (event.target.closest("#tc-f-delete")) { deleteAgent(); return; }
@@ -540,10 +764,44 @@
         return;
       }
       if (el.id === "tc-sender") { state.sender = el.value || "boss"; return; }
+      if (el.id === "tc-file") { addFiles(el.files); el.value = ""; return; }
       if (el.id === "tc-f-type") { syncModalFields(); return; }
     });
 
+    /* 끌어다 놓기 — 타임라인·입력칸 어디에 놓아도 받는다. */
+    r.addEventListener("dragover", (event) => {
+      const types = event.dataTransfer && event.dataTransfer.types ? Array.from(event.dataTransfer.types) : [];
+      if (types.indexOf("Files") === -1) return;
+      event.preventDefault();
+      if (event.dataTransfer) event.dataTransfer.dropEffect = "copy";
+      r.classList.add("is-dragover");
+    });
+    r.addEventListener("dragleave", (event) => {
+      if (event.target === r) r.classList.remove("is-dragover");
+    });
+    r.addEventListener("drop", (event) => {
+      const dt = event.dataTransfer;
+      if (!dt || !dt.files || !dt.files.length) return;
+      event.preventDefault();
+      r.classList.remove("is-dragover");
+      addFiles(dt.files);
+    });
+    /* 클립보드 붙여넣기 — 캡처 도구로 찍은 사진을 그대로 붙인다. */
+    r.addEventListener("paste", (event) => {
+      const items = (event.clipboardData && event.clipboardData.items) || [];
+      const files = [];
+      for (let i = 0; i < items.length; i += 1) {
+        if (items[i].kind !== "file") continue;
+        const file = items[i].getAsFile();
+        if (file) files.push(file);
+      }
+      if (!files.length) return;
+      event.preventDefault();
+      addFiles(files);
+    });
+
     r.addEventListener("keydown", (event) => {
+      if (event.key === "Escape" && state.lightbox) { closeLightbox(); return; }
       if (event.key === "Escape" && state.modal) { closeModal(); return; }
       if (event.target && event.target.id === "tc-input") {
         if (event.key === "Enter" && !event.shiftKey && !event.isComposing) {
@@ -602,6 +860,8 @@
       state.lastSync = "";
       state.error = "";
       closeModal();
+      closeLightbox();
+      clearDrafts();
       const input = $("#tc-input");
       if (input) input.value = "";
       renderReplyBar();
@@ -609,14 +869,15 @@
       renderAll({});
       setSync("로그인하면 불러옵니다");
     },
-    isLoaded() { return state.loaded; },
-    /* 위쪽 ‘채팅 보내기’ 버튼 — 입력칸의 말을 방에 보낸다. */
+    /* 위쪽 ‘채팅 보내기’ 버튼 — 입력칸의 말(또는 붙인 사진)을 방에 보낸다. */
     sendNow() {
       const input = $("#tc-input");
-      if (input && String(input.value || "").trim()) { send(); return true; }
-      toast("보낼 내용을 적어 주세요.");
+      const typed = input && String(input.value || "").trim();
+      if (typed || state.drafts.length) { send(); return true; }
+      toast("보낼 내용을 적거나 사진·동영상을 붙여 주세요.");
       return false;
     },
-    _debug: { state, load, send, openModal, saveAgent }
+    isLoaded() { return state.loaded; },
+    _debug: { state, load, send, openModal, saveAgent, addFiles, removeDraft, uploadDraft }
   };
 })();

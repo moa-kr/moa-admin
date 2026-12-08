@@ -5,6 +5,18 @@
 - **주소**: <https://moa-kr.github.io/moa-admin/> (검색엔진 비노출: `noindex, nofollow`)
 - **저장 형식**: [`config/site-config.schema.json`](config/site-config.schema.json) · 설명서 [`SCHEMA.md`](SCHEMA.md)
 
+## 2026-12-09 · v=115 — 🖼 팀 채팅 사진·동영상 첨부
+
+**💬 팀 채팅** 말풍선에 사진(PNG·JPG·WEBP·GIF)과 동영상(MP4·WEBM·MOV)을 붙일 수 있습니다. 파일은 복지모아 서버의 PostgreSQL(`admin_team_chat_attachments`)에 저장되고, 화면은 `team-chat.js` 가 그립니다.
+
+- **붙이는 세 가지 길**: 입력칸 옆 **📎 첨부** 버튼(다중 선택) · 화면에 **끌어다 놓기** · 캡처를 **Ctrl+V** 로 붙여넣기. 고르는 즉시 올라가고, 한도는 **이미지 10MB · 동영상 30MB · 한 번에 5개**입니다(넘으면 한국어 안내).
+- **보내기 전 미리보기**: 사진 썸네일 · 파일 이름 · 용량 · `올리는 중… → ✓ 올라갔습니다` 상태와 개별 **✕ 취소**(서버에서도 지움).
+- **말풍선**: 사진은 반응형 썸네일 → 누르면 **라이트박스**로 원본 확대 + `⬇ 원본 저장`; 동영상은 `<video controls playsinline preload="metadata">` 인라인 재생 + `⬇ 저장` 링크.
+- **본문 없이 사진만** 보내도 됩니다. 메시지를 지우면 붙은 사진·동영상도 함께 사라집니다(방 비우기도 같음).
+- **모바일**: 640px 이하에서 첨부 버튼은 아이콘만, 사진·동영상은 말풍선 폭에 맞춰 한 장씩 쌓입니다.
+- 서버 API: `POST /api/admin/team-chat/attachments?filename=…`(본문=파일 바이트) · `GET …/attachments/:id`(Range 206) · `DELETE …/attachments/:id` · `POST /messages` 의 `attachments[]`.
+- 캐시 버전 `?v=115`(화면·app.js·team-chat.css·team-chat.js), `version.json` `v=115`, 서비스 워커 캐시 `moa-admin-shell-v55`.
+
 ## 2026-12-08 · v=114 — 📣 코코·주디 호출 (팀 채팅·메모장 공통 신호)
 
 **💬 팀 채팅**과 **📝 메모장** 두 화면 위쪽에 같은 **「📣 코코·주디 호출」** 바를 두었습니다.

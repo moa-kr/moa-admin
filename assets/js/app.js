@@ -495,7 +495,9 @@
 
   async function apiRequest(path, options) {
     const opts = options || {};
-    const headers = apiHeaders(opts.json ? { "Content-Type": "application/json" } : null);
+    /* json: JSON 본문, headers: 파일 올리기처럼 본문을 그대로 보낼 때의 헤더(2026-12-09 v=115). */
+    const extra = opts.json ? { "Content-Type": "application/json" } : (opts.headers || null);
+    const headers = apiHeaders(extra);
     let res;
     try {
       res = await serverFetch(path, {
