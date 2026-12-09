@@ -5,6 +5,22 @@
 - **주소**: <https://moa-kr.github.io/moa-admin/> (검색엔진 비노출: `noindex, nofollow`)
 - **저장 형식**: [`config/site-config.schema.json`](config/site-config.schema.json) · 설명서 [`SCHEMA.md`](SCHEMA.md)
 
+## 2026-12-09 · v=120 — 🔔 팀 채팅 새 글 Web Push (폰 알림창으로)
+
+부장님이 10:50 팀 채팅에 남긴 요청(“새 글 올라오면 폰으로 상단 알림”)을 화면·서비스 워커 쪽에서 붙였습니다.
+- **제목 옆 「🔔 알림 켜기」** — 누르면 브라우저 알림 권한 → `pushManager.subscribe`(복지모아 서버가 준 VAPID 공개키) →
+  `POST /api/admin/team-chat/push-subscribe` 로 이 기기 구독을 서버(`admin_team_chat_push_subscriptions`)에 둡니다.
+  켜지면 버튼이 **「🔔 알림 켜짐」**(초록)으로 바뀌고 옆에 **「테스트」**가 나타납니다 — 한 번 눌러 이 기기에서 바로 확인.
+  한 번 더 누르면 확인 후 이 기기 알림을 끕니다(`pushManager.unsubscribe` + 서버 해지).
+- **`sw.js`** — `push` 이벤트로 알림 표시(제목 `{이모지} {보낸 사람}` · 본문 140자 · `tag: moa-team-chat` 로 여러 글은 최신 하나로 합침),
+  `notificationclick` 이면 이미 열린 어드민 창을 `#team-chat` 으로 옮기고, 없으면 새로 엽니다. 서비스 워커 `VERSION 120` · 캐시 `moa-admin-shell-v60`.
+- **내가 쓴 글은 내 폰으로 돌아오지 않습니다** — 화면이 메시지와 함께 `deviceId`(이 브라우저가 만든 이름)를 보내고 서버가 그 기기를 뺍니다.
+  코코·주디의 답은 구독한 모든 기기로 갑니다.
+- 서버 API(복지모아 `bokjinabi` v1.56.0): `GET /api/admin/team-chat/push` · `POST …/push-subscribe` · `POST …/push-unsubscribe` · `POST …/push-test`.
+- 캐시 `?v=120`(화면·team-chat.css·team-chat.js) · `version.json` `v=120`.
+- 알아 둘 것: 아이폰은 iOS 16.4+ 에서 **홈 화면에 추가한** 어드민에서만 웹 푸시가 됩니다. 알림을 오래 꺼 두거나 브라우저 데이터를 지우면
+  구독이 만료되므로(서버가 410 을 받으면 지움), 그때는 「🔔 알림 켜기」를 한 번 더 눌러 주세요.
+
 ## 2026-12-09 · v=119 — 💬 팀 채팅 말풍선, 카톡처럼 (내 말은 이름 없이)
 
 부장님이 방에서 바로 말씀하신 것("말풍선 위에 부장님 저거 표시 안되게 안되나??? 카톡 처럼")을 v=118 배포 직후 반영했습니다. 부장님이 쓴 말(오른쪽 파란 말풍선)은 **이름 없이 시간만**, 코코·주디 말은 이름과 시간을 그대로 보여 줍니다.

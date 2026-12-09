@@ -1,4 +1,4 @@
-/* 모아 어드민 — 💬 팀 채팅 (2026-12-08 v=112 · 첨부 v=115 · UI 개선 2026-12-09 v=117)
+/* 모아 어드민 — 💬 팀 채팅 (2026-12-08 v=112 · 첨부 v=115 · UI 개선 v=117 · 🔔 알림 2026-12-09 v=120)
    부장님·코코·주디가 한 방에서 지시하고 답하는 화면. 나중에 다른 AI 에이전트(외부 API·웹훅)를
    더 붙일 수 있다.
 
@@ -16,7 +16,13 @@
    - 📎 사진·동영상(v=115) — 고르거나 끌어다 놓거나(Ctrl+V) 붙이면 곧바로 서버에 올리고,
      보내기를 누를 때 메시지에 함께 붙는다. 사진은 누르면 라이트박스로 크게 보고 원본을 저장하고,
      동영상은 말풍선 안에서 그대로 재생한다(이미지 10MB·동영상 30MB·한 번에 5개).
-   - 10초 자동 새로고침을 끄고 ‘🔄 새로고침’으로만 받을 수도 있다(쓰는 중에는 건너뛴다). */
+   - 10초 자동 새로고침을 끄고 ‘🔄 새로고침’으로만 받을 수도 있다(쓰는 중에는 건너뛴다).
+   - 🔔 알림(v=120) — 팀 채팅 제목 옆 「🔔 알림 켜기」를 누르면 이 기기(폰 PWA·브라우저)로
+     새 글 Web Push 가 온다. 브라우저 권한 → pushManager.subscribe(서버가 준 VAPID 공개키) →
+     POST /api/admin/team-chat/push-subscribe 로 구독을 서버에 둔다.
+     · 이 기기가 만든 이름(deviceId)을 함께 보내, 내가 보낸 글의 알림은 이 기기로 돌아오지 않는다.
+     · 알림을 누르면 어드민이 https://moa-kr.github.io/moa-admin/#team-chat 으로 열린다(sw.js).
+     · 한 번 더 누르면(확인 후) 이 기기 알림을 끄고, 켜진 동안에는 「테스트」로 바로 확인한다. */
 (function () {
   "use strict";
 
@@ -148,6 +154,196 @@
     const origins = apiOrigins();
     if (!origins.length) return raw;
     return origins[0] + (raw.charAt(0) === "/" ? "" : "/") + raw;
+  }
+
+  /* ───────── 🔔 알림 — 팀 채팅 새 글 Web Push (2026-12-09 v=120) ─────────
+     서버(bokjinabi)가 VAPID 로 보내면 sw.js 가 알림창에 띄운다. 여기서는 그 구독만 관리한다.
+     - 구독은 ‘기기’ 단위 — 이 브라우저가 만든 이름(deviceId)을 서버에 함께 보내
+       내가 보낸 글의 알림이 내 폰으로 되돌아오지 않게 한다.
+     - 권한·구독 실패는 화면 동작을 막지 않는다(안내만). */
+  const PUSH_DEVICE_KEY = "moa-admin.tcDevice";
+  const push = {
+    checked: false,     // 서버 설정을 한 번 읽었는가
+    enabled: false,     // 서버가 VAPID 로 보낼 준비가 됐는가
+    publicKey: "",
+    devices: 0,
+    on: false,          // 이 기기가 지금 구독 중인가
+    busy: false,
+    reason: "",
+    unsupported: false
+  };
+
+  function pushSupported() {
+    return typeof navigator !== "undefined"
+      && "serviceWorker" in navigator
+      && typeof window !== "undefined" && "PushManager" in window && "Notification" in window;
+  }
+
+  /* 이 기기의 이름 — 서버가 보낸 기기(나)를 알아보는 데만 쓴다. 대화·개인정보와 무관. */
+  function deviceId() {
+    try {
+      const saved = localStorage.getItem(PUSH_DEVICE_KEY);
+      if (saved && /^[A-Za-z0-9_-]{8,64}$/.test(saved)) return saved;
+      const raw = (window.crypto && typeof window.crypto.randomUUID === "function")
+        ? window.crypto.randomUUID()
+        : `d${Date.now().toString(36)}${Math.random().toString(36).slice(2)}`;
+      const fresh = String(raw).replace(/[^A-Za-z0-9]/g, "").slice(0, 32);
+      localStorage.setItem(PUSH_DEVICE_KEY, fresh);
+      return fresh;
+    } catch (err) { return ""; }
+  }
+
+  function deviceLabel() {
+    const ua = String((navigator && navigator.userAgent) || "");
+    if (/iPhone|iPad|iPod/i.test(ua)) return "아이폰";
+    if (/Android/i.test(ua)) return "안드로이드 폰";
+    if (/Macintosh/i.test(ua)) return "맥";
+    if (/Windows/i.test(ua)) return "윈도우 PC";
+    return "브라우저";
+  }
+
+  function urlBase64ToUint8Array(base64String) {
+    const padding = "=".repeat((4 - (base64String.length % 4)) % 4);
+    const base64 = (base64String + padding).replace(/-/g, "+").replace(/_/g, "/");
+    const raw = window.atob(base64);
+    const out = new Uint8Array(raw.length);
+    for (let i = 0; i < raw.length; i += 1) out[i] = raw.charCodeAt(i);
+    return out;
+  }
+
+  function subscriptionJson(sub) {
+    const raw = sub && typeof sub.toJSON === "function" ? sub.toJSON() : (sub || {});
+    const keys = raw.keys || {};
+    return { endpoint: raw.endpoint, keys: { p256dh: keys.p256dh || "", auth: keys.auth || "" } };
+  }
+
+  /* 버튼은 화면 제목 줄(.panel-head)에 있어 #tc-root 바깥이다 — id 로 직접 찾는다. */
+  function pushButton() { return typeof document !== "undefined" ? document.getElementById("tc-notify") : null; }
+  function pushTestButton() { return typeof document !== "undefined" ? document.getElementById("tc-notify-test") : null; }
+
+  function renderPush() {
+    const btn = pushButton();
+    const test = pushTestButton();
+    if (!btn) return;
+    const label = push.unsupported ? "🔕 알림 미지원"
+      : push.busy ? "⏳ 준비 중…"
+        : (push.on ? "🔔 알림 켜짐" : "🔔 알림 켜기");
+    btn.textContent = label;
+    btn.classList.toggle("is-on", Boolean(push.on));
+    btn.disabled = Boolean(push.busy || push.unsupported || !request);
+    btn.title = push.unsupported
+      ? "이 브라우저는 알림을 지원하지 않습니다 — 크롬(안드로이드)이나 홈 화면에 설치한 어드민에서 켜 주세요."
+      : push.on
+        ? "이 기기로 팀 채팅 새 글 알림을 받고 있습니다. 누르면 끕니다."
+        : push.checked && !push.enabled
+          ? (push.reason || "서버 알림 설정이 아직 준비되지 않았습니다.")
+          : "이 기기로 팀 채팅 새 글 알림을 받습니다(폰 알림창).";
+    if (test) test.hidden = !push.on;
+  }
+
+  /* 서버 설정(VAPID 공개키·구독 기기 수)과 이 기기의 구독 상태를 함께 읽는다. */
+  async function refreshPush(force) {
+    if (!pushSupported()) { push.unsupported = true; renderPush(); return; }
+    if (!request) { renderPush(); return; }
+    if (push.checked && !force) { renderPush(); return; }
+    const res = await api("GET", `${BASE}/push`);
+    if (destroyed) return;
+    push.checked = true;
+    if (!res.ok) { push.enabled = false; push.reason = res.error || ""; renderPush(); return; }
+    const data = res.data || {};
+    push.enabled = Boolean(data.enabled);
+    push.publicKey = String(data.publicKey || "");
+    push.devices = Number(data.devices) || 0;
+    push.reason = String(data.reason || "");
+    push.on = false;
+    if (push.enabled) {
+      try {
+        const reg = await navigator.serviceWorker.getRegistration();
+        const sub = reg ? await reg.pushManager.getSubscription() : null;
+        push.on = Boolean(sub && sub.endpoint);
+      } catch (err) { push.on = false; }
+    }
+    renderPush();
+  }
+
+  async function enablePush() {
+    if (push.busy) return;
+    if (!pushSupported()) {
+      toastError("이 브라우저는 알림을 지원하지 않습니다. 크롬(안드로이드)이나 홈 화면에 설치한 어드민에서 켜 주세요.");
+      return;
+    }
+    push.busy = true;
+    renderPush();
+    try {
+      if (!push.checked) await refreshPush(true);
+      if (!push.enabled || !push.publicKey) {
+        toastError(push.reason || "서버의 알림 설정이 아직 준비되지 않았습니다. 잠시 뒤 다시 시도해 주세요.");
+        return;
+      }
+      const permission = Notification.permission === "granted" ? "granted" : await Notification.requestPermission();
+      if (permission !== "granted") {
+        toastError("브라우저가 알림을 막았습니다. 주소창 옆 자물쇠(ⓘ) → ‘알림’ → 허용으로 바꾼 뒤 다시 눌러 주세요.");
+        return;
+      }
+      const reg = await navigator.serviceWorker.getRegistration();
+      if (!reg) {
+        toastError("서비스 워커가 아직 준비되지 않았습니다. 화면을 한 번 새로고침한 뒤 다시 눌러 주세요.");
+        return;
+      }
+      const sub = await reg.pushManager.subscribe({
+        userVisibleOnly: true,
+        applicationServerKey: urlBase64ToUint8Array(push.publicKey)
+      });
+      const saved = await api("POST", `${BASE}/push-subscribe`, {
+        deviceId: deviceId(),
+        label: deviceLabel(),
+        subscription: subscriptionJson(sub)
+      });
+      if (!saved.ok) {
+        try { await sub.unsubscribe(); } catch (err) { /* 무시 */ }
+        toastError(saved.error || "알림 구독을 서버에 저장하지 못했습니다.");
+        return;
+      }
+      push.on = true;
+      push.devices = Number((saved.data || {}).devices) || push.devices;
+      toast("이 기기로 팀 채팅 알림을 받습니다. 옆의 ‘테스트’로 바로 확인해 보세요.");
+    } catch (err) {
+      toastError(`알림을 켜지 못했습니다: ${(err && err.message) || err}`);
+    } finally {
+      push.busy = false;
+      renderPush();
+    }
+  }
+
+  async function disablePush() {
+    if (push.busy) return;
+    if (!window.confirm("이 기기에서 팀 채팅 알림을 끌까요?")) return;
+    push.busy = true;
+    renderPush();
+    try {
+      const reg = await navigator.serviceWorker.getRegistration();
+      const sub = reg ? await reg.pushManager.getSubscription() : null;
+      if (sub) {
+        const payload = { endpoint: sub.endpoint, deviceId: deviceId() };
+        try { await sub.unsubscribe(); } catch (err) { /* 무시 */ }
+        await api("POST", `${BASE}/push-unsubscribe`, payload);
+      }
+      push.on = false;
+      toast("이 기기의 팀 채팅 알림을 껐습니다.");
+    } finally {
+      push.busy = false;
+      await refreshPush(true);
+    }
+  }
+
+  async function sendTestPush() {
+    const res = await api("POST", `${BASE}/push-test`, {});
+    if (destroyed) return;
+    if (!res.ok) { toastError(res.error || "테스트 알림을 보내지 못했습니다."); return; }
+    const data = res.data || {};
+    if (!data.devices) toast("알림을 켠 기기가 없습니다. 먼저 ‘🔔 알림 켜기’를 눌러 주세요.");
+    else if (data.sent) toast(data.message || "테스트 알림을 보냈습니다.");
+    else toastError(data.message || "테스트 알림을 보내지 못했습니다.");
   }
 
   /* ───────── 📎 사진·동영상 (2026-12-09 v=115) ───────── */
@@ -405,6 +601,9 @@
     const btn = $("#tc-send");
     if (btn) { btn.disabled = true; btn.textContent = ready.length ? `보내는 중… (사진 ${ready.length})` : "보내는 중…"; }
     const payload = { senderId: state.sender, content, mentions };
+    /* 이 기기가 보낸 글이면 같은 기기에는 알림을 되돌려 보내지 않는다(서버가 deviceId 로 가른다). */
+    const myDevice = deviceId();
+    if (myDevice) payload.deviceId = myDevice;
     if (ready.length) payload.attachments = ready.map((draft) => draft.id);
     if (state.replyTo) payload.replyTo = state.replyTo;
     const res = await api("POST", `${BASE}/messages`, payload);
@@ -753,6 +952,18 @@
     if (!r || r.__tcBound) return;
     r.__tcBound = true;
 
+    /* 🔔 알림 버튼(v=120) — 제목 줄은 #tc-root 바깥이라 여기서 직접 건다. */
+    const notifyBtn = pushButton();
+    if (notifyBtn && !notifyBtn.__tcPushBound) {
+      notifyBtn.__tcPushBound = true;
+      notifyBtn.addEventListener("click", () => { if (push.on) disablePush(); else enablePush(); });
+    }
+    const testBtn = pushTestButton();
+    if (testBtn && !testBtn.__tcPushBound) {
+      testBtn.__tcPushBound = true;
+      testBtn.addEventListener("click", () => { sendTestPush(); });
+    }
+
     r.addEventListener("click", (event) => {
       if (event.target.closest("#tc-members-toggle")) {
         state.membersOpen = !state.membersOpen;
@@ -895,6 +1106,7 @@
       renderAll({});
       setSync("로그인하면 불러옵니다");
       startPolling();
+      refreshPush(true);
     },
     /* 탭을 열 때 — 처음이거나 15초 넘게 지났으면 서버에서 다시 읽는다. */
     async enter() {
@@ -902,6 +1114,7 @@
       const stale = !state.loaded || (Date.now() - Date.parse(state.lastSync || 0)) > STALE_MS;
       if (stale) await load({ keepScroll: state.loaded });
       else renderAll({ keepScroll: true });
+      refreshPush();
     },
     /* 로그아웃·세션 만료 — 화면과 메모리에 있는 대화를 지운다. */
     clear() {
@@ -942,6 +1155,6 @@
       load({ silent: true, keepScroll: true });
     },
     isLoaded() { return state.loaded; },
-    _debug: { state, load, send, openModal, saveAgent, addFiles, removeDraft, uploadDraft, renderMembers }
+    _debug: { state, push, load, send, openModal, saveAgent, addFiles, removeDraft, uploadDraft, renderMembers, refreshPush, enablePush, disablePush }
   };
 })();

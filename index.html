@@ -19,7 +19,7 @@
 <link rel="stylesheet" href="assets/css/admin.css?v=107">
 <link rel="stylesheet" href="assets/css/finance.css?v=92">
 <link rel="stylesheet" href="assets/css/memo.css?v=117">
-<link rel="stylesheet" href="assets/css/team-chat.css?v=117">
+<link rel="stylesheet" href="assets/css/team-chat.css?v=120">
 <link rel="stylesheet" href="assets/css/pickle-ping.css?v=118">
 </head>
 <body>
@@ -92,7 +92,7 @@
       </span>
       <span class="topbar-title">모아 어드민</span>
       <span class="mode-chip" id="mode-chip">데모 모드</span>
-      <span class="build-chip" id="build-chip" title="지금 보고 있는 화면의 빌드 번호입니다. 이 번호가 다르면 새로고침해 주세요.">v=119</span>
+      <span class="build-chip" id="build-chip" title="지금 보고 있는 화면의 빌드 번호입니다. 이 번호가 다르면 새로고침해 주세요.">v=120</span>
     </div>
 
     <div class="site-switch" role="tablist" aria-label="사이트 선택">
@@ -1287,7 +1287,14 @@
            team-chat.js 가 서버에서 참여자·대화를 받아 그린다. -->
       <section class="panel" data-panel="team-chat" hidden>
         <div class="panel-head">
-          <div class="panel-title-row"><h2>💬 팀 채팅</h2></div>
+          <!-- 🔔 알림 (2026-12-09 v=120) — 이 기기로 팀 채팅 새 글 Web Push 를 받는다.
+               누르면 브라우저 권한 → pushManager.subscribe → 복지모아 서버에 구독 저장.
+               켜진 뒤에는 「테스트」로 이 기기에 바로 확인할 수 있다. -->
+          <div class="panel-title-row">
+            <h2>💬 팀 채팅</h2>
+            <button type="button" class="btn btn-xs btn-ghost tc-notify" id="tc-notify" title="이 기기로 팀 채팅 새 글 알림을 받습니다">🔔 알림 켜기</button>
+            <button type="button" class="btn btn-xs btn-ghost tc-notify-test" id="tc-notify-test" hidden title="이 기기로 테스트 알림을 보냅니다">테스트</button>
+          </div>
           <p>부장님이 지시하면 <b>코코(실행)</b>·<b>주디(메인·컨펌)</b>가 같은 방에 답을 남깁니다. <b>@코코</b>·<b>@주디</b>·<b>@전체</b>로 부르고, 필요하면 <b>＋ 에이전트 추가</b>로 다른 AI(외부 API·웹훅)도 이 방에 들일 수 있습니다. 대화는 <b>로그인한 운영자만</b> 읽고 쓸 수 있는 서버(복지모아 PostgreSQL · <code>admin_team_chat_messages</code>)에만 저장되고, 외부 AI 키도 서버에만 두고 화면에는 끝 4자리만 보입니다.</p>
         </div>
 
@@ -1793,7 +1800,7 @@
 <script src="assets/js/sites.js?v=96"></script>
 <script src="assets/js/finance.js?v=92"></script>
 <script src="assets/js/memo.js?v=117"></script>
-<script src="assets/js/team-chat.js?v=119"></script>
+<script src="assets/js/team-chat.js?v=120"></script>
 <script src="assets/js/pickle-ping.js?v=118"></script>
 <script src="assets/js/xlsx.js?v=107"></script>
 <script src="assets/js/app.js?v=117"></script>
