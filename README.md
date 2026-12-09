@@ -14,6 +14,7 @@
 - **📝 메모장 새 메모에 기기 이름(deviceId)** — `device-id.js` 로 팀 채팅과 같은 값을 새 메모와 함께 보냅니다(`POST /api/admin/memos` 의 `deviceId`). 서버가 메모 푸시를 붙이면(v1.79.0 예정) 내가 쓴 메모의 알림이 내 폰에 또 울리지 않습니다.
 - **🔔 알림을 눌러 들어오기** — `sw.js` 가 이미 열린 어드민 창에 `#memo`·`#team-chat` 로 옮기라는 신호를 보내고(`postMessage`), `app.js` 가 `hashchange`·그 신호를 받아 해당 화면으로 전환합니다. 예전에는 해시만 바뀌어 문서가 다시 열리지 않으면 화면이 그대로였습니다.
 - 캐시 `?v=121`(화면·app.js·memo.js·team-chat.css·team-chat.js·device-id.js) · `version.json` `v=121` · 서비스 워커 `VERSION 121` · 캐시 `moa-admin-shell-v61`.
+- **v=122 정리**(라이브 검수 반영): 답글·삭제 버튼을 **묶음의 마지막 말풍선**에만 달았습니다(v=121 에서는 첫 말에 붙어 반대로 보였습니다). 숨은 버튼 줄이 이어지는 말풍선 사이에 약 20px 를 더 벌리고 있어서, 그 줄을 없어 묶음 안 간격이 진짜 4px 이 됩니다. 캐시 `?v=122` · `version.json` `v=122` · 서비스 워커 `moa-admin-shell-v62`.
 
 ## 2026-12-09 · v=120 — 🔔 팀 채팅 새 글 Web Push (폰 알림창으로)
 

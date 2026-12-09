@@ -268,13 +268,15 @@
 
 /* ───────── 카톡식 말풍선 묶음 (2026-12-09 v=121) ─────────
    같은 사람이 4분 안에 이어 보낸 말은 한 묶음으로 붙는다(team-chat.js groupFlagsOf).
-   · .is-tight  : 바로 뒤에 같은 묶음의 말풍선이 이어짐 → 아래 간격을 14px 에서 4px 로
-   · .is-cont   : 앞 말풍선에 이어짐 → 아바타는 자리만 남기고(정렬 유지) 답글/삭제는 묶음 마지막 말에만
+   · .is-cont   : 앞 말풍선에 이어짐 → 아바타는 자리만 남기고(정렬 유지) 이름·시각 생략
+   · .is-tight  : 바로 뒤에 같은 묶음의 말풍선이 이어짐 → 아래 간격 14px → 4px,
+                  숨은 답글/삭제 버튼 줄(약 20px)도 두지 않다(그 줄도 간격을 벌렸다) —
+                  답글·삭제는 묶음의 마지막 말풍선에만 붙는다.
    · 시각(.tc-time)은 말풍선 옆에 내려 놓는다 — 말풍선마다 시각·이름 줄이 끼어들지 않아
      진짜 카톡처럼 말풍선끼리 붙어 보인다. 내 말은 시각이 왼쪽, 남의 말은 오른쪽. */
 #tc-root .tc-msg.is-tight { margin-bottom: 4px; }
 #tc-root .tc-msg.is-cont .tc-avatar { visibility: hidden; }
-#tc-root .tc-msg.is-cont .tc-actions { display: none; }
+#tc-root .tc-msg.is-tight .tc-actions { display: none; }
 #tc-root .tc-line { display: flex; align-items: flex-end; gap: 6px; max-width: 100%; }
 #tc-root .tc-msg.is-mine .tc-line { flex-direction: row-reverse; }
 #tc-root .tc-body { display: flex; flex-direction: column; gap: 4px; min-width: 0; max-width: 100%; }
