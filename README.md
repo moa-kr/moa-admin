@@ -17,7 +17,7 @@
 - **내가 쓴 글은 내 폰으로 돌아오지 않습니다** — 화면이 메시지와 함께 `deviceId`(이 브라우저가 만든 이름)를 보내고 서버가 그 기기를 뺍니다.
   코코·주디의 답은 구독한 모든 기기로 갑니다.
 - 서버 API(복지모아 `bokjinabi` v1.56.0): `GET /api/admin/team-chat/push` · `POST …/push-subscribe` · `POST …/push-unsubscribe` · `POST …/push-test`.
-- 캐시 `?v=120`(화면·team-chat.css·team-chat.js) · `version.json` `v=120`.
+- 캐시 `?v=120`(화면·app.js·team-chat.css·team-chat.js) · `version.json` `v=120` · 빌드 칩의 판은 app.js 의 `?v=` 를 읽으므로 함께 올렸습니다.
 - 알아 둘 것: 아이폰은 iOS 16.4+ 에서 **홈 화면에 추가한** 어드민에서만 웹 푸시가 됩니다. 알림을 오래 꺼 두거나 브라우저 데이터를 지우면
   구독이 만료되므로(서버가 410 을 받으면 지움), 그때는 「🔔 알림 켜기」를 한 번 더 눌러 주세요.
 
