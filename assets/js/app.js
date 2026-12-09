@@ -1018,8 +1018,10 @@
       if (state.site === "pokemoa") checkRelay(true);
     }
     /* 이미 보고 있는 탭을 다시 눌렀을 때는 맨 위로 올라가지 않는다 —
-       가입자 목록을 내려 보다가 같은 탭을 눌러도 보던 자리를 지킨다(2026-11-30). */
-    if (changed) window.scrollTo({ top: 0, behavior: "smooth" });
+       가입자 목록을 내려 보다가 같은 탭을 눌러도 보던 자리를 지킨다(2026-11-30).
+       💬 팀 채팅은 team-chat.js 가 최신 글(맨 아래)로 직접 내리므로 여기서 맨 위로
+       올렸다가 다시 내리지 않는다 — 폰에서 화면이 튀지 않게(v=123). */
+    if (changed && tabId !== TEAMCHAT_TAB) window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
   /* ───────────── 입력 바인딩 ───────────── */

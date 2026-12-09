@@ -1,4 +1,4 @@
-/* 모아 어드민 — 💬 팀 채팅 (2026-12-08 v=112 · 첨부 v=115 · UI 개선 v=117 · 🔔 알림 2026-12-09 v=120 · 카톡식 간격 v=121)
+/* 모아 어드민 — 💬 팀 채팅 (2026-12-08 v=112 · 첨부 v=115 · UI 개선 v=117 · 🔔 알림 2026-12-09 v=120 · 카톡식 간격 v=121 · 최신글 자동 스크롤 v=123)
    부장님·코코·주디가 한 방에서 지시하고 답하는 화면. 나중에 다른 AI 에이전트(외부 API·웹훅)를
    더 붙일 수 있다.
 
@@ -67,7 +67,11 @@
     draftSeq: 0,
     lightbox: false,
     modal: null,
-    pollTimer: 0
+    pollTimer: 0,
+    /* 화면이 맨 아래(최신 글)를 따라가고 있는지 — 방 진입·탭 열기·내가 보낸 직후엔 true,
+       사용자가 과거 글을 보려고 위로 올려 두면 false(v=123). */
+    stickBottom: true,
+    pinTimers: []
   };
 
   /* ───────── 유틸 ───────── */
@@ -559,6 +563,7 @@
         setSync("불러오기 실패", "bad");
       }
       renderTimeline();
+      pinBottomSoon();
       return;
     }
     state.error = "";
@@ -620,8 +625,9 @@
     state.replyTo = null;
     renderReplyBar();
     clearDrafts();
-    await load({ silent: true });
-    scrollBottom();
+    state.stickBottom = true;   // 내가 보낸 직후엔 늘 맨 아래(내 말)가 보이게
+    await load({ silent: true, keepScroll: false });
+    scrollBottom(true);
     // 외부 AI·웹훅 에이전트를 @이름 으로 불렀으면 서버에 호출을 맡긴다(키가 없으면 안내만).
     const targets = mentions.filter((id) => {
       if (id === MENTION_ALL) return false;
@@ -638,25 +644,28 @@
     const agent = agentOf(agentId);
     if (!agent) return;
     state.pending.push({ agentId, name: agent.name, emoji: agent.emoji });
+    state.stickBottom = true;
     renderTimeline();
-    scrollBottom();
+    pinBottomSoon();
     const history = state.messages.slice(-10).map((row) => ({ senderType: row.senderType, content: row.content }));
     const res = await api("POST", `${BASE}/invoke`, { agentId, content, history });
     state.pending = state.pending.filter((row) => row.agentId !== agentId);
     if (destroyed) return;
     if (!res.ok) {
       renderTimeline();
+      pinBottomSoon();
       toastError(res.error || `‘${agent.name}’ 호출에 실패했습니다.`);
       return;
     }
     const data = res.data || {};
     if (data.notice) {
       renderTimeline();
+      pinBottomSoon();
       toast(data.notice);
       if (!data.stored) return;
     }
-    await load({ silent: true });
-    scrollBottom();
+    await load({ silent: true, keepScroll: false });
+    scrollBottom(true);
   }
 
   async function deleteMessage(id) {
@@ -673,6 +682,7 @@
     state.total = Math.max(0, state.total - 1);
     toast("메시지를 지웠습니다.");
     renderTimeline();
+    pinBottomSoon();
   }
 
   async function clearRoom() {
@@ -959,22 +969,89 @@
     bar.hidden = false;
   }
 
+  /* ───────── 맨 아래(최신 글)에 붙이기 (v=123) ─────────
+     카톡처럼 오래된 글이 위, 최신 글이 아래다. 방에 들어오거나 #team-chat 탭을 열면 최신 글이
+     보이도록 맨 아래로 내려 두고, 사진·동영상이 늦게 붙어 높이가 커져도 다시 아래에 붙인다.
+     다만 사용자가 과거 글을 보려고 위로 올려 둔 동안(state.stickBottom=false)에는
+     10초 자동 새로고침·미디어 로드가 보던 자리를 끌어내리지 않는다. */
+  const BOTTOM_GAP = 160;
+
+  function timelineEl() { return $("#tc-timeline"); }
+
+  function isNearBottom(list) {
+    const el = list || timelineEl();
+    if (!el) return false;
+    /* 타임라인 자체가 스크롤되는 화면(넓은 화면) */
+    if (el.scrollHeight - el.clientHeight > 4) {
+      return el.scrollHeight - el.scrollTop - el.clientHeight <= BOTTOM_GAP;
+    }
+    /* 폰(≤640px)은 타임라인이 max-height 없이 길게 펼쳐져 문서 전체가 스크롤된다 —
+       화면 아래 끝이 타임라인 끝에 가까운지로 본다. */
+    return el.getBoundingClientRect().bottom - window.innerHeight <= BOTTOM_GAP;
+  }
+
+  /* 붙일 수 있으면 붙인다 — 화면에 아직 그려지지 않았으면(clientHeight 0, 숨은 탭)
+     다음 시도에 맡기고 아무 것도 하지 않는다. */
+  function pinBottom() {
+    const list = timelineEl();
+    if (!list || !state.stickBottom || !list.clientHeight) return;
+    if (list.scrollHeight - list.clientHeight > 4) {
+      /* 넓은 화면 — 타임라인 상자를 맨 아래(최신 글)로. */
+      const target = list.scrollHeight - list.clientHeight;
+      if (Math.abs(list.scrollTop - target) < 2) return;
+      list.scrollTop = target;
+      return;
+    }
+    /* 폰 — 문서를 최신 글·입력칸까지 내린다(타임라인이 길게 펼쳐지는 화면이라
+       타임라인의 scrollTop 으로는 내려가지 않는다). */
+    const input = $("#tc-input");
+    const compose = input && input.closest ? input.closest(".tc-compose") : null;
+    const anchor = compose || list;
+    const bottom = anchor.getBoundingClientRect().bottom + (window.pageYOffset || 0);
+    const target = Math.max(0, Math.round(bottom - window.innerHeight + 12));
+    if (Math.abs((window.pageYOffset || 0) - target) < 2) return;
+    window.scrollTo(0, target);
+  }
+
+  /* 붙인 뒤에도 사진·동영상이 늦게 로드되면 높이가 커져 위로 밀린다 — 몇 번 더 붙여 둔다. */
+  function pinBottomSoon() {
+    pinBottom();
+    if (typeof requestAnimationFrame === "function") requestAnimationFrame(pinBottom);
+    state.pinTimers.forEach(clearTimeout);
+    state.pinTimers = [60, 180, 450, 900].map((ms) => setTimeout(pinBottom, ms));
+  }
+
+  /* force=true — 사용자가 위로 올려 둔 상태여도 맨 아래로(방 진입·탭 열기·내가 보낸 직후).
+     force 없이 — 이미 가까이 있을 때만(10초 자동 새로고침). */
+  function scrollBottom(force) {
+    const list = timelineEl();
+    if (!list) return;
+    if (force === true || isNearBottom(list)) state.stickBottom = true;
+    pinBottomSoon();
+  }
+
   function renderAll(options) {
     const opts = options || {};
+    const list = timelineEl();
+    /* 다시 그리기 전에 ‘맨 아래에 있었는지’와 ‘보던 자리’를 기억한다 —
+       list.innerHTML 을 갈아 끼우면 scrollTop 이 0(맨 위)으로 돌아가기 때문. */
+    const prevTop = list ? list.scrollTop : 0;
+    const wasNearBottom = list ? isNearBottom(list) : true;
     const bar = $("#tc-agents");
     if (bar) bar.innerHTML = agentBadgesHtml();
     const chips = $("#tc-mentions");
     if (chips) chips.innerHTML = mentionChipsHtml();
     renderMembers();
     renderTimeline();
-    scrollBottom(!opts.keepScroll);
-  }
-
-  function scrollBottom(force) {
-    const list = $("#tc-timeline");
-    if (!list) return;
-    const nearBottom = list.scrollHeight - list.scrollTop - list.clientHeight < 160;
-    if (force === true || nearBottom) list.scrollTop = list.scrollHeight;
+    if (opts.keepScroll === true && !wasNearBottom) {
+      /* 과거 글을 보던 중 — 보던 자리를 그대로 두고 맨 아래로 끌어내리지 않는다. */
+      state.stickBottom = false;
+      const el = timelineEl();
+      if (el) el.scrollTop = prevTop;
+      return;
+    }
+    state.stickBottom = true;
+    pinBottomSoon();
   }
 
   /* ───────── 입력 바인딩 ───────── */
@@ -1066,6 +1143,40 @@
       if (el.id === "tc-f-type") { syncModalFields(); return; }
     });
 
+    /* 사용자가 위로 올려 과거 글을 보는 중이면 맨 아래 고정을 푼다 — 그 상태에서 10초
+       자동 새로고침이 돌아도 보던 자리를 끌어내리지 않는다(v=123). 다시 맨 아래로
+       내리면 저절로 다시 붙는다. */
+    r.addEventListener("scroll", (event) => {
+      const list = event.target;
+      if (!list || list.id !== "tc-timeline") return;
+      state.stickBottom = isNearBottom(list);
+    }, true);
+
+    /* 폰처럼 타임라인이 길게 펼쳐져 문서가 스크롤되는 화면 — 문서 스크롤도 같은 규칙으로 본다. */
+    window.addEventListener("scroll", () => {
+      const list = timelineEl();
+      if (!list || list.scrollHeight - list.clientHeight > 4) return;
+      state.stickBottom = isNearBottom(list);
+    }, { passive: true });
+
+    /* 사진·동영상이 늦게 로드돼 높이가 커지면 맨 아래로 다시 붙인다(img.onload).
+       과거 글을 보는 중(state.stickBottom=false)이면 그대로 둔다. */
+    r.addEventListener("load", (event) => {
+      const el = event.target;
+      if (!el || (el.tagName !== "IMG" && el.tagName !== "VIDEO")) return;
+      if (!el.closest || !el.closest("#tc-timeline")) return;
+      if (!state.stickBottom) return;
+      pinBottomSoon();
+    }, true);
+
+    /* 화면 회전·창 크기가 바뀌면 타임라인 높이가 달라진다 — 맨 아래를 따라가던 중이면 다시 붙인다.
+       폰(문서 스크롤)에서는 키보드가 올라오거나 주소창이 접힐 때도 resize 가 나므로 건드리지 않는다. */
+    window.addEventListener("resize", () => {
+      const list = timelineEl();
+      if (!list || list.scrollHeight - list.clientHeight <= 4) return;
+      if (state.stickBottom) pinBottomSoon();
+    });
+
     /* 미디어 로드 실패 — bokjimoa.com 보안 확인 페이지를 만나면 Render 직접 주소로 한 번 더 시도한다. */
     r.addEventListener("error", (event) => {
       const el = event.target;
@@ -1146,17 +1257,21 @@
       request = options && options.request ? options.request : null;
       bind();
       state.auto = true;
+      state.stickBottom = true;
       renderAll({});
       setSync("로그인하면 불러옵니다");
       startPolling();
       refreshPush(true);
     },
-    /* 탭을 열 때 — 처음이거나 15초 넘게 지났으면 서버에서 다시 읽는다. */
+    /* 탭을 열 때 — 처음이거나 15초 넘게 지났으면 서버에서 다시 읽는다.
+       어느 경우든 #team-chat 을 여는 순간엔 최신 글(맨 아래)이 보이게 붙인다(v=123). */
     async enter() {
       if (!request) return;
+      state.stickBottom = true;
       const stale = !state.loaded || (Date.now() - Date.parse(state.lastSync || 0)) > STALE_MS;
-      if (stale) await load({ keepScroll: state.loaded });
-      else renderAll({ keepScroll: true });
+      if (stale) await load({ keepScroll: false });
+      else renderAll({});
+      pinBottomSoon();
       refreshPush();
     },
     /* 로그아웃·세션 만료 — 화면과 메모리에 있는 대화를 지운다. */
