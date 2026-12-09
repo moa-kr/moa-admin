@@ -253,6 +253,46 @@
     return TAB_IDS.indexOf(id) >= 0 ? id : "";
   }
 
+  /* 주소 문자열(또는 해시) 하나로 탭을 알아본다 — 알림(Web Push)을 눌렀을 때처럼
+     이 화면이 이미 열려 있어 주소가 새로 열리지 않는 경우에 쓴다(v=121). */
+  function tabFromHashText(text) {
+    let raw = String(text || "").replace(/^#/, "").trim();
+    try { raw = decodeURIComponent(raw); } catch (err) { /* 그대로 둔다 */ }
+    if (!raw) return "";
+    const lower = raw.toLowerCase();
+    const id = TAB_ALIAS[raw] || TAB_ALIAS[lower] || lower;
+    return TAB_IDS.indexOf(id) >= 0 ? id : "";
+  }
+  function tabFromUrlText(url) {
+    try { return tabFromHashText(new URL(String(url || ""), location.href).hash); } catch (err) { return ""; }
+  }
+
+  /* 🔔 알림을 눌러 들어온 화면으로 옮기기(v=121) — 예) 📝 메모장 알림 → #memo.
+     이미 그 탭이면 팀 채팅만 새 글을 다시 읽어, 알림을 누른 티가 나게 한다. */
+  function openDeepLink(target) {
+    if (!target) return false;
+    if (target === state.tab) {
+      if (target === TEAMCHAT_TAB && window.MOA_TEAM_CHAT) window.MOA_TEAM_CHAT.refresh();
+      return true;
+    }
+    setTab(target);
+    return true;
+  }
+  function bindDeepLinks() {
+    if (bindDeepLinks.done) return;
+    bindDeepLinks.done = true;
+    /* 주소 끝의 #만 바뀌면 문서가 다시 열리지 않는다 — 해시 변화를 직접 받는다. */
+    window.addEventListener("hashchange", () => { openDeepLink(tabFromUrl()); });
+    /* 서비스 워커(sw.js)가 알림을 눌렀을 때 보내는 신호. */
+    if ("serviceWorker" in navigator && navigator.serviceWorker) {
+      navigator.serviceWorker.addEventListener("message", (event) => {
+        const data = event.data || {};
+        if (data.type !== "moa-admin-open") return;
+        openDeepLink(tabFromUrlText(data.url));
+      });
+    }
+  }
+
   /* ───────────── 상태 ───────────── */
   const state = {
     session: null,                 // {token, key, mode, login, avatar, repos, remember}
@@ -7135,6 +7175,7 @@
     } catch (err) { /* 무시 */ }
 
     bindGate();
+    bindDeepLinks();   // 🔔 알림을 눌러 #memo·#team-chat 로 들어오기(v=121)
     restoreUi();
     syncTopbarHeight();
     initTabOrder();

@@ -1,4 +1,4 @@
-/* 모아 어드민 — 💬 팀 채팅 (2026-12-08 v=112 · 첨부 v=115 · UI 개선 v=117 · 🔔 알림 2026-12-09 v=120)
+/* 모아 어드민 — 💬 팀 채팅 (2026-12-08 v=112 · 첨부 v=115 · UI 개선 v=117 · 🔔 알림 2026-12-09 v=120 · 카톡식 간격 v=121)
    부장님·코코·주디가 한 방에서 지시하고 답하는 화면. 나중에 다른 AI 에이전트(외부 API·웹훅)를
    더 붙일 수 있다.
 
@@ -10,6 +10,8 @@
      타임라인 가운데의 한 줄 기록(‘📣 07:45 코코·주디 호출함’)으로 그린다.
    - 말풍선 위에는 역할 라벨을 두지 않는다(v=117). 내가 쓴 말(부장님)은 카톡처럼 이름 없이 시간만,
      코코·주디 말에는 이름과 시간을 보여 준다(v=119).
+   - 카톡식 묶음(v=121) — 같은 사람이 4분 안에 이어 보낸 말은 붙여 그리고, 이름은 묶음의 첫 말,
+     시각은 묶음의 마지막 말 옆에만 둔다(간격 14px → 묶음 안 4px).
    - 본문에 @코코 · @주디 · @전체 처럼 쓰면 멘션이 자동으로 붙는다(서버도 같은 규칙으로 다시 확인한다).
    - 외부 AI API 에이전트를 @이름 으로 부르면 서버가 그 API 를 불러 답을 말풍선으로 저장한다.
      키가 없으면 아무 것도 보내지 않고 ‘키를 넣으면 답한다’는 안내만 뜬다.
@@ -179,8 +181,11 @@
       && typeof window !== "undefined" && "PushManager" in window && "Notification" in window;
   }
 
-  /* 이 기기의 이름 — 서버가 보낸 기기(나)를 알아보는 데만 쓴다. 대화·개인정보와 무관. */
+  /* 이 기기의 이름 — 서버가 보낸 기기(나)를 알아보는 데만 쓴다. 대화·개인정보와 무관.
+     v=121 부터는 📝 메모장과 같은 이름을 쓰도록 device-id.js 에 맡기고, 그것이 없을 때만
+     아래 예전 코드로 직접 만든다(파일을 못 받은 화면도 그대로 동작하게). */
   function deviceId() {
+    if (window.MOA_DEVICE_ID && typeof window.MOA_DEVICE_ID.get === "function") return window.MOA_DEVICE_ID.get();
     try {
       const saved = localStorage.getItem(PUSH_DEVICE_KEY);
       if (saved && /^[A-Za-z0-9_-]{8,64}$/.test(saved)) return saved;
@@ -830,7 +835,41 @@
     return files.some((att) => att.kind === "video") ? "[동영상]" : "[사진]";
   }
 
-  function messageHtml(message, prev) {
+  /* ───────── 카톡식 말풍선 묶음 (2026-12-09 v=121) ─────────
+     부장님 요청: "말풍선 사이의 간격도 카톡 처럼해줘", "지금 처럼 하면 카톡은 붙어 있잖아 그치".
+     같은 사람이 4분 안에 이어 보낸 말은 한 묶음으로 본다(카톡이 같은 방식으로 묶는다).
+       · 첫 말풍선 — 아바타 + 이름
+       · 이어지는 말풍선 — 아바타는 자리만 남기고 이름 생략, 위 간격 4px
+       · 시각 — 묶음의 마지막 말풍선 옆에만 (묶음 안에는 시각 줄이 없다)
+     다른 사람으로 바뀌거나 4분 넘게 벌어지면 새 묶음이라 기존 14px 간격을 지킨다. */
+  const GROUP_GAP_MS = 4 * 60 * 1000;
+
+  /* 각 메시지의 묶음 위치 — cont(앞 말에 이어짐) · tight(뒤 말이 이어져 아래 간격을 좁힘). */
+  function groupFlagsOf(list) {
+    const flags = list.map(() => ({ cont: false, tight: false }));
+    let prev = null;
+    for (let i = 0; i < list.length; i += 1) {
+      const message = list[i];
+      // 📣 호출 기록 한 줄은 대화가 아니라서 묶음을 끊는다.
+      if (isCallRecord(message)) { prev = null; continue; }
+      const key = dayKey(message.createdAt);
+      if (prev && key && prev.key && key !== prev.key) prev = null;
+      if (prev) {
+        const gap = Date.parse(message.createdAt) - Date.parse(prev.message.createdAt);
+        const sameSender = String(message.senderId) === String(prev.message.senderId)
+          && String(message.senderType || "") === String(prev.message.senderType || "");
+        if (sameSender && gap >= 0 && gap <= GROUP_GAP_MS) {
+          flags[i].cont = true;
+          flags[prev.index].tight = true;
+        }
+      }
+      prev = { message, index: i, key };
+    }
+    return flags;
+  }
+
+  function messageHtml(message, flag) {
+    const marks = flag || {};
     const agent = agentOf(message.senderId);
     const mine = message.senderType === "user" || message.senderId === "boss";
     const color = (agent && agent.color) || "#eef2fb";
@@ -844,16 +883,19 @@
     const files = Array.isArray(message.attachments) ? message.attachments : [];
     const contentHtml = message.content ? `<div class="tc-bubble">${highlightMentions(message.content)}</div>` : "";
     const filesHtml = files.length ? attachmentsHtml(files) : "";
-    return `<article class="tc-msg${mine ? " is-mine" : ""}" data-tc-msg="${esc(message.id)}">
+    /* 이름은 묶음의 첫 말에만(내 말은 카톡처럼 이름 없이), 시각은 묶음의 마지막 말 옆에만. */
+    const nameHtml = !marks.cont && !mine ? `<b class="tc-name">${esc(message.senderName)}</b>` : "";
+    const metaHtml = nameHtml || via ? `<div class="tc-meta">${nameHtml}${via}</div>` : "";
+    const timeHtml = marks.tight ? ""
+      : `<span class="tc-time" title="${esc(message.createdAt || "")}">${esc(fmtTime(message.createdAt))}</span>`;
+    return `<article class="tc-msg${mine ? " is-mine" : ""}${marks.cont ? " is-cont" : ""}${marks.tight ? " is-tight" : ""}" data-tc-msg="${esc(message.id)}">
       <div class="tc-avatar" style="background:${esc(color)}22" aria-hidden="true">${esc(message.senderEmoji || "💬")}</div>
       <div class="tc-wrap">
-        <div class="tc-meta">
-          ${mine ? "" : `<b class="tc-name">${esc(message.senderName)}</b>`}
-          <span class="tc-time" title="${esc(message.createdAt || "")}">${esc(fmtTime(message.createdAt))}</span>
-          ${via}
+        ${metaHtml}
+        <div class="tc-line">
+          <div class="tc-body">${contentHtml}${filesHtml}</div>
+          ${timeHtml}
         </div>
-        ${contentHtml}
-        ${filesHtml}
         ${quote}
         <div class="tc-actions">
           <button type="button" data-tc-reply="${esc(message.id)}" title="이 메시지에 답글">↪ 답글</button>
@@ -892,14 +934,15 @@
     }
     let html = "";
     let lastDay = "";
-    state.messages.forEach((message) => {
+    const flags = groupFlagsOf(state.messages);
+    state.messages.forEach((message, index) => {
       const key = dayKey(message.createdAt);
       if (key && key !== lastDay) {
         html += `<div class="tc-day"><span>${esc(dayLabel(key))}</span></div>`;
         lastDay = key;
       }
       if (isCallRecord(message)) { html += callRecordHtml(message); return; }
-      html += messageHtml(message);
+      html += messageHtml(message, flags[index]);
     });
     state.pending.forEach((row) => {
       html += `<div class="tc-pending"><span>${esc(row.emoji || "💬")} ${esc(row.name)} 답하는 중</span><span class="tc-dots"><i></i><i></i><i></i></span></div>`;

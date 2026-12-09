@@ -1,4 +1,4 @@
-/* 모아 어드민 서비스 워커(2026-12-09 v=120 · 🔔 팀 채팅 Web Push — 새 글 알림·눌러서 #team-chat 열기 · v=119 · 내 말풍선 이름 숨김 · v=118 · 호출 바 제목 정리 · 메모장 답변 칸 자동 펼치기·팀 채팅 참여자 접기·호출 한 줄·호출 기록·보내는 사람 고정·역할 라벨 제거 · v=116 · 🖼 팀 채팅 첨부 주소 절대화 · v=115 · 🖼 팀 채팅 사진·동영상 첨부 · 2026-12-08 v=114 · 📣 코코·주디 호출(팀 채팅·메모장 공통, pickle-ping) · v=113 · 보내는 사람 선택 고정 · v=112 · 💬 팀 채팅(부장님·코코·주디 + 외부 AI 에이전트) · v=110 · 메모장 상태 라벨 줄바꿈 보정 · v=109 · 📝 메모장(회사 PC ↔ 주디 작업 지시·메모, admin_memos) · v=107 · 헤더·게이트 로고를 패밀리 마크로 · v=104 · 폰에서 표를 카드로 · ℹ️ 안내글 접기 · 2026-12-04 v=102 · 표 가로 스크롤 보정 · v=101 · 👥 가입자 표 컬럼 보강(닉네임·유형·인증방식·최근 접속·활동량) + 📊 엑셀 다운로드 · v=100 · 🧾 복지 수정·삭제 이력 및 이전 내용 되돌리기 · v=99 · 회사별 수합에서 대학생 제외 · v=98 · 🏫 학교별 가입자 수합(대학생 리스트)·가입자 유형 필터 · 2026-12-01 v=97 · 💬 기업 댓글 모니터링(가리기·다시 노출·삭제) · ⑥ 권한 탭(복지·커뮤니티·기업 댓글 글쓰기 권한) · v=96 · 📊 통계 화면에서는 미리보기 패널을 접고 전체 너비 · v=94 · 👥 가입자·글 탭은 회사복지모아 화면에서만(포케모아에선 숨김) · v=93 🧭 메인 탭 순서 편집
+/* 모아 어드민 서비스 워커(2026-12-09 v=121 · 알림 눌러 #memo·#team-chat 로 바로 이동 · 카톡식 말풍선 간격 · v=120 · 🔔 팀 채팅 Web Push — 새 글 알림·눌러서 #team-chat 열기 · v=119 · 내 말풍선 이름 숨김 · v=118 · 호출 바 제목 정리 · 메모장 답변 칸 자동 펼치기·팀 채팅 참여자 접기·호출 한 줄·호출 기록·보내는 사람 고정·역할 라벨 제거 · v=116 · 🖼 팀 채팅 첨부 주소 절대화 · v=115 · 🖼 팀 채팅 사진·동영상 첨부 · 2026-12-08 v=114 · 📣 코코·주디 호출(팀 채팅·메모장 공통, pickle-ping) · v=113 · 보내는 사람 선택 고정 · v=112 · 💬 팀 채팅(부장님·코코·주디 + 외부 AI 에이전트) · v=110 · 메모장 상태 라벨 줄바꿈 보정 · v=109 · 📝 메모장(회사 PC ↔ 주디 작업 지시·메모, admin_memos) · v=107 · 헤더·게이트 로고를 패밀리 마크로 · v=104 · 폰에서 표를 카드로 · ℹ️ 안내글 접기 · 2026-12-04 v=102 · 표 가로 스크롤 보정 · v=101 · 👥 가입자 표 컬럼 보강(닉네임·유형·인증방식·최근 접속·활동량) + 📊 엑셀 다운로드 · v=100 · 🧾 복지 수정·삭제 이력 및 이전 내용 되돌리기 · v=99 · 회사별 수합에서 대학생 제외 · v=98 · 🏫 학교별 가입자 수합(대학생 리스트)·가입자 유형 필터 · 2026-12-01 v=97 · 💬 기업 댓글 모니터링(가리기·다시 노출·삭제) · ⑥ 권한 탭(복지·커뮤니티·기업 댓글 글쓰기 권한) · v=96 · 📊 통계 화면에서는 미리보기 패널을 접고 전체 너비 · v=94 · 👥 가입자·글 탭은 회사복지모아 화면에서만(포케모아에선 숨김) · v=93 🧭 메인 탭 순서 편집
  *   · 2026-11-30 v=85 · 📊 통계를 첫 화면으로 · 카드 머리의 ▾·↑↓를 제목과 한 줄에
  *   · 2026-11-29 v=84 · 💰 재무·📊 통계 카드·설명글 접기/펼치기(브라우저에 저장)
  *   · 2026-11-29 v=83 · 화면 맨 위 설명글 ‘설명 접기’ · 접힌 머리에 설명글 남기지 않음
@@ -17,8 +17,8 @@
  * 그 밖의 요청(스크립트·아이콘·복지모아 API)은 가로채지 않는다 — 저장(PUT)·로그인 요청도 건드리지 않는다.
  * 캐시에는 어드민 화면 한 장만 들어간다(개인 재무 표·토큰·아이디는 서비스 워커가 저장하지 않는다).
  */
-const VERSION = 120;
-const CACHE = "moa-admin-shell-v60";
+const VERSION = 121;
+const CACHE = "moa-admin-shell-v61";
 const SHELL = new URL("./", self.location.href).href;
 const OFFLINE_HTML =
   "<!doctype html><html lang=\"ko\"><head><meta charset=\"utf-8\">" +
@@ -59,12 +59,17 @@ self.addEventListener("message", (event) => {
   if (data.type === "SKIP_WAITING") self.skipWaiting();
 });
 
-/* ───── 🔔 팀 채팅 Web Push (2026-12-09 v=120) ─────
+/* ───── 🔔 팀 채팅 Web Push (2026-12-09 v=120 · 알림 눌러 들어오기 정리 v=121) ─────
    복지모아 서버(bokjinabi)가 VAPID 로 보낸 알림을 폰의 알림창에 띄운다.
-   내용은 서버가 만든 JSON 그대로 — 제목(보낸 사람)·본문(140자)·누르면 열 주소(#team-chat).
-   알림을 누르면 이미 열린 어드민 창을 그 자리에서 팀 채팅으로 옮기고, 없으면 새로 연다. */
+   내용은 서버가 만든 JSON 그대로 — 제목(보낸 사람)·본문(140자)·누르면 열 주소(#team-chat · #memo).
+   알림을 누르면 이미 열린 어드민 창을 그 자리에서 그 화면으로 옮기고, 없으면 새로 연다. */
+function adminscope() {
+  return new URL("./", self.location.href).href;
+}
+
+/* 알림이 가리키는 화면 — 서버가 #memo·#team-chat 같은 해시를 담아 보낸다. */
 function teamChatUrl() {
-  return new URL("index.html#team-chat", self.registration.scope).href;
+  return `${adminscope()}#team-chat`;
 }
 
 self.addEventListener("push", (event) => {
@@ -88,18 +93,21 @@ self.addEventListener("notificationclick", (event) => {
   const target = String(data.url || teamChatUrl());
   event.notification.close();
   event.waitUntil((async () => {
-    const scope = new URL("./", self.location.href).href;
     let windows = [];
     try { windows = await self.clients.matchAll({ type: "window", includeUncontrolled: true }); } catch (err) { windows = []; }
-    const open = windows.find((client) => String(client.url || "").startsWith(scope));
-    if (open) {
-      try { await open.focus(); } catch (err) { /* 무시 */ }
-      try { await open.navigate(target); } catch (err) {
-        try { await self.clients.openWindow(target); } catch (openErr) { /* 무시 */ }
-      }
+    const open = windows.find((client) => String(client.url || "").startsWith(adminscope()));
+    if (!open) {
+      try { await self.clients.openWindow(target); } catch (err) { /* 무시 */ }
       return;
     }
-    try { await self.clients.openWindow(target); } catch (err) { /* 무시 */ }
+    try { await open.focus(); } catch (err) { /* 무시 */ }
+    /* 이미 열린 창이 있을 때(v=121) — #memo · #team-chat 처럼 주소 끝의 해시만 다르면
+       문서가 다시 열리지 않아 화면이 그대로다. 그래서 화면(app.js)에 ‘이 주소로 옮겨라’
+       라고 먼저 알리고, 주소도 함께 맞춘다(해시 변경만 되면 app.js 의 hashchange 가 받는다). */
+    try { open.postMessage({ type: "moa-admin-open", url: target }); } catch (err) { /* 무시 */ }
+    try { await open.navigate(target); } catch (err) {
+      try { await self.clients.openWindow(target); } catch (openErr) { /* 무시 */ }
+    }
   })());
 });
 

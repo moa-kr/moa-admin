@@ -1,4 +1,4 @@
-/* 모아 어드민 — 📝 메모장 (2026-12-08 v=109 · 답변 칸 펼치기 2026-12-09 v=117)
+/* 모아 어드민 — 📝 메모장 (2026-12-08 v=109 · 답변 칸 펼치기 2026-12-09 v=117 · 새 메모에 deviceId 2026-12-09 v=121)
    회사 PC(노션이 막혀 있음)에서 여조원 님이 붙여넣는 작업 지시·메모를 모아 어드민과 주디(AI)가
    같은 곳에서 주고받는다.
 
@@ -100,6 +100,13 @@
     return state.memos.find((memo) => String(memo.id) === String(id)) || null;
   }
 
+  /* 이 기기의 이름(v=121) — 💬 팀 채팅과 같은 값(device-id.js)을 새 메모와 함께 보낸다.
+     서버는 이 이름으로 ‘보낸 기기’를 가려내, 내가 쓴 메모의 알림이 내 폰에 또 울리지 않게 한다. */
+  function deviceId() {
+    if (window.MOA_DEVICE_ID && typeof window.MOA_DEVICE_ID.get === "function") return window.MOA_DEVICE_ID.get();
+    try { return localStorage.getItem("moa-admin.tcDevice") || ""; } catch (err) { return ""; }
+  }
+
   /* ───────── 답변 칸 자동 펼치기 (2026-12-09 v=117) ─────────
      내용만큼 높이를 잡아 내부 스크롤 없이 전부 보이게 한다. 화면이 숨어 있으면
      scrollHeight 가 0 이므로 그때는 건드리지 않고, 탭을 열 때(enter) 다시 맞춘다. */
@@ -185,7 +192,10 @@
     state.saving = true;
     const btn = $("#memo-save");
     if (btn) { btn.disabled = true; btn.textContent = "저장 중…"; }
-    const res = await api("POST", PATH, { title, content, status: statusEl ? statusEl.value : "pending" });
+    const payload = { title, content, status: statusEl ? statusEl.value : "pending" };
+    const ownDevice = deviceId();
+    if (ownDevice) payload.deviceId = ownDevice;
+    const res = await api("POST", PATH, payload);
     state.saving = false;
     if (btn) { btn.disabled = false; btn.textContent = "저장"; }
     if (destroyed) return false;
