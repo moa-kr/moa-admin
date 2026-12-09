@@ -5953,7 +5953,14 @@
       state.social.live.data = res.data;
       state.social.live.fetchedAt = res.data.fetchedAt || new Date().toISOString();
       state.social.live.error = "";
-      if (note) note.textContent = `${kstStamp(state.social.live.fetchedAt)} 읽음 · 인스타그램 Graph API · 네이버 블로그 RSS`;
+      const igLive = res.data.instagram || null;
+      const stale = igLive && !igLive.ok && igLive.lastKnown && igLive.lastKnown.instagram ? igLive.lastKnown : null;
+      state.social.live.stale = Boolean(stale);
+      if (note) {
+        note.textContent = stale
+          ? `${kstStamp(stale.savedAt)} 기준 마지막 값 · 지금 읽기 실패${igLive.cause && igLive.cause.label ? ` (${igLive.cause.label})` : ""}`
+          : `${kstStamp(state.social.live.fetchedAt)} 읽음 · 인스타그램 Graph API · 네이버 블로그 RSS`;
+      }
       renderSocialLive();
       /* 오늘 스냅샷이 새로 남았으면 기록 추이도 다시 그린다(그래프가 바로 늘어나게). */
       if (res.data.snapshot && !(opts && opts.noReload)) loadSocialStats({ keepForm: true });
@@ -5977,7 +5984,7 @@
     const box = $("#social-token-box");
     if (!cards) return;
     const data = state.social.live.data;
-    const ig = (data && data.instagram) || null;
+    const igRaw = (data && data.instagram) || null;
     const blog = (data && data.blog) || null;
     const lines = [];
 
@@ -5987,21 +5994,32 @@
       return;
     }
 
+    /* 지금 읽기 실패 + 마지막 성공값이 있으면 그 값으로 카드를 채운다(2026-12-09 v=124).
+       `fetch failed` 한 줄로 비는 대신 ‘언제 기준 마지막 값’을 보여 주고, 원인과 다음에 할 일을 함께 적는다. */
+    const lastKnown = igRaw && !igRaw.ok && igRaw.lastKnown && igRaw.lastKnown.instagram ? igRaw.lastKnown : null;
+    const isStale = Boolean(lastKnown);
+    const ig = lastKnown ? lastKnown.instagram : igRaw;
+    const staleTag = isStale ? `${kstStamp(lastKnown.savedAt)} 기준` : "";
+    const sameDay = !isStale || kstDateString(new Date(lastKnown.savedAt)) === kstDateString();
+    const withTag = (text) => (staleTag ? `${text} · ${staleTag}` : text);
+
     const list = [];
     if (ig && ig.ok) {
       const insightsOn = Boolean(ig.insights && ig.insights.supported);
-      list.push(["📸 인스타 팔로워", socialValue(ig.followers), "@acewoni_ · Graph API"]);
-      list.push(["📸 인스타 게시물", socialValue(ig.mediaCount), `최근 30일 ${socialValue(ig.posts30)}개 발행`]);
+      list.push(["📸 인스타 팔로워", socialValue(ig.followers), withTag("@acewoni_ · Graph API")]);
+      list.push(["📸 인스타 게시물", socialValue(ig.mediaCount), withTag(`최근 30일 ${socialValue(ig.posts30)}개 발행`)]);
       if (insightsOn) {
-        list.push(["👀 오늘 조회수", socialValue(ig.views), `오늘 도달 ${socialValue(ig.reach)} · 프로필 방문 ${socialValue(ig.profileViews)}`]);
-        list.push(["🧭 최근 28일 도달", socialValue(ig.reach28), `오늘 참여 계정 ${socialValue(ig.accountsEngaged)}`]);
+        list.push([sameDay ? "👀 오늘 조회수" : "👀 그날 조회수", socialValue(ig.views),
+          withTag(`${sameDay ? "오늘" : "그날"} 도달 ${socialValue(ig.reach)} · 프로필 방문 ${socialValue(ig.profileViews)}`)]);
+        list.push([sameDay ? "🧭 최근 28일 도달" : "🧭 28일 도달(그날)", socialValue(ig.reach28),
+          withTag(`${sameDay ? "오늘" : "그날"} 참여 계정 ${socialValue(ig.accountsEngaged)}`)]);
         list.push(["🖼 최근 게시물 조회수", socialValue(ig.recentViews),
-          `최근 ${fmtCount(ig.insights.mediaSupported || 0)}개 게시물 합 · 도달 ${socialValue(ig.recentReach)}`]);
+          withTag(`최근 ${fmtCount(ig.insights.mediaSupported || 0)}개 게시물 합 · 도달 ${socialValue(ig.recentReach)}`)]);
       } else {
         list.push(["👀 인스타 조회수", "—", "인사이트(insights) 권한 없음"]);
       }
       list.push(["❤️ 좋아요 · 댓글", `${socialValue(ig.likes)} · ${socialValue(ig.comments)}`,
-        `최근 ${fmtCount(ig.sampleSize)}개 게시물 합`]);
+        withTag(`최근 ${fmtCount(ig.sampleSize)}개 게시물 합`)]);
     }
     if (blog && blog.ok) {
       list.push(["📝 블로그 전체 글", socialValue(blog.totalPosts), blog.totalSource === "rss" ? "RSS 기준" : "blog.naver.com 기준"]);
@@ -6019,12 +6037,20 @@
     }
     renderSocialLivePosts(ig);
 
-    if (ig && ig.ok) {
+    if (isStale) {
+      const cause = igRaw.cause || null;
+      lines.push(`인스타그램 지금 값을 읽지 못했습니다 — ${cause && cause.label ? cause.label : "연결 실패"}. 위 값은 ${kstStamp(lastKnown.savedAt)}에 마지막으로 읽은 값입니다.`);
+      if (cause && cause.action) lines.push(cause.action);
+      lines.push(`오류 내용 — ${igRaw.error}`);
+    } else if (ig && ig.ok) {
       lines.push(`인스타그램 @${ig.username || "acewoni_"} 값을 읽었습니다. ‘새로고침’을 누를 때마다 오늘 날짜 기록도 함께 남깁니다.`);
     } else if (ig && ig.configured === false) {
       lines.push("인스타그램은 아직 토큰이 등록되지 않았습니다. 아래 ‘인스타그램 Graph API 토큰 등록’에서 한 번만 넣으면 자동으로 읽습니다.");
     } else if (ig && ig.error) {
-      lines.push(`인스타그램: ${ig.error}`);
+      const cause = ig.cause || null;
+      lines.push(`인스타그램 지금 값을 읽지 못했습니다 — ${cause && cause.label ? cause.label : "연결 실패"}.`);
+      if (cause && cause.action) lines.push(cause.action);
+      lines.push(`오류 내용 — ${ig.error}`);
     }
     if (blog && blog.ok) {
       const recent = (blog.recent || []).map((item) => {
@@ -6035,14 +6061,30 @@
     } else if (blog && blog.error) {
       lines.push(`네이버 블로그: ${blog.error}`);
     }
-    if (ig && ig.ok && ig.insights && ig.insights.supported) {
+    if (!isStale && ig && ig.ok && ig.insights && ig.insights.supported) {
       lines.push("인사이트(instagram_manage_insights)로 계정 오늘 조회수·도달과 게시물별 조회수까지 읽었습니다.");
-    } else if (ig && ig.ok) {
+    } else if (!isStale && ig && ig.ok) {
       lines.push("참고 — " + (ig.insights && ig.insights.reason ? ig.insights.reason : "인사이트 권한이 없어 조회수는 읽지 못합니다.") +
         " Meta 앱 구성에서 instagram_manage_insights 권한을 더한 뒤 토큰을 다시 발급하면 읽을 수 있습니다.");
     }
     lines.push("블로그 일 방문자·조회수는 네이버 로그인이 필요한 값이라 자동으로 읽지 않고 화면에서도 뺐습니다.");
     if (msg) msg.textContent = lines.join(" ");
+    /* 상태 배지 — 지난 값을 보여 줄 때는 ‘연결됨’이 아니라 ‘지난 값’으로 표시해 지금 값으로 오해하지 않게. */
+    const pill = $("#social-conn");
+    const title = $("#social-live-title");
+    if (title) title.textContent = isStale ? "지난 값 · 마지막 성공" : "지금 값 · 자동";
+    if (pill) {
+      if (isStale) {
+        pill.textContent = "지난 값";
+        pill.className = "status-pill wait";
+      } else if (igRaw && !igRaw.ok) {
+        pill.textContent = "오류";
+        pill.className = "status-pill bad";
+      } else if (igRaw && igRaw.ok) {
+        pill.textContent = "연결됨";
+        pill.className = "status-pill ok";
+      }
+    }
     if (box) {
       const configured = Boolean(ig && (ig.configured || ig.ok));
       const summary = box.querySelector("summary");
