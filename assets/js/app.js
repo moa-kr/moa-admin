@@ -325,6 +325,8 @@
     welfareHistory: { loading: false, error: "", data: null, action: "", filter: "", loadedAt: "" },
     // ⑥ 글쓰기 권한 정책 (2026-12-01 v=97) — 복지모아 GET·PUT /api/admin/write-policy
     policy: { loading: false, saving: false, error: "", data: null, draft: null, loadedAt: "" },
+    // 🔓 공개 구조 설정 (2026-12-10 v=125) — 복지모아 GET·PUT /api/admin/settings (public_preview_count)
+    settings: { loading: false, saving: false, error: "", data: null, loadedAt: "" },
     // 🔌 태블릿 중계 서버 상태 — 마지막으로 본 /health 결과
     relay: { online: false, version: "", at: 0 },
     // 📊 방문 통계 — 사이트 필터·기간별로 서버에서 집계해 온다. dailyDays 는 ‘일별 트렌드’의 기간(14/30/90).
@@ -1010,7 +1012,7 @@
       if (!state.inquiries.loading && (session.mode === "idpw" || session.key)) loadInquiries();
       else renderInquiries();
     }
-    if (tabId === "policy") loadWritePolicy();
+    if (tabId === "policy") { loadWritePolicy(); loadPublicPreview(); }
     if (tabId === "stats") { loadStats(); loadSocialStats(); loadSocialLive(); }
     if (tabId === "people") loadPeople();
     if (tabId === "deploy") {
@@ -1537,6 +1539,13 @@
     if (policyReload) policyReload.addEventListener("click", () => loadWritePolicy());
     const policyRows = $("#policy-rows");
     if (policyRows) policyRows.addEventListener("change", handlePolicyChange);
+    // 🔓 비로그인 공개 복지 건수 (2026-12-10 v=125)
+    const publicPreviewSave = $("#public-preview-save");
+    if (publicPreviewSave) publicPreviewSave.addEventListener("click", savePublicPreview);
+    const publicPreviewReload = $("#public-preview-reload");
+    if (publicPreviewReload) publicPreviewReload.addEventListener("click", () => loadPublicPreview());
+    const publicPreviewInput = $("#public-preview-input");
+    if (publicPreviewInput) publicPreviewInput.addEventListener("keydown", (event) => { if (event.key === "Enter") { event.preventDefault(); savePublicPreview(); } });
     if (peopleUsers) {
       peopleUsers.addEventListener("click", handlePeopleUsersClick);
     }
@@ -4784,6 +4793,98 @@
     state.policy.draft = draft;
     renderWritePolicy();
     // renderWritePolicy 가 다시 그리므로 체크 표시가 draft대로 유지된다.
+  }
+
+  /* ───────────── 🔓 비로그인 공개 복지 건수 (2026-12-10 v=125) ─────────────
+     애드센스 4차 심사(12/18) 공개 구조 개편 — 기업 상세에서 로그인 없이 그대로 보이는 복지 건수를
+     복지모아 서버 DB(app_settings · public_preview_count)에서 바꾸면 사이트 재배포 없이 바로 적용된다.
+     값 범위(5~50)·기본값(15)은 서버가 함께 내려 주며, 화면은 그 값을 그대로 쓴다. */
+  function publicPreviewOf() {
+    const data = state.settings.data;
+    const preview = (data && data.settings && data.settings.publicPreview) || (data && data.publicPreview) || null;
+    return preview;
+  }
+
+  function renderPublicPreview() {
+    const input = $("#public-preview-input");
+    const pill = $("#public-preview-state");
+    const msg = $("#public-preview-msg");
+    const updated = $("#public-preview-updated");
+    const s = state.settings;
+    const preview = publicPreviewOf();
+    if (!preview) {
+      if (input) input.value = "";
+      if (pill) { pill.textContent = s.error ? "오류" : "불러오기 전"; pill.className = s.error ? "status-pill bad" : "status-pill wait"; }
+      if (msg) msg.textContent = s.error || "‘불러오기’를 누르면 지금 적용 중인 공개 건수를 복지모아 서버에서 읽어 옵니다.";
+      if (updated) updated.textContent = "";
+      return;
+    }
+    if (input) {
+      input.min = String(preview.min || 5);
+      input.max = String(preview.max || 50);
+      input.value = String(preview.value);
+    }
+    if (pill) { pill.textContent = "불러옴"; pill.className = "status-pill ok"; }
+    if (msg) {
+      msg.textContent = `지금은 비로그인 방문자에게 복지 ${preview.value}건까지 그대로 보입니다(기본 ${preview.defaultValue}건 · ${preview.min}~${preview.max}건).`;
+    }
+    if (updated) {
+      updated.textContent = preview.updatedAt
+        ? `마지막 저장 ${fmtDateTime(preview.updatedAt)}${preview.updatedBy ? ` · ${preview.updatedBy}` : ""}`
+        : "아직 저장한 적이 없습니다(기본값 적용 중).";
+    }
+  }
+
+  async function loadPublicPreview() {
+    const s = state.settings;
+    if (s.loading) return;
+    const pill = $("#public-preview-state");
+    if (!signedIn()) {
+      s.data = null;
+      s.error = "";
+      if (pill) { pill.textContent = "로그인 필요"; pill.className = "status-pill wait"; }
+      renderPublicPreview();
+      return;
+    }
+    s.loading = true;
+    if (pill) { pill.textContent = "불러오는 중"; pill.className = "status-pill wait"; }
+    const res = await apiRequest("/api/admin/settings");
+    s.loading = false;
+    if (!res.ok) {
+      s.data = null;
+      s.error = res.status === 404
+        ? "복지모아 서버가 아직 공개 설정 API 를 모릅니다(v1.151.0 배포 대기)."
+        : (res.error || "불러오지 못했습니다.");
+      renderPublicPreview();
+      return;
+    }
+    s.error = "";
+    s.data = res.data || null;
+    s.loadedAt = new Date().toISOString();
+    renderPublicPreview();
+  }
+
+  async function savePublicPreview() {
+    const s = state.settings;
+    const input = $("#public-preview-input");
+    if (!s.data) { toast("먼저 ‘불러오기’로 지금 공개 건수를 읽어 주세요.", true); return; }
+    const raw = input ? String(input.value || "").trim() : "";
+    const count = Number(raw);
+    if (!raw || !Number.isFinite(count) || Math.floor(count) !== count) {
+      toast("공개 건수는 정수로 넣어 주세요.", true);
+      return;
+    }
+    if (count < 5 || count > 50) { toast("공개 건수는 5~50 사이로 넣어 주세요.", true); return; }
+    const button = $("#public-preview-save");
+    if (button) { button.disabled = true; button.textContent = "저장 중…"; }
+    s.saving = true;
+    const res = await apiRequest("/api/admin/settings", { method: "PUT", json: true, body: JSON.stringify({ publicPreviewCount: count }) });
+    s.saving = false;
+    if (button) { button.disabled = false; button.textContent = "공개 건수 저장"; }
+    if (!res.ok) { toast(res.error || "공개 건수를 저장하지 못했습니다.", true); return; }
+    toast((res.data && res.data.message) || `비로그인 공개 복지 건수를 ${count}건으로 저장했습니다.`);
+    addLog(`공개 복지 건수 저장 · ${count}건`);
+    await loadPublicPreview();
   }
 
   /* ───────────── 📊 통계 카드 순서 (2026-11-26 v=54) ─────────────

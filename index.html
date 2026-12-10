@@ -19,7 +19,7 @@
 <link rel="stylesheet" href="assets/css/admin.css?v=107">
 <link rel="stylesheet" href="assets/css/finance.css?v=92">
 <link rel="stylesheet" href="assets/css/memo.css?v=117">
-<link rel="stylesheet" href="assets/css/team-chat.css?v=124">
+<link rel="stylesheet" href="assets/css/team-chat.css?v=125">
 <link rel="stylesheet" href="assets/css/pickle-ping.css?v=118">
 </head>
 <body>
@@ -92,7 +92,7 @@
       </span>
       <span class="topbar-title">모아 어드민</span>
       <span class="mode-chip" id="mode-chip">데모 모드</span>
-      <span class="build-chip" id="build-chip" title="지금 보고 있는 화면의 빌드 번호입니다. 이 번호가 다르면 새로고침해 주세요.">v=124</span>
+      <span class="build-chip" id="build-chip" title="지금 보고 있는 화면의 빌드 번호입니다. 이 번호가 다르면 새로고침해 주세요.">v=125</span>
     </div>
 
     <div class="site-switch" role="tablist" aria-label="사이트 선택">
@@ -1220,6 +1220,29 @@
           </div>
         </div>
 
+        <div class="card" id="public-preview-card">
+          <div class="card-head">
+            <h3>비로그인 공개 복지 건수 <span class="tag">public_preview_count</span></h3>
+            <span class="status-pill" id="public-preview-state">불러오기 전</span>
+          </div>
+          <div class="card-body">
+            <p class="note" id="public-preview-msg">‘불러오기’를 누르면 지금 적용 중인 공개 건수를 복지모아 서버에서 읽어 옵니다.</p>
+            <div class="inline-row stats-controls policy-actions">
+              <label class="field">
+                <span class="field-label">공개 건수</span>
+                <div class="input-suffix">
+                  <input type="number" id="public-preview-input" min="5" max="50" step="1" inputmode="numeric" aria-describedby="public-preview-help">
+                  <span>건</span>
+                </div>
+              </label>
+              <button type="button" class="btn btn-sm btn-primary" id="public-preview-save">공개 건수 저장</button>
+              <button type="button" class="btn btn-sm btn-ghost" id="public-preview-reload">불러오기</button>
+              <span class="muted small" id="public-preview-updated"></span>
+            </div>
+            <p class="note" id="public-preview-help">기업 상세에서 <b>로그인하지 않은 방문자·검색·광고 심사 봇에게 그대로 보이는 복지 건수</b>입니다(기본 15건, 5~50 사이). 이 건수까지는 서버가 그린 HTML 에 제목·요약·금액·출처가 정적으로 들어가고, 넘는 항목과 비교·투표·댓글 같은 심화 기능만 사내메일 인증 안내로 남깁니다. 저장하면 서버 재배포 없이 다음 요청부터 적용되며, 공유 캐시(Cloudflare) 때문에 사이트에는 1분 안에 보입니다. 복지 5건 미만 기업 페이지의 색인 여부(noindex)는 이 값과 별개로 고정입니다.</p>
+          </div>
+        </div>
+
         <div class="card">
           <div class="card-head"><h3>지금 적용되는 권한 <span class="tag">live</span></h3></div>
           <div class="card-body">
@@ -1798,13 +1821,13 @@
 <div class="toast" id="toast" hidden></div>
 
 <script src="assets/js/sites.js?v=96"></script>
-<script src="assets/js/device-id.js?v=124"></script>
+<script src="assets/js/device-id.js?v=125"></script>
 <script src="assets/js/finance.js?v=92"></script>
-<script src="assets/js/memo.js?v=124"></script>
-<script src="assets/js/team-chat.js?v=124"></script>
+<script src="assets/js/memo.js?v=125"></script>
+<script src="assets/js/team-chat.js?v=125"></script>
 <script src="assets/js/pickle-ping.js?v=118"></script>
 <script src="assets/js/xlsx.js?v=107"></script>
-<script src="assets/js/app.js?v=124"></script>
+<script src="assets/js/app.js?v=125"></script>
 <script src="assets/js/pwa.js?v=92"></script>
 </body>
 </html>
