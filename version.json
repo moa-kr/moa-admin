@@ -1,6 +1,6 @@
 {
-  "version": 126,
-  "build": "v=126",
-  "builtAt": "2026-12-11T13:40:00+09:00",
-  "note": "📱 ② 탭·섹션 순서에 복지모아 모바일 하단 고정 바 5탭 순서·모바일 광고 위치(mobileBottomNavOrder·mobileAdPlacement) 제어 추가"
+  "version": 127,
+  "build": "v=127",
+  "builtAt": "2026-12-11T14:40:00+09:00",
+  "note": "🔔 복지모아 모바일 하단 고정 바 5번째 탭을 전체메뉴(menu) → 알림(notifications)으로 변경 — 예전 저장본의 menu 는 불러올 때 notifications 로 자동 변환"
 }

@@ -277,16 +277,20 @@
     ["calculator", "복지 계산기"],
     ["compare", "비교하기"]
   ];
-  /* 📱 모바일 하단 고정 바(2026-12-11 v=126) — 폰 화면(≤768px) 맨 아래 1줄 바의 5개 탭입니다.
+  /* 📱 모바일 하단 고정 바(2026-12-11 v=126 → v=127) — 폰 화면(≤768px) 맨 아래 1줄 바의 5개 탭입니다.
      키는 복지모아 HTML 의 [data-mobile-nav] 값과 같아야 하고, 저장은 site-config.json 의
-     mobileBottomNavOrder(키 배열)로 갑니다. 5개는 순서만 바뀌고 빠지지는 않습니다. */
+     mobileBottomNavOrder(키 배열)로 갑니다. 5개는 순서만 바뀌고 빠지지는 않습니다.
+     v=127: 5번째 탭이 전체메뉴(menu) → 알림(notifications)으로 바뀌었습니다(오른쪽 위 ≡ 전체메뉴와 중복이라).
+     예전 저장본의 "menu" 는 BOKJIMOA_MOBILE_NAV_ALIAS 로 "notifications" 자리에 읽습니다. */
   const BOKJIMOA_MOBILE_NAV = [
     ["home", "홈"],
     ["companies", "회사찾기"],
     ["compare", "비교"],
     ["bargaining", "임단협"],
-    ["menu", "전체메뉴"]
+    ["notifications", "알림"]
   ];
+  /* v=126 까지 저장본에 쓰던 키 → 지금 키. 옛 키가 남아 있어도 같은 자리의 새 탭으로 읽는다. */
+  const BOKJIMOA_MOBILE_NAV_ALIAS = { menu: "notifications" };
   /* 모바일 애드센스 슬롯을 놓을 자리 — mobileAdPlacement 의 선택지입니다.
      기본값(footer-top)은 폰 첫 화면(above-the-fold)에 광고가 걸리지 않는 위치입니다. */
   const MOBILE_AD_PLACEMENTS = [
@@ -834,6 +838,7 @@
       sections: decorateSections(BOKJIMOA_SECTION_META, BOKJIMOA_FIELDS, BOKJIMOA_TAB_HEADS, BOKJIMOA_TAB_EXTRAS),
       tabs: BOKJIMOA_TABS,
       mobileNav: BOKJIMOA_MOBILE_NAV.map(([id, label]) => ({ id, label })),
+      mobileNavAliases: BOKJIMOA_MOBILE_NAV_ALIAS,
       mobileAdPlacements: MOBILE_AD_PLACEMENTS.map(([id, label]) => ({ id, label }))
   };
   BOKJIMOA_SITE.copyGroups = buildCopyGroups({

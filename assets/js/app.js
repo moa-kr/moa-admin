@@ -1808,9 +1808,15 @@
     const site = SITES[siteId || state.site];
     if (!cfg || !site || !(site.mobileNav || []).length) return cfg;
     const valid = site.mobileNav.map((item) => item.id);
+    const aliases = site.mobileNavAliases || {};
     const order = [];
     const saved = Array.isArray(cfg.mobileBottomNavOrder) ? cfg.mobileBottomNavOrder : [];
-    saved.forEach((id) => { if (valid.includes(id) && !order.includes(id)) order.push(id); });
+    saved.forEach((raw) => {
+      // v=127: 예전 저장본의 "menu"(전체메뉴)는 같은 자리의 "notifications"(알림)로 읽는다.
+      const key = String(raw == null ? "" : raw).trim().toLowerCase();
+      const id = aliases[key] || key;
+      if (valid.includes(id) && !order.includes(id)) order.push(id);
+    });
     valid.forEach((id) => { if (!order.includes(id)) order.push(id); });
     cfg.mobileBottomNavOrder = order;
     const placements = (site.mobileAdPlacements || []).map((item) => item.id);

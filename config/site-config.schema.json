@@ -153,12 +153,12 @@
     },
     "mobileBottomNavOrder": {
       "type": "array",
-      "description": "회사복지모아 모바일(≤768px) 하단 고정 바의 5개 탭 순서. 회사복지모아(v1.296.0 이상)만 읽습니다. 빠졌거나 잘못된 값이면 기본 순서로 폴백합니다.",
-      "items": { "type": "string", "enum": ["home", "companies", "compare", "bargaining", "menu"] },
+      "description": "회사복지모아 모바일(≤768px) 하단 고정 바의 5개 탭 순서. 회사복지모아(v1.296.0 이상)만 읽습니다. 5번째 탭 키는 v=127 부터 notifications(알림)이며, 예전 저장본의 menu(전체메뉴)는 불러올 때 notifications 로 바꿔 읽습니다. 빠졌거나 잘못된 값이면 기본 순서로 폴백합니다.",
+      "items": { "type": "string", "enum": ["home", "companies", "compare", "bargaining", "notifications"] },
       "minItems": 5,
       "maxItems": 5,
       "uniqueItems": true,
-      "default": ["home", "companies", "compare", "bargaining", "menu"]
+      "default": ["home", "companies", "compare", "bargaining", "notifications"]
     },
     "mobileAdPlacement": {
       "type": "string",
