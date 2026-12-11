@@ -39,7 +39,8 @@
   const ATTACH_MAX = 5;
   const IMAGE_MAX = 10 * 1024 * 1024;
   const VIDEO_MAX = 30 * 1024 * 1024;
-  const ATTACH_TYPES = /^(image\/(png|jpeg|webp|gif)|video\/(mp4|webm|quicktime))$/;
+  const PDF_MAX = 20 * 1024 * 1024;
+  const ATTACH_TYPES = /^(image\/(png|jpeg|webp|gif)|video\/(mp4|webm|quicktime)|application\/pdf)$/;
 
   let request = null;
   let destroyed = false;
@@ -370,35 +371,36 @@
   function addFiles(fileList) {
     const files = Array.from(fileList || []);
     if (!files.length) return;
-    if (!request) { toastError("로그인하면 사진·동영상을 붙일 수 있습니다."); return; }
+    if (!request) { toastError("로그인하면 사진·동영상·PDF를 붙일 수 있습니다."); return; }
     let rejected = 0;
     files.forEach((file) => {
       if (rejected) return;
       if (state.drafts.length >= ATTACH_MAX) {
-        toastError(`사진·동영상은 한 번에 ${ATTACH_MAX}개까지 붙일 수 있습니다. 보내거나 ✕ 로 지운 뒤 더 붙여 주세요.`);
+        toastError(`사진·동영상·PDF는 한 번에 ${ATTACH_MAX}개까지 붙일 수 있습니다. 보내거나 ✕ 로 지운 뒤 더 붙여 주세요.`);
         rejected += 1;
         return;
       }
       const mime = String(file.type || "").toLowerCase();
       if (!ATTACH_TYPES.test(mime)) {
-        toastError(`‘${file.name || "파일"}’ 은(는) 붙일 수 없는 형식입니다 — 사진(PNG·JPG·WEBP·GIF)과 동영상(MP4·WEBM·MOV)만 됩니다.`);
+        toastError(`‘${file.name || "파일"}’ 은(는) 붙일 수 없는 형식입니다 — 사진(PNG·JPG·WEBP·GIF)·동영상(MP4·WEBM·MOV)·PDF만 됩니다.`);
         return;
       }
       const video = mime.indexOf("video/") === 0;
-      const limit = video ? VIDEO_MAX : IMAGE_MAX;
+      const pdf = mime === "application/pdf";
+      const limit = video ? VIDEO_MAX : pdf ? PDF_MAX : IMAGE_MAX;
       if (file.size > limit) {
-        toastError(`‘${file.name || "파일"}’ 은(는) ${video ? "30MB" : "10MB"}를 넘습니다 (${fmtSize(file.size)}). 줄여서 다시 올려 주세요.`);
+        toastError(`‘${file.name || "파일"}’ 은(는) ${video ? "30MB" : pdf ? "20MB" : "10MB"}를 넘습니다 (${fmtSize(file.size)}). 줄여서 다시 올려 주세요.`);
         return;
       }
       state.draftSeq += 1;
       const draft = {
         key: `d${state.draftSeq}`,
         file,
-        name: file.name || (video ? "동영상" : "사진"),
+        name: file.name || (video ? "동영상" : pdf ? "PDF 문서" : "사진"),
         size: file.size,
-        kind: video ? "video" : "image",
+        kind: video ? "video" : pdf ? "pdf" : "image",
         mime,
-        preview: video ? "" : URL.createObjectURL(file),
+        preview: video || pdf ? "" : URL.createObjectURL(file),
         status: "uploading",
         id: "",
         url: "",
@@ -464,7 +466,7 @@
   function draftHtml(draft) {
     const thumb = draft.kind === "image" && draft.preview
       ? `<img src="${esc(draft.preview)}" alt="">`
-      : `<span class="tc-draft-icon">${draft.kind === "video" ? "🎬" : "🖼"}</span>`;
+      : `<span class="tc-draft-icon">${draft.kind === "video" ? "🎬" : draft.kind === "pdf" ? "📄" : "🖼"}</span>`;
     const state1 = draft.status === "uploading"
       ? `<span class="tc-draft-state is-loading">올리는 중…</span>`
       : draft.status === "error"
@@ -472,7 +474,7 @@
         : `<span class="tc-draft-state is-ok">✓ 올라갔습니다</span>`;
     return `<div class="tc-draft${draft.status === "error" ? " is-bad" : ""}" data-tc-draft="${esc(draft.key)}">
       <div class="tc-draft-thumb">${thumb}</div>
-      <div class="tc-draft-meta"><b title="${esc(draft.name)}">${esc(draft.name)}</b><span>${esc(fmtSize(draft.size))} · ${draft.kind === "video" ? "동영상" : "사진"}</span>${state1}</div>
+      <div class="tc-draft-meta"><b title="${esc(draft.name)}">${esc(draft.name)}</b><span>${esc(fmtSize(draft.size))} · ${draft.kind === "video" ? "동영상" : draft.kind === "pdf" ? "PDF" : "사진"}</span>${state1}</div>
       <button type="button" class="tc-draft-x" data-tc-draft-remove="${esc(draft.key)}" aria-label="이 첨부 취소">✕</button>
     </div>`;
   }
@@ -493,6 +495,15 @@
       const size = esc(att.sizeLabel || fmtSize(att.size));
       const url = esc(absoluteUrl(att.url || ""));
       const download = esc(absoluteUrl(att.downloadUrl || att.url || ""));
+      if (att.kind === "pdf") {
+        return `<figure class="tc-att is-file">
+          <a class="tc-att-file" href="${url}" target="_blank" rel="noopener" title="새 탭에서 열기">
+            <span class="tc-att-file-icon" aria-hidden="true">📄</span>
+            <span class="tc-att-file-name" title="${name}">${name}</span>
+          </a>
+          <figcaption><span class="tc-att-size">${size} · PDF</span><a class="tc-att-save" href="${download}" download title="내려받기">⬇ 저장</a></figcaption>
+        </figure>`;
+      }
       if (att.kind === "video") {
         return `<figure class="tc-att is-video">
           <video src="${url}" controls playsinline preload="metadata"></video>
@@ -842,6 +853,7 @@
     if (text) return text;
     const files = Array.isArray(row.attachments) ? row.attachments : [];
     if (!files.length) return "";
+    if (files.some((att) => att.kind === "pdf")) return "[PDF]";
     return files.some((att) => att.kind === "video") ? "[동영상]" : "[사진]";
   }
 
