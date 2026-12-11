@@ -32,6 +32,10 @@
   const POLL_MS = 10000;
   const STALE_MS = 15000;
   const MENTION_ALL = "all";
+  /* 폰에서 자동 새로고침 기본값(2026-12-11 v=129) — 부장님 요청: PC는 10초 자동이 편하지만
+     폰에서는 수동으로 받고 싶다고 해, 좁은 화면은 체크를 풀어 둔 상태로 열고
+     직접 켜고 끈 선택은 이 기기에 기억한다. */
+  const AUTO_LS = "moa-admin.team-chat.auto";
   /* 보내는 사람은 부장님(boss) 고정 — 서버도 senderId 가 없으면 boss 로 저장한다. */
   const SENDER_ID = "boss";
   /* 첨부 한도 — 서버(lib/admin-team-chat-attachments.js)와 같은 값. 여기서 먼저 막아
@@ -46,6 +50,23 @@
   let destroyed = false;
 
   const root = () => document.getElementById("tc-root");
+  function narrowScreen() {
+    try { return window.matchMedia("(max-width: 820px)").matches; } catch (err) { return false; }
+  }
+  /* 이 기기에서 고른 값이 있으면 그것을, 없으면 좁은 화면(폰)은 끔·넓은 화면(PC)은 켬(2026-12-11 v=129). */
+  function defaultAuto() {
+    try {
+      const saved = localStorage.getItem(AUTO_LS);
+      if (saved === "1") return true;
+      if (saved === "0") return false;
+    } catch (err) { /* 무시 */ }
+    return !narrowScreen();
+  }
+  function syncAutoBox() {
+    const box = $("#tc-auto");
+    if (box) box.checked = Boolean(state.auto);
+  }
+
   const $ = (sel) => (root() ? root().querySelector(sel) : null);
   const $$ = (sel) => (root() ? Array.from(root().querySelectorAll(sel)) : []);
 
@@ -1148,6 +1169,7 @@
       const el = event.target;
       if (el.id === "tc-auto") {
         state.auto = Boolean(el.checked);
+        try { localStorage.setItem(AUTO_LS, state.auto ? "1" : "0"); } catch (err) { /* 무시 */ }
         toast(state.auto ? "10초마다 새로고침합니다." : "자동 새로고침을 껐습니다 — 🔄 로 직접 받으세요.");
         return;
       }
@@ -1268,7 +1290,8 @@
     init(options) {
       request = options && options.request ? options.request : null;
       bind();
-      state.auto = true;
+      state.auto = defaultAuto();
+      syncAutoBox();
       state.stickBottom = true;
       renderAll({});
       setSync("로그인하면 불러옵니다");

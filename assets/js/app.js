@@ -14,7 +14,11 @@
     // 📊 통계 카드 순서(2026-11-26 v=54) — 이 브라우저에만 남는 보기 설정
     statsOrder: "moa-admin.stats.order",
     // 📊 통계에서 숨긴 카드(2026-11-28 v=65) — 예: ["social"]
-    statsHidden: "moa-admin.stats.hidden"
+    statsHidden: "moa-admin.stats.hidden",
+    // ⭐ 어드민을 열었을 때 첫 화면(2026-12-11 v=129) — 부장님이 직접 고정한 탭
+    startTab: "moa-admin.start.tab",
+    // 마지막에 보던 탭 — 고정한 시작 화면이 없을 때 이 자리로 다시 연다
+    lastTab: "moa-admin.last.tab"
   };
   const REMEMBER_DAYS = 90;
   /* 「페이지·탭별 체류시간」은 한 번에 5개씩 — 더보기·접기의 단위(2026-11-26 v=56). */
@@ -229,6 +233,31 @@
      모아 어드민은 이제 `📊 통계`로 열린다. 주소에 탭을 적어 둔 경우(`#stats`·`#finance`·?tab=notice,
      `#통계`처럼 한글도 됨)만 그 탭으로 열고, 탭을 바꾸면 주소의 `#` 도 같이 따라가 새로고침해도 그 자리에 선다. */
   const TAB_IDS = ["notice", "order", "copy", "deploy", "policy", "people", "inquiry", "stats", FINANCE_TAB, MEMO_TAB, TEAMCHAT_TAB];
+
+  /* ⭐ 시작 화면(2026-12-11 v=129) — 부장님 요청: 어드민을 켜면 채팅창이 먼저 보이게 하되,
+     원하는 화면을 직접 고정할 수도 있게 한다.
+     우선순위: 주소에 적힌 탭 → ⭐ 고정한 탭 → 마지막에 보던 탭 → 팀 채팅. */
+  function storedTab(key) {
+    try {
+      const value = String(localStorage.getItem(key) || "").trim();
+      return TAB_IDS.indexOf(value) >= 0 ? value : "";
+    } catch (err) { return ""; }
+  }
+  function pinnedTab() { return storedTab(LS.startTab); }
+  function rememberTab(tabId) {
+    try { localStorage.setItem(LS.lastTab, tabId); } catch (err) { /* 무시 */ }
+  }
+  function startTab() {
+    return pinnedTab() || storedTab(LS.lastTab) || TEAMCHAT_TAB;
+  }
+  function syncStartPin() {
+    const btn = $("#btn-start-tab");
+    if (!btn) return;
+    const on = pinnedTab() === state.tab;
+    btn.classList.toggle("is-on", on);
+    btn.setAttribute("aria-pressed", on ? "true" : "false");
+    btn.textContent = on ? "⭐ 시작 화면 고정됨" : "⭐ 시작 화면";
+  }
   const TAB_ALIAS = {
     "통계": "stats", "방문통계": "stats", "재무": "finance", "개인재무": "finance",
     "메모": "memo", "메모장": "memo", "작업메모": "memo", "지시": "memo", "memo": "memo",
@@ -297,8 +326,8 @@
   const state = {
     session: null,                 // {token, key, mode, login, avatar, repos, remember}
     site: "pokemoa",
-    // 첫 화면은 📊 통계 — 주소에 다른 탭을 적었을 때만 그 탭으로(v=85).
-    tab: tabFromUrl() || "stats",
+    // 첫 화면 — 주소에 탭을 적었으면 그 탭, 아니면 ⭐ 고정한 탭 · 마지막에 보던 탭 · 팀 채팅(v=129).
+    tab: tabFromUrl() || startTab(),
     configs: { pokemoa: clone(SITES.pokemoa.defaults), bokjimoa: clone(SITES.bokjimoa.defaults) },
     dirty: { pokemoa: false, bokjimoa: false },
     source: { pokemoa: "기본값", bokjimoa: "기본값" },
@@ -918,6 +947,7 @@
     if (state.tab === MEMO_TAB && !signedIn()) state.tab = "notice";
     if (state.tab === TEAMCHAT_TAB && !signedIn()) state.tab = "notice";
     syncTabs();
+    syncStartPin();
     // 💰 개인 재무·🗒️ 메모장·💬 팀 채팅 모드는 어느 사이트 화면도 아니다 — 두 사이트 pill 을 모두 해제하고
     //    헤더의 그 버튼을 눌린 모양(.is-on)으로 남겨 지금 보는 화면을 알린다.
     const financeMode = state.tab === FINANCE_TAB;
@@ -999,6 +1029,7 @@
     if (tabId === "people" && state.site !== "bokjimoa") return;
     const changed = state.tab !== tabId;
     state.tab = tabId;
+    rememberTab(tabId);
     saveUi();
     applyTab();
     if (tabId === FINANCE_TAB && window.MOA_FINANCE) window.MOA_FINANCE.enter();
@@ -1342,6 +1373,20 @@
 
     // 로그아웃
     $("#btn-logout").addEventListener("click", logout);
+
+    // ⭐ 시작 화면 고정 — 지금 보는 탭을 다음에 어드민을 열었을 때의 첫 화면으로 남긴다.
+    const startBtn = $("#btn-start-tab");
+    if (startBtn) {
+      startBtn.addEventListener("click", () => {
+        const next = pinnedTab() === state.tab ? "" : state.tab;
+        try {
+          if (next) localStorage.setItem(LS.startTab, next);
+          else localStorage.removeItem(LS.startTab);
+        } catch (err) { /* 무시 */ }
+        syncStartPin();
+        toast(next ? "이 화면을 시작 화면으로 고정했습니다." : "시작 화면 고정을 풀었습니다 — 마지막에 보던 화면으로 열립니다.");
+      });
+    }
 
     // 미리보기(모바일 오버레이)
     $("#btn-preview-toggle").addEventListener("click", (event) => {
