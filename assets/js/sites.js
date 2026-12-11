@@ -277,6 +277,24 @@
     ["calculator", "복지 계산기"],
     ["compare", "비교하기"]
   ];
+  /* 📱 모바일 하단 고정 바(2026-12-11 v=126) — 폰 화면(≤768px) 맨 아래 1줄 바의 5개 탭입니다.
+     키는 복지모아 HTML 의 [data-mobile-nav] 값과 같아야 하고, 저장은 site-config.json 의
+     mobileBottomNavOrder(키 배열)로 갑니다. 5개는 순서만 바뀌고 빠지지는 않습니다. */
+  const BOKJIMOA_MOBILE_NAV = [
+    ["home", "홈"],
+    ["companies", "회사찾기"],
+    ["compare", "비교"],
+    ["bargaining", "임단협"],
+    ["menu", "전체메뉴"]
+  ];
+  /* 모바일 애드센스 슬롯을 놓을 자리 — mobileAdPlacement 의 선택지입니다.
+     기본값(footer-top)은 폰 첫 화면(above-the-fold)에 광고가 걸리지 않는 위치입니다. */
+  const MOBILE_AD_PLACEMENTS = [
+    ["below-chips", "인기 기업 아래"],
+    ["below-banner", "직접 등록 배너 아래"],
+    ["footer-top", "본문 하단(푸터 위)"],
+    ["hidden", "숨김"]
+  ];
   const POKEMOA_TAB_HEADS = {
     "map": ["mapEyebrow", "mapTitle", "mapLead"],
     "home": [],
@@ -763,6 +781,9 @@
       tabs: BOKJIMOA_TABS.map(([id, label], i) => ({ id, label, visible: true, order: i + 1 })),
       sections: BOKJIMOA_SECTION_DEFAULTS
     },
+    /* 📱 모바일 하단 고정 바 순서 · 광고 위치 (2026-12-11 v=126) — bokjinabi 지역 기본값과 같다. */
+    mobileBottomNavOrder: BOKJIMOA_MOBILE_NAV.map(([id]) => id),
+    mobileAdPlacement: "footer-top",
     cards: [
       { id: "companies", title: "등록 기업", description: "복지 정보가 올라온 기업 수", visible: true, order: 1 },
       { id: "items", title: "복지 항목", description: "검증된 복지 항목 수", visible: true, order: 2 },
@@ -811,7 +832,9 @@
       features: [],
       fields: BOKJIMOA_FIELDS,
       sections: decorateSections(BOKJIMOA_SECTION_META, BOKJIMOA_FIELDS, BOKJIMOA_TAB_HEADS, BOKJIMOA_TAB_EXTRAS),
-      tabs: BOKJIMOA_TABS
+      tabs: BOKJIMOA_TABS,
+      mobileNav: BOKJIMOA_MOBILE_NAV.map(([id, label]) => ({ id, label })),
+      mobileAdPlacements: MOBILE_AD_PLACEMENTS.map(([id, label]) => ({ id, label }))
   };
   BOKJIMOA_SITE.copyGroups = buildCopyGroups({
       tabs: BOKJIMOA_TABS,

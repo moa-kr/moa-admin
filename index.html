@@ -92,7 +92,7 @@
       </span>
       <span class="topbar-title">모아 어드민</span>
       <span class="mode-chip" id="mode-chip">데모 모드</span>
-      <span class="build-chip" id="build-chip" title="지금 보고 있는 화면의 빌드 번호입니다. 이 번호가 다르면 새로고침해 주세요.">v=125</span>
+      <span class="build-chip" id="build-chip" title="지금 보고 있는 화면의 빌드 번호입니다. 이 번호가 다르면 새로고침해 주세요.">v=126</span>
     </div>
 
     <div class="site-switch" role="tablist" aria-label="사이트 선택">
@@ -409,6 +409,36 @@
             <span class="muted small">이름은 눌러서 수정 · ⠿ 끌어서 정렬</span>
           </div>
           <div class="reorder" id="list-tabs" data-list="tabs"></div>
+        </div>
+
+        <div class="card" data-only-site="bokjimoa">
+          <div class="card-head">
+            <h3>📱 모바일 하단 고정 바 <span class="tag">mobileBottomNavOrder</span></h3>
+            <span class="muted small">폰 화면 맨 아래 5탭 · ▲▼로 순서 변경</span>
+          </div>
+          <div class="card-body">
+            <p class="note">폰(≤768px) 화면 맨 아래에 늘 떠 있는 1줄 바입니다. ▲▼로 순서를 바꾸고 저장하면 사이트 하단 바가 그 순서로 바뀝니다. 5개 탭은 모두 남아 있어야 하고, 빠지거나 잘못된 값이 저장돼 있으면 기본 순서(홈 → 회사찾기 → 비교 → 임단협 → 전체메뉴)로 되돌립니다.</p>
+            <div class="reorder" id="list-bottomnav"></div>
+          </div>
+        </div>
+
+        <div class="card" data-only-site="bokjimoa">
+          <div class="card-head">
+            <h3>📱 모바일 광고 위치 <span class="tag">mobileAdPlacement</span></h3>
+            <span class="muted small">첫 화면에는 띄우지 않기</span>
+          </div>
+          <div class="card-body">
+            <label class="field">
+              <span class="field-label">모바일 애드센스 슬롯을 놓을 자리</span>
+              <select data-bind="mobileAdPlacement" id="mobile-ad-placement">
+                <option value="below-chips">인기 기업 아래</option>
+                <option value="below-banner">직접 등록 배너 아래</option>
+                <option value="footer-top">본문 하단(푸터 위)</option>
+                <option value="hidden">숨김</option>
+              </select>
+            </label>
+            <p class="note" id="mobile-ad-note">기본값은 <b>본문 하단(푸터 위)</b> — 폰 390px·360px 첫 화면에는 광고가 보이지 않고, 스크롤을 내려야 나옵니다. ‘인기 기업 아래’·‘직접 등록 배너 아래’는 첫 화면에 걸릴 수 있어요.</p>
+          </div>
         </div>
 
         <div class="card">
@@ -1820,14 +1850,14 @@
 
 <div class="toast" id="toast" hidden></div>
 
-<script src="assets/js/sites.js?v=96"></script>
+<script src="assets/js/sites.js?v=97"></script>
 <script src="assets/js/device-id.js?v=125"></script>
 <script src="assets/js/finance.js?v=92"></script>
 <script src="assets/js/memo.js?v=125"></script>
 <script src="assets/js/team-chat.js?v=125"></script>
 <script src="assets/js/pickle-ping.js?v=118"></script>
 <script src="assets/js/xlsx.js?v=107"></script>
-<script src="assets/js/app.js?v=125"></script>
+<script src="assets/js/app.js?v=126"></script>
 <script src="assets/js/pwa.js?v=92"></script>
 </body>
 </html>

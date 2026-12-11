@@ -199,6 +199,14 @@
       "order": 3
     }
   ],
+  "mobileBottomNavOrder": [
+    "home",
+    "companies",
+    "compare",
+    "bargaining",
+    "menu"
+  ],
+  "mobileAdPlacement": "footer-top",
   "meta": {
     "updatedBy": "moa-admin",
     "updatedAt": null,

@@ -1243,6 +1243,8 @@
       const box = $(`#list-${listName}`);
       bindReorder(box, listName);
     });
+    // 📱 모바일 하단 고정 바 순서 · 광고 위치(v=126)
+    bindMobileNav();
 
     // ② 탭 안 섹션 — 편집할 탭 고르기
     const sectionTabs = $("#section-tabs");
@@ -1793,6 +1795,111 @@
     schedulePreview();
   }
 
+  /* ───────────── 📱 모바일 하단 고정 바 · 광고 위치 (2026-12-11 v=126 · 복지모아) ─────────────
+     site-config.json 의 mobileBottomNavOrder(5개 탭 키 배열) · mobileAdPlacement(문자열)을
+     어드민에서 읽고 고친다. 값이 빠졌거나 잘못돼 있으면 기본값으로 안전하게 되돌린 뒤 저장한다
+     (site-config.json 을 손으로 고쳐 5개 중 하나가 빠져도 사이트 하단 바가 비지 않게). */
+  function mobileDefs(siteId) {
+    const site = SITES[siteId || state.site];
+    return (site && site.mobileNav) || [];
+  }
+
+  function normalizeMobile(cfg, siteId) {
+    const site = SITES[siteId || state.site];
+    if (!cfg || !site || !(site.mobileNav || []).length) return cfg;
+    const valid = site.mobileNav.map((item) => item.id);
+    const order = [];
+    const saved = Array.isArray(cfg.mobileBottomNavOrder) ? cfg.mobileBottomNavOrder : [];
+    saved.forEach((id) => { if (valid.includes(id) && !order.includes(id)) order.push(id); });
+    valid.forEach((id) => { if (!order.includes(id)) order.push(id); });
+    cfg.mobileBottomNavOrder = order;
+    const placements = (site.mobileAdPlacements || []).map((item) => item.id);
+    if (placements.length && !placements.includes(cfg.mobileAdPlacement)) {
+      const fallback = (site.defaults && site.defaults.mobileAdPlacement) || placements[0];
+      cfg.mobileAdPlacement = placements.includes(fallback) ? fallback : placements[0];
+    }
+    return cfg;
+  }
+
+  /* 저장 결과 줄에 붙는 📱 모바일 요약 — 복지모아에만 있다(포케모아는 빈 문자열). */
+  function mobileSummary(cfg) {
+    const site = SITES[cfg.site];
+    if (!site || !(site.mobileNav || []).length) return "";
+    const labels = new Map(site.mobileNav.map((item) => [item.id, item.label]));
+    const order = (cfg.mobileBottomNavOrder || []).map((id) => labels.get(id) || id).join(" → ");
+    const ad = (site.mobileAdPlacements || []).find((item) => item.id === cfg.mobileAdPlacement);
+    return ` · 📱 하단 바 ${order || "-"} · 광고 ${ad ? ad.label : cfg.mobileAdPlacement || "-"}`;
+  }
+
+  /* 지금 사이트의 하단 바 정의 — 없으면(포케모아) 빈 배열. */
+  function renderMobileNav() {
+    const box = $("#list-bottomnav");
+    const defs = mobileDefs();
+    if (!box) return;
+    if (!defs.length) { box.innerHTML = ""; return; }
+    const cfg = normalizeMobile(config(), state.site);
+    const labels = new Map(defs.map((item) => [item.id, item.label]));
+    const last = cfg.mobileBottomNavOrder.length - 1;
+    box.innerHTML = cfg.mobileBottomNavOrder.map((id, index) => {
+      const label = labels.get(id) || id;
+      const where = index === 0 ? " · 맨 왼쪽" : index === last ? " · 맨 오른쪽" : "";
+      return `
+      <div class="rrow" data-mnav="${esc(id)}">
+        <span class="rnum">${index + 1}</span>
+        <div class="rmain">
+          <span class="rlabel">${esc(label)}</span>
+          <div class="rid">${esc(id)}${where}</div>
+        </div>
+        <div class="rmove">
+          <button type="button" class="icon-btn" data-mnav-act="up" aria-label="${esc(label)} 앞으로" ${index === 0 ? "disabled" : ""}>▲</button>
+          <button type="button" class="icon-btn" data-mnav-act="down" aria-label="${esc(label)} 뒤로" ${index === last ? "disabled" : ""}>▼</button>
+        </div>
+      </div>`;
+    }).join("");
+    updateMobileAdNote();
+  }
+
+  /* 선택한 광고 자리에 따라 ‘첫 화면에 보일 수 있음’을 미리 알려 준다. */
+  function updateMobileAdNote() {
+    const note = $("#mobile-ad-note");
+    if (!note) return;
+    const value = config().mobileAdPlacement;
+    const text = {
+      "below-chips": "‘인기 기업 아래’ — 폰 첫 화면에서 바로 보일 수 있는 자리입니다. 첫 화면에 광고를 두지 않으려면 ‘본문 하단(푸터 위)’을 골라 주세요.",
+      "below-banner": "‘직접 등록 배너 아래’ — 배너가 첫 화면에 걸리면 광고도 함께 보일 수 있습니다. 첫 화면 미노출을 지키려면 ‘본문 하단(푸터 위)’이 안전합니다.",
+      "footer-top": "‘본문 하단(푸터 위)’ — 폰 390px·360px 첫 화면에는 광고가 보이지 않고, 스크롤을 끝까지 내려야 나옵니다. 하단 고정 바와도 겹치지 않습니다.",
+      "hidden": "‘숨김’ — 모바일에서는 광고 슬롯을 아예 그리지 않습니다(광고 수익 없음)."
+    }[value];
+    note.innerHTML = text || "광고를 놓을 자리를 고르면 폰 첫 화면 노출 여부를 여기에서 확인할 수 있습니다.";
+  }
+
+  function moveMobileNav(id, delta) {
+    const cfg = normalizeMobile(config(), state.site);
+    const order = cfg.mobileBottomNavOrder;
+    const index = order.indexOf(id);
+    const target = index + delta;
+    if (index < 0 || target < 0 || target >= order.length) return;
+    order.splice(target, 0, order.splice(index, 1)[0]);
+    markDirty(true);
+    renderMobileNav();
+    schedulePreview();
+  }
+
+  function bindMobileNav() {
+    const box = $("#list-bottomnav");
+    if (box) {
+      box.addEventListener("click", (event) => {
+        const btn = event.target.closest("[data-mnav-act]");
+        if (!btn) return;
+        const row = btn.closest("[data-mnav]");
+        if (!row) return;
+        moveMobileNav(row.dataset.mnav, btn.dataset.mnavAct === "up" ? -1 : 1);
+      });
+    }
+    const select = $("#mobile-ad-placement");
+    if (select) select.addEventListener("change", updateMobileAdNote);
+  }
+
   /* ② 섹션 편집기의 입력칸 하나 — ③ 문구와 같은 정의(kind·max)를 쓴다. */
   function sectionFieldHtml(key, titleKey) {
     const field = copyFieldOf(key);
@@ -2135,11 +2242,14 @@
     $$("[data-only-site]").forEach((el) => { el.hidden = el.dataset.onlySite !== state.site; });
     const inquiryTab = $('.tab[data-tab="inquiry"]');
     if (inquiryTab) inquiryTab.hidden = state.site !== "bokjimoa";
+    // 📱 모바일 하단 바·광고 위치를 먼저 유효값으로 맞춘다(불러온 JSON·저장본이 잘못돼도 화면부터 바로잡게).
+    normalizeMobile(config(), state.site);
     applyTab();
     renderCopyForm();
     syncInputs();
     updateDerived();
     renderOrderList("tabs");
+    renderMobileNav();
     renderSectionTabs();
     renderOrderList("sections");
     renderCards();
@@ -2497,6 +2607,8 @@
       });
     cfg.cards = renumber(sortedByOrder(cfg.cards));
     if (cfg.popup.enabled && !cfg.popup.id) cfg.popup.id = `popup-${Date.now()}`;
+    // 📱 모바일 하단 바 5개 순서·광고 위치를 유효한 값으로 맞춘 뒤 저장한다(v=126).
+    normalizeMobile(cfg, id);
     return cfg;
   }
 
@@ -2615,7 +2727,7 @@
         <p><b>커밋</b> <code>${esc(shortSha || "(SHA 없음)")}</code> · <a href="${esc(commitUrl)}" target="_blank" rel="noreferrer">GitHub에서 보기</a></p>
         <p><b>저장 위치</b> ${esc(site.repo)} / ${esc(site.path)} (${esc(site.branch)})</p>
         <p><b>반영 예상</b> ${esc(site.deployKind)} — ${esc(site.deployEta)}</p>
-        <p><b>바뀐 내용</b> 공지 배너 ${payload.banner.enabled ? "ON" : "OFF"} · 팝업 ${payload.popup.enabled ? "ON" : "OFF"} · 탭 ${payload.navigation.tabs.filter((t) => t.visible).length}개 노출</p>
+        <p><b>바뀐 내용</b> 공지 배너 ${payload.banner.enabled ? "ON" : "OFF"} · 팝업 ${payload.popup.enabled ? "ON" : "OFF"} · 탭 ${payload.navigation.tabs.filter((t) => t.visible).length}개 노출${mobileSummary(payload)}</p>
         <p><a href="${esc(site.liveUrl)}" target="_blank" rel="noreferrer">사이트 열어서 확인하기 →</a></p>`, false);
 
       state.configs[state.site] = payload;
@@ -2705,6 +2817,8 @@
       merged.figurePopup = Object.assign(clone(site.defaults.figurePopup || {}), parsed.figurePopup || {});
       merged.cards = Array.isArray(parsed.cards) && parsed.cards.length ? parsed.cards : clone(site.defaults.cards);
       merged.features = Object.assign(clone(site.defaults.features || {}), parsed.features || {});
+      /* 📱 모바일 하단 바 순서 · 광고 위치(v=126) — 저장본에 잘못된 값이 있으면 기본값으로 바로잡는다. */
+      normalizeMobile(merged, siteId);
       ensureMetaSections(merged, siteId);
       state.configs[siteId] = merged;
       const savedAt = parsed.meta && parsed.meta.updatedAt ? fmtDateTime(parsed.meta.updatedAt) : "";
@@ -2748,6 +2862,7 @@
         merged.figurePopup = Object.assign(clone(site.defaults.figurePopup || {}), parsed.figurePopup || {});
         merged.cards = Array.isArray(parsed.cards) && parsed.cards.length ? parsed.cards : clone(site.defaults.cards);
         merged.features = Object.assign(clone(site.defaults.features || {}), parsed.features || {});
+        normalizeMobile(merged, state.site);
         ensureMetaSections(merged, state.site);
         state.configs[state.site] = merged;
         markDirty(true);

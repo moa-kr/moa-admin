@@ -151,6 +151,21 @@
         "additionalProperties": true
       }
     },
+    "mobileBottomNavOrder": {
+      "type": "array",
+      "description": "회사복지모아 모바일(≤768px) 하단 고정 바의 5개 탭 순서. 회사복지모아(v1.296.0 이상)만 읽습니다. 빠졌거나 잘못된 값이면 기본 순서로 폴백합니다.",
+      "items": { "type": "string", "enum": ["home", "companies", "compare", "bargaining", "menu"] },
+      "minItems": 5,
+      "maxItems": 5,
+      "uniqueItems": true,
+      "default": ["home", "companies", "compare", "bargaining", "menu"]
+    },
+    "mobileAdPlacement": {
+      "type": "string",
+      "description": "회사복지모아 모바일 애드센스 슬롯 위치. below-chips(인기 기업 아래) · below-banner(직접 등록 배너 아래) · footer-top(본문 하단·푸터 위) · hidden(숨김). 기본값은 첫 화면에 보이지 않는 footer-top.",
+      "enum": ["below-chips", "below-banner", "footer-top", "hidden"],
+      "default": "footer-top"
+    },
     "meta": {
       "type": "object",
       "properties": {

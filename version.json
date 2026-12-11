@@ -1,6 +1,6 @@
 {
-  "version": 125,
-  "build": "v=125",
-  "builtAt": "2026-12-10T12:30:00+09:00",
-  "note": "🔓 ⑥ 권한에 ‘비로그인 공개 복지 건수’ 추가 — 복지모아 GET·PUT /api/admin/settings 로 app_settings·public_preview_count(기본 15·5~50)를 읽고 저장, 사이트 재배포 없이 기업 페이지 공개 구조에 적용"
+  "version": 126,
+  "build": "v=126",
+  "builtAt": "2026-12-11T13:40:00+09:00",
+  "note": "📱 ② 탭·섹션 순서에 복지모아 모바일 하단 고정 바 5탭 순서·모바일 광고 위치(mobileBottomNavOrder·mobileAdPlacement) 제어 추가"
 }

@@ -24,6 +24,8 @@
 | `popup` | 객체 | 첫 방문 팝업(두 사이트 공통) |
 | `figurePopup` | 객체 | 포켓몬카드모아의 「팜사이즈 원더 안내」 팝업·플로팅 버튼 |
 | `navigation` | `{ tabs[], sections[] }` | 탭·섹션의 순서와 노출 |
+| `mobileBottomNavOrder` | `string[5]` | **회사복지모아 전용** — 모바일(≤768px) 하단 고정 바의 5개 탭 순서(`home`·`companies`·`compare`·`bargaining`·`menu`). 기본값 `["home","companies","compare","bargaining","menu"]`. 빠졌거나 잘못된 값이면 기본 순서로 폴백(v=126) |
+| `mobileAdPlacement` | `"below-chips"` \| `"below-banner"` \| `"footer-top"` \| `"hidden"` | **회사복지모아 전용** — 모바일 애드센스 슬롯 자리. 기본값 `footer-top`(본문 하단·푸터 위)로 첫 화면에는 보이지 않음(v=126) |
 | `cards` | 배열 | 현황 카드(제목·설명) |
 | `meta` | `{ updatedBy, updatedAt, note }` | 마지막 수정 정보(어드민이 자동 기록) |
 | `meta.maintenanceNotice` | 객체(선택) | **어드민 전용 보관값** — 🔧 태블릿 점검 공지를 켜기 전의 공지(`enabled`·`text`·`linkUrl`·`linkLabel`·`style`·`at`)와 고른 점검 시각(`window: { start, end }`, `datetime-local` 문자열). 사이트는 이 값을 읽지 않습니다. ‘원래 공지로’를 누르면 되돌린 뒤 지웁니다(v=59). |
