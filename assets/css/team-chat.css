@@ -162,6 +162,9 @@
 #tc-root #tc-input:focus { outline: none; border-color: #9db4f8; box-shadow: 0 0 0 3px rgba(44, 91, 246, .12); }
 #tc-root #tc-send { flex: none; }
 #tc-root .tc-compose-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 9px; font-size: 11.5px; color: var(--tc-muted); }
+/* 📣 호출 버튼 + 🔄 새로고침 한 묶음(2026-12-13 v=130) — 폰에서도 둘이 한 줄에 붙어 있게,
+   자리가 모자라면 이 묶음 안의 호출 바가 줄어들며 ‘호출 중’ 배지만 아래로 접는다. */
+#tc-root .tc-compose-foot .tc-tools { display: flex; align-items: center; gap: 8px; min-width: 0; flex: 0 1 auto; }
 #tc-root .tc-auto { display: inline-flex; align-items: center; gap: 6px; font-weight: 700; cursor: pointer; }
 #tc-root .tc-compose-foot .tc-sync { margin-left: auto; font-weight: 700; }
 #tc-root .tc-sync.is-ok { color: #067a53; }

@@ -1,8 +1,8 @@
-/* 모아 어드민 — 📣 코코·주디 호출 (2026-12-08 v=114 · 한 줄 배치 2026-12-09 v=117~118)
-   💬 팀 채팅과 📝 메모장 양쪽 상단에 같은 호출 바를 그린다.
+/* 모아 어드민 — 📣 코코·주디·뮤즈 호출 (2026-12-08 v=114 · 한 줄 배치 2026-12-09 v=117~118 · 뮤즈·새로고침 옆 2026-12-13 v=130)
+   💬 팀 채팅은 🔄 새로고침 옆에, 📝 메모장은 목록 위에 같은 호출 바를 그린다.
 
    - 누르면 복지모아 서버(/api/admin/pickle-ping, admin_pickle_pings 표)에 대상별 신호를 남긴다.
-     코코와 주디는 서로 다른 피클이라 **각자 자기 신호만** 보고, 처리한 뒤 자기 신호만 끈다
+     코코·주디·뮤즈는 서로 다른 AI라 **각자 자기 신호만** 보고, 처리한 뒤 자기 신호만 끈다
      (POST /api/admin/pickle-ping/ack). 한쪽이 확인해도 다른 쪽 ‘대기’ 배지는 그대로 남는다.
    - 배지는 서버가 돌려준 상태를 그대로 보여 준다. 좁은 화면에서도 한 줄에 들어가게
      ‘호출 중’ / ‘확인됨’ 과 이모지만 남기고, 지난 시간·부른 화면은 title 로 넘긴다(v=117).
@@ -20,7 +20,8 @@
   const STALE_MS = 10000;
   const TARGETS = [
     { id: "coco", label: "코코", emoji: "🥥" },
-    { id: "judy", label: "주디", emoji: "🐰" }
+    { id: "judy", label: "주디", emoji: "🐰" },
+    { id: "muse", label: "뮤즈", emoji: "🎨" }
   ];
 
   let request = null;
@@ -211,12 +212,13 @@
        부른 화면(팀 채팅/메모장)은 바 전체 title 로만 알려 준다. */
     if (container.getAttribute("data-pp-where") !== where) {
       container.setAttribute("data-pp-where", where);
-      container.title = `${where}에서 코코·주디 부르기`;
+      container.title = `${where}에서 코코·주디·뮤즈 부르기`;
     }
     return `<span class="pp-actions">
-        <button type="button" class="btn btn-xs btn-primary pp-call" data-pp-call="all" title="코코와 주디에게 각각 호출 신호를 보냅니다"><span class="pp-btn-long">📣 코코·주디 호출</span><span class="pp-btn-short">📣 둘 다</span></button>
+        <button type="button" class="btn btn-xs btn-primary pp-call" data-pp-call="all" title="코코·주디·뮤즈에게 각각 호출 신호를 보냅니다"><span class="pp-btn-long">📣 코코·주디·뮤즈 호출</span><span class="pp-btn-short">📣 셋 다</span></button>
         <button type="button" class="btn btn-xs btn-ghost" data-pp-call="coco" title="코코에게만 호출 신호를 보냅니다">🥥<span class="pp-btn-long"> 코코만</span></button>
         <button type="button" class="btn btn-xs btn-ghost" data-pp-call="judy" title="주디에게만 호출 신호를 보냅니다">🐰<span class="pp-btn-long"> 주디만</span></button>
+        <button type="button" class="btn btn-xs btn-ghost" data-pp-call="muse" title="뮤즈에게만 호출 신호를 보냅니다">🎨<span class="pp-btn-long"> 뮤즈만</span></button>
       </span>
       <span class="pp-status" aria-live="polite">${status}</span>
       ${state.error ? `<span class="pp-error">${esc(state.error)}</span>` : ""}`;
