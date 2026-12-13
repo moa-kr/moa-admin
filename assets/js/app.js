@@ -1841,9 +1841,9 @@
   }
 
   /* ───────────── 📱 모바일 하단 고정 바 · 광고 위치 (2026-12-11 v=126 · 복지모아) ─────────────
-     site-config.json 의 mobileBottomNavOrder(5개 탭 키 배열) · mobileAdPlacement(문자열)을
+     site-config.json 의 mobileBottomNavOrder(6개 탭 키 배열) · mobileAdPlacement(문자열)을
      어드민에서 읽고 고친다. 값이 빠졌거나 잘못돼 있으면 기본값으로 안전하게 되돌린 뒤 저장한다
-     (site-config.json 을 손으로 고쳐 5개 중 하나가 빠져도 사이트 하단 바가 비지 않게). */
+     (site-config.json 을 손으로 고쳐 6개 중 하나가 빠져도 사이트 하단 바가 비지 않게). */
   function mobileDefs(siteId) {
     const site = SITES[siteId || state.site];
     return (site && site.mobileNav) || [];
@@ -2658,7 +2658,7 @@
       });
     cfg.cards = renumber(sortedByOrder(cfg.cards));
     if (cfg.popup.enabled && !cfg.popup.id) cfg.popup.id = `popup-${Date.now()}`;
-    // 📱 모바일 하단 바 5개 순서·광고 위치를 유효한 값으로 맞춘 뒤 저장한다(v=126).
+    // 📱 모바일 하단 바 6개 순서·광고 위치를 유효한 값으로 맞춘 뒤 저장한다(v=126 → v=132).
     normalizeMobile(cfg, id);
     return cfg;
   }

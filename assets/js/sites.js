@@ -277,15 +277,17 @@
     ["calculator", "복지 계산기"],
     ["compare", "비교하기"]
   ];
-  /* 📱 모바일 하단 고정 바(2026-12-11 v=126 → v=127) — 폰 화면(≤768px) 맨 아래 1줄 바의 5개 탭입니다.
+  /* 📱 모바일 하단 고정 바(2026-12-11 v=126 → v=127 → 2026-12-13 v=132) — 폰 화면(≤768px) 맨 아래 1줄 바의 6개 탭입니다.
      키는 복지모아 HTML 의 [data-mobile-nav] 값과 같아야 하고, 저장은 site-config.json 의
-     mobileBottomNavOrder(키 배열)로 갑니다. 5개는 순서만 바뀌고 빠지지는 않습니다.
+     mobileBottomNavOrder(키 배열)로 갑니다. 6개는 순서만 바뀌고 빠지지는 않습니다.
      v=127: 5번째 탭이 전체메뉴(menu) → 알림(notifications)으로 바뀌었습니다(오른쪽 위 ≡ 전체메뉴와 중복이라).
+     v=132: 4번째에 복지계산기(calculator)를 넣어 6개가 됐습니다(#team-chat #381 — 홈·회사찾기·비교·복지계산기·임단협·알림).
      예전 저장본의 "menu" 는 BOKJIMOA_MOBILE_NAV_ALIAS 로 "notifications" 자리에 읽습니다. */
   const BOKJIMOA_MOBILE_NAV = [
     ["home", "홈"],
     ["companies", "회사찾기"],
     ["compare", "비교"],
+    ["calculator", "복지계산기"],
     ["bargaining", "임단협"],
     ["notifications", "알림"]
   ];
