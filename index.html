@@ -16,7 +16,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <link rel="icon" href="favicon.ico" sizes="32x32">
 <link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2032%2032'%3E%3Crect%20width='32'%20height='32'%20rx='9'%20fill='%231E293B'/%3E%3Crect%20x='7.0'%20y='7.0'%20width='7.5'%20height='7.5'%20rx='2.2'%20fill='%23FFFFFF'/%3E%3Crect%20x='17.5'%20y='7.0'%20width='7.5'%20height='7.5'%20rx='2.2'%20fill='%23FFFFFF'%20opacity='.55'/%3E%3Crect%20x='7.0'%20y='17.5'%20width='7.5'%20height='7.5'%20rx='2.2'%20fill='%23FFFFFF'%20opacity='.55'/%3E%3Cpath%20d='M18.35%2021.45L20.55%2023.62L24.55%2018.95'%20fill='none'%20stroke='%23FFFFFF'%20stroke-width='1.62'%20stroke-linecap='round'%20stroke-linejoin='round'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="assets/css/admin.css?v=107">
+<link rel="stylesheet" href="assets/css/admin.css?v=131">
 <link rel="stylesheet" href="assets/css/finance.css?v=92">
 <link rel="stylesheet" href="assets/css/memo.css?v=117">
 <link rel="stylesheet" href="assets/css/team-chat.css?v=130">
@@ -92,7 +92,7 @@
       </span>
       <span class="topbar-title">모아 어드민</span>
       <span class="mode-chip" id="mode-chip">데모 모드</span>
-      <span class="build-chip" id="build-chip" title="지금 보고 있는 화면의 빌드 번호입니다. 이 번호가 다르면 새로고침해 주세요.">v=130</span>
+      <span class="build-chip" id="build-chip" title="지금 보고 있는 화면의 빌드 번호입니다. 이 번호가 다르면 새로고침해 주세요.">v=131</span>
     </div>
 
     <div class="site-switch" role="tablist" aria-label="사이트 선택">
@@ -674,6 +674,37 @@
             </div>
             <p class="note" id="stats-msg">‘📊 통계’ 탭을 열면 최근 7일 자료를 불러옵니다.</p>
             <div class="stat-cards" id="stats-summary" hidden></div>
+          </div>
+        </div>
+
+        <!-- 💡 가입 퍼널 (2026-12-13 v=131) — 복지모아 서버 GET /api/admin/analytics 가 이미 내려주는
+             funnel(세션 단위 방문→모달→가입 시도→인증 메일→인증 완료)과 attributedSignups(회원에 남은 가입 유입)를
+             한 장에 모았다. 사이트가 포켓몬카드모아면 퍼널은 비어 오므로 그 이유를 카드 안에서 밝힌다. -->
+        <div class="card" data-stats-card="funnel">
+          <div class="card-head">
+            <h3>💡 가입 퍼널 <span class="tag">funnel</span></h3>
+            <span class="muted small">방문 → 인증 완료 · 유입 경로별</span>
+          </div>
+          <div class="card-body">
+            <div class="stat-cards" id="stats-funnel-kpis" hidden></div>
+            <div class="funnel-steps" id="stats-funnel-steps" hidden></div>
+            <p class="note" id="stats-funnel-msg">‘📊 통계’ 탭을 열면 최근 7일 가입 퍼널을 불러옵니다.</p>
+            <div class="stats-table-wrap">
+              <table class="stats-table cards-sm" id="stats-funnel-sources">
+                <thead>
+                  <tr><th data-card-title>유입 경로</th><th class="num" data-card-label="방문">방문</th><th class="num" data-card-label="모달">모달</th><th class="num" data-card-label="가입 시도">가입 시도</th><th class="num" data-card-label="인증 메일">인증 메일</th><th class="num" data-card-label="인증 완료">인증 완료</th><th class="num" data-card-label="방문→인증">방문→인증</th></tr>
+                </thead>
+                <tbody><tr><td colspan="7" class="muted small">아직 자료가 없습니다.</td></tr></tbody>
+              </table>
+            </div>
+            <div class="stats-table-wrap funnel-signups" id="stats-funnel-signups-wrap" hidden>
+              <table class="stats-table cards-sm" id="stats-funnel-signups">
+                <thead>
+                  <tr><th data-card-title>회원에 남은 가입 유입</th><th class="num" data-card-label="가입">가입</th><th class="num" data-card-label="인증">인증</th></tr>
+                </thead>
+                <tbody></tbody>
+              </table>
+            </div>
           </div>
         </div>
 
@@ -1861,7 +1892,7 @@
 <script src="assets/js/team-chat.js?v=130"></script>
 <script src="assets/js/pickle-ping.js?v=130"></script>
 <script src="assets/js/xlsx.js?v=107"></script>
-<script src="assets/js/app.js?v=130"></script>
+<script src="assets/js/app.js?v=131"></script>
 <script src="assets/js/pwa.js?v=92"></script>
 </body>
 </html>

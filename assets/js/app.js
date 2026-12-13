@@ -5395,6 +5395,11 @@
         const conn = collapseText(card, "#social-conn");
         return collapseJoin([["", live], ["", conn && conn !== "불러오기 전" ? conn : ""]]);
       }
+      case "stats:funnel": {
+        const kpis = Array.from(card.querySelectorAll("#stats-funnel-kpis .stat-card"));
+        const valueOf = (index) => (kpis[index] ? collapseText(kpis[index], "strong") : "");
+        return collapseJoin([["방문 세션", valueOf(0)], ["인증 완료", valueOf(1)], ["방문→인증", valueOf(2)]]);
+      }
       case "stats:pages": {
         const cells = Array.from(card.querySelectorAll("#stats-pages tbody tr td"));
         return cells.length >= 3 ? `${collapseText(cells[0])} 조회 ${collapseText(cells[2])}`.trim() : "";
@@ -6042,6 +6047,7 @@
       summary.innerHTML = "";
       renderStatsPages();
       [refBox, devBox, hourBox].forEach((box) => { if (box) box.innerHTML = emptyNote; });
+      renderStatsFunnel();
       renderStatsTrend();
       return;
     }
@@ -6118,7 +6124,117 @@
       }
     }
 
+    renderStatsFunnel();
     renderStatsTrend();
+  }
+
+  /* ───────────── 💡 가입 퍼널 (2026-12-13 v=131) ─────────────
+     복지모아 서버 /api/admin/analytics 의 funnel·attributedSignups 를 그린다.
+       · funnel  — 익명 세션 단위. 방문 → 가입 모달 열기 → 가입 시도 → 인증 메일 발송 → 이메일 인증 완료.
+       · bySource — 어느 유입 경로(UTM 우선, 없으면 referrer)에서 인증까지 가는지.
+       · attributedSignups — 회원 줄(users.signup_utm_*)에 남은 실제 가입자 수.
+     퍼널은 회사복지모아 이벤트로만 세므로(서버가 site=all 이면 복지모아로 고정) 포켓몬카드모아를 고르면
+     비어 온다 — 0 이 아니라 ‘이 사이트에서는 안 센다’고 밝힌다. */
+  const FUNNEL_MAX_SOURCES = 8;
+
+  function renderStatsFunnel() {
+    const stepsBox = $("#stats-funnel-steps");
+    const kpiBox = $("#stats-funnel-kpis");
+    const msg = $("#stats-funnel-msg");
+    const table = $("#stats-funnel-sources");
+    const signupWrap = $("#stats-funnel-signups-wrap");
+    if (!stepsBox || !table) return;
+    const body = table.querySelector("tbody");
+    const data = state.stats.data;
+    const funnel = data && data.funnel;
+    const setNote = (text) => { if (msg) msg.textContent = text; };
+
+    const reset = (text) => {
+      stepsBox.hidden = true;
+      stepsBox.innerHTML = "";
+      if (kpiBox) { kpiBox.hidden = true; kpiBox.innerHTML = ""; }
+      if (signupWrap) signupWrap.hidden = true;
+      if (body) body.innerHTML = '<tr><td colspan="7" class="muted small">아직 자료가 없습니다.</td></tr>';
+      setNote(text);
+    };
+
+    if (!data) {
+      reset("‘📊 통계’ 탭을 열면 가입 퍼널을 불러옵니다.");
+      return;
+    }
+    if (state.stats.site === "pokemoa") {
+      reset("가입 퍼널은 회사복지모아(bokjimoa.com)에서만 집계합니다. 위 사이트를 ‘회사복지모아’나 ‘전체 사이트’로 바꾸면 보입니다.");
+      return;
+    }
+    if (!funnel || funnel.empty) {
+        reset("이 기간에는 아직 퍼널 단계가 남은 세션이 없습니다. 방문자가 가입 모달을 열면 여기에 단계별로 쌓입니다.");
+      return;
+    }
+
+    const overall = funnel.overall || {};
+    const steps = Array.isArray(funnel.steps) ? funnel.steps : [];
+    const visits = Number(overall.visits) || 0;
+    const verified = Number(overall.verified) || 0;
+    const signedUp = Number(overall.signedUp) || 0;
+
+    // ① 퍼널 단계 — 각 단계 막대 길이는 ‘방문’ 대비 비율(단계가 올라갈수록 짧아진다).
+    stepsBox.hidden = false;
+    stepsBox.innerHTML = steps.map((step) => {
+      const count = Number(step.count) || 0;
+      const width = visits ? Math.max(count ? 2 : 0, Math.round((count / visits) * 100)) : 0;
+      const rate = step.key === "visits" ? "" : `전 단계 ${step.rateFromPrev}%`;
+      return `<div class="funnel-step" title="${esc(step.label)} ${fmtCount(count)}명 · ${esc(rate || "방문 세션")}">
+        <span class="funnel-step-label">${esc(step.label)}</span>
+        <span class="funnel-step-track"><i style="width:${width}%"></i></span>
+        <span class="funnel-step-value"><b>${fmtCount(count)}</b>${rate ? ` <em>${esc(rate)}</em>` : ""}</span>
+      </div>`;
+    }).join("");
+
+    // ② 요약 — 방문 세션·인증 완료·방문→인증 전환·인증 메일 대비 인증률.
+    if (kpiBox) {
+      kpiBox.hidden = false;
+      kpiBox.innerHTML = [
+        ["방문 세션", fmtCount(funnel.sessions || visits), "같은 세션은 한 번만"] ,
+        ["인증 완료", fmtCount(verified), signedUp ? `인증 메일 ${fmtCount(signedUp)}건 중` : "인증 메일 발송 전"],
+        ["방문→인증", `${overall.visitToVerifiedRate || 0}%`, "방문 세션 대비"],
+        ["인증 메일→인증", `${overall.verifyRate || 0}%`, "메일 발송 대비 완료"]
+      ].map(([label, value, sub]) =>
+        `<div class="stat-card"><span>${esc(label)}</span><strong>${esc(value)}</strong><em>${esc(sub)}</em></div>`
+      ).join("");
+    }
+
+    // ③ 유입 경로별 — 인증 완료가 많은 순(서버 정렬 그대로).
+    const sources = Array.isArray(funnel.bySource) ? funnel.bySource : [];
+    if (body) {
+      body.innerHTML = sources.length
+        ? sources.slice(0, FUNNEL_MAX_SOURCES).map((row) => {
+          const hostText = (row.hosts || []).filter((host) => host.host && host.host !== "direct").slice(0, 2).map((host) => host.host).join(", ");
+          return `<tr>
+            <td><b>${esc(row.label)}</b><span class="cell-sub">${esc(row.via === "utm" ? "UTM" : "referrer")}${hostText ? ` · ${esc(hostText)}` : ""}</span></td>
+            <td class="num">${fmtCount(row.visits)}</td>
+            <td class="num">${fmtCount(row.modalOpen)}</td>
+            <td class="num">${fmtCount(row.submit)}</td>
+            <td class="num">${fmtCount(row.signedUp)}</td>
+            <td class="num"><b>${fmtCount(row.verified)}</b></td>
+            <td class="num">${row.visitToVerifiedRate || 0}%</td>
+          </tr>`;
+        }).join("")
+        : '<tr><td colspan="7" class="muted small">유입 경로가 기록된 세션이 없습니다.</td></tr>';
+    }
+
+    // ④ 회원 줄에 남은 가입 유입 — 퍼널(세션)과 별개로 실제 가입자 기준.
+    const signups = Array.isArray(data.attributedSignups) ? data.attributedSignups : [];
+    if (signupWrap) {
+      const signupBody = signupWrap.querySelector("tbody");
+      signupWrap.hidden = !signups.length;
+      if (signupBody && signups.length) {
+        signupBody.innerHTML = signups.slice(0, FUNNEL_MAX_SOURCES).map((row) =>
+          `<tr><td>${esc(row.source)}</td><td class="num">${fmtCount(row.total)}</td><td class="num">${fmtCount(row.verified)}</td></tr>`
+        ).join("");
+      }
+    }
+
+    setNote(`${funnel.siteLabel || "회사복지모아"} · 최근 ${funnel.days}일 · 세션 ${fmtCount(funnel.sessions)}개 · 방문→인증 ${overall.visitToVerifiedRate || 0}%. 단계는 같은 세션이 여러 번 와도 한 번만 셉니다.`);
   }
 
   /* ───────────── 📱 인스타 · 네이버 블로그 (2026-11-26 v=53 · 2026-11-28 v=65) ─────────────
