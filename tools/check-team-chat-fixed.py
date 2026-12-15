@@ -422,7 +422,7 @@ def run():
         page.set_viewport_size({"width": 390, "height": 844})
         page.wait_for_timeout(700)
         back = page.evaluate("() => document.body.classList.contains('tc-kb')")
-        check("폰(키보드 닫힘): 군다리기 복귀", not back, str(back))
+        check("폰(키보드 닫힘): 군더더기 복귀", not back, str(back))
         page.fill("#tc-input", "")
 
         # 아주 좁은 폰 360×640
