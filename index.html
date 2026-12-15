@@ -19,7 +19,7 @@
 <link rel="stylesheet" href="assets/css/admin.css?v=131">
 <link rel="stylesheet" href="assets/css/finance.css?v=92">
 <link rel="stylesheet" href="assets/css/memo.css?v=117">
-<link rel="stylesheet" href="assets/css/team-chat.css?v=136">
+<link rel="stylesheet" href="assets/css/team-chat.css?v=137">
 <link rel="stylesheet" href="assets/css/pickle-ping.css?v=134">
 </head>
 <body>
@@ -92,7 +92,7 @@
       </span>
       <span class="topbar-title">모아 어드민</span>
       <span class="mode-chip" id="mode-chip">데모 모드</span>
-      <span class="build-chip" id="build-chip" title="지금 보고 있는 화면의 빌드 번호입니다. 이 번호가 다르면 새로고침해 주세요.">v=136</span>
+      <span class="build-chip" id="build-chip" title="지금 보고 있는 화면의 빌드 번호입니다. 이 번호가 다르면 새로고침해 주세요.">v=137</span>
     </div>
 
     <div class="site-switch" role="tablist" aria-label="사이트 선택">
@@ -1437,10 +1437,13 @@
               <!-- 호출 버튼과 새로고침은 한 묶음(.tc-tools) — 폰에서 배지가 붙어도 둘이 갈라져
                    줄이 꺾이지 않게, 자리가 모자라면 배지만 이 묶음 안에서 아래로 접힌다(v=130). -->
               <div class="tc-tools">
-                <div class="pp-bar pp-inline" data-pp-bar data-pp-source="team-chat"></div>
-                <button type="button" class="btn btn-xs btn-ghost" id="tc-refresh" title="서버에서 지금 다시 읽습니다(코코·주디·리나의 새 답도 함께)">🔄 새로고침</button>
+                <!-- 📣 셋 다 호출만 여기 남긴다 (2026-12-15 v=137 · 부장님 #672) — 개별 AI 호출([🥥][🐰][🎨])은
+                     위쪽 참여자 줄의 AI 칩이 맡는다. 그 칩은 상태 점이면서 눌러서 그 AI만 부르는 버튼이라,
+                     같은 버튼이 위·아래 두 곳에 겹쳐 있던 것을 위 한 곳으로 모았다. 메모장 호출 바는 그대로 둔다. -->
+                <div class="pp-bar pp-inline" data-pp-bar data-pp-source="team-chat" data-pp-individual="off"></div>
+                <button type="button" class="btn btn-xs btn-ghost" id="tc-refresh" title="서버에서 지금 다시 읽습니다(코코·주디·리나의 새 답도 함께)" aria-label="새로고침">🔄<span class="tc-txt"> 새로고침</span></button>
               </div>
-              <button type="button" class="btn btn-xs btn-ghost tc-clear" id="tc-clear-room" title="이 방의 대화만 모두 지웁니다(참여자는 그대로)">🧹 방 비우기</button>
+              <button type="button" class="btn btn-xs btn-ghost tc-clear" id="tc-clear-room" title="이 방의 대화만 모두 지웁니다(참여자는 그대로)" aria-label="방 비우기">🧹<span class="tc-txt"> 방 비우기</span></button>
               <label class="tc-auto"><input type="checkbox" id="tc-auto"> 10초마다 새로고침</label>
               <span class="tc-sync" id="tc-sync">로그인하면 불러옵니다</span>
             </div>
@@ -1902,10 +1905,10 @@
 <script src="assets/js/device-id.js?v=125"></script>
 <script src="assets/js/finance.js?v=92"></script>
 <script src="assets/js/memo.js?v=125"></script>
-<script src="assets/js/team-chat.js?v=136"></script>
-<script src="assets/js/pickle-ping.js?v=134"></script>
+<script src="assets/js/team-chat.js?v=137"></script>
+<script src="assets/js/pickle-ping.js?v=137"></script>
 <script src="assets/js/xlsx.js?v=107"></script>
-<script src="assets/js/app.js?v=136"></script>
+<script src="assets/js/app.js?v=137"></script>
 <script src="assets/js/pwa.js?v=92"></script>
 </body>
 </html>

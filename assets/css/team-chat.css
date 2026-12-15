@@ -49,9 +49,10 @@
   padding: 10px 12px; box-shadow: 0 1px 3px rgba(16, 31, 60, .05);
 }
 
-/* ───────── AI 생존 표시 (2026-12-15 v=133 · 호출 한 곳으로 통일 v=136) ─────────
+/* ───────── AI 생존 표시 (2026-12-15 v=133 · 칩 하나로 합침 v=137) ─────────
    👥 참여자 토글과 같은 줄에 두어, 패널을 열지 않아도 “지금 누가 살아 있나”가 보인다.
-   🔴 점만 누를 수 있고(그 AI에게만 호출 신호), 부르는 곳은 아래 호출 바 한 곳이다(#654).
+   칩은 ‘상태 점’이면서 동시에 그 AI만 부르는 버튼이다(v=137, 부장님 #672) — 부르는 곳이
+   위 칩·아래 호출 바로 겹치지 않게, 개별 호출은 이 칩 한 곳에 모았다.
    폰에서는 한 줄을 넘기면 자연스럽게 다음 줄로 접힌다. */
 #tc-root .tc-alive { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; min-height: 26px; }
 #tc-root .tc-alive-dot {
@@ -63,10 +64,12 @@
 #tc-root .tc-alive-dot.is-active { border-color: #bfe6d1; background: #f2fbf6; color: #0a7a55; }
 #tc-root .tc-alive-dot.is-waiting { border-color: #f0e0ad; background: #fffaea; color: #8a6400; }
 #tc-root .tc-alive-dot.is-stopped { border-color: #f0c9c6; background: #fff5f4; color: #a7251f; }
-/* 🔴 멈춤 점만 버튼(누르면 그 AI만 부름) — 위쪽에는 따로 [📣 깨우기] 버튼을 두지 않는다(v=136, #654). */
-#tc-root button.tc-alive-dot.is-wake { cursor: pointer; }
-#tc-root button.tc-alive-dot.is-wake:hover { background: #fff1f0; border-color: #e6a7a2; }
-#tc-root button.tc-alive-dot.is-wake:disabled { opacity: .55; cursor: default; }
+/* 칩은 모두 버튼 — 누르면 그 AI에게만 호출 신호가 간다(색은 지금 상태 그대로).#672 */
+#tc-root button.tc-alive-dot { cursor: pointer; }
+#tc-root button.tc-alive-dot:hover { box-shadow: 0 1px 5px rgba(16, 31, 60, .14); filter: brightness(.985); }
+#tc-root button.tc-alive-dot.is-stopped:hover { background: #fff1f0; border-color: #e6a7a2; }
+#tc-root button.tc-alive-dot:active { transform: translateY(1px); }
+#tc-root button.tc-alive-dot:disabled { opacity: .55; cursor: default; box-shadow: none; }
 #tc-root .tc-offline {
   font-size: 11px; font-weight: 800; color: #8a6400; background: #fffaea;
   border: 1px solid #f0e0ad; border-radius: 999px; padding: 4px 9px;
@@ -468,12 +471,13 @@ body.tc-fixed .panel[data-panel="team-chat"] .tc-help[open] .tc-help-body { max-
      탭 줄(.tabs)은 남긴다 — 채팅에서 다른 관리 화면으로 갈 길이 막히면 안 된다. */
   body.tc-fixed .topbar .site-switch { display: none; }
   body.tc-fixed .topbar2-right { display: none; }
-  /* 작성 도구 줄도 한 줄로 — 자리가 모자라면 그 줄 안에서만 옆으로 민다(높이를 더 쓰지 않게). */
-  body.tc-fixed #tc-root .tc-compose-foot { flex-wrap: nowrap; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
-  body.tc-fixed #tc-root .tc-compose-foot::-webkit-scrollbar { height: 0; }
+  /* 작성 도구 줄 — 폰에서는 옆으로 밀리지 않는다(가로 슬라이딩 없음, v=137 · #672·#678).
+     남은 셋(📣 셋 다 · 🔄 · 🧹)이 한 줄에 나란히 들어가고, 호출 배지가 붙는 날만 배지가 다음 줄로 접힌다. */
+  body.tc-fixed #tc-root .tc-compose-foot { flex-wrap: wrap; overflow: visible; column-gap: 6px; row-gap: 6px; }
   body.tc-fixed #tc-root .tc-compose-foot > * { flex: none; }
-  body.tc-fixed #tc-root .tc-compose-foot .tc-tools { flex: none; }
-  body.tc-fixed #tc-root .tc-compose-foot [data-pp-bar].pp-inline { flex-wrap: nowrap; }
+  /* 호출 바 묶음만은 줄어들 수 있게 둔다 — ‘호출 중’ 배지가 붙는 날 배지가 바 안에서 아래 줄로 접힌다. */
+  body.tc-fixed #tc-root .tc-compose-foot .tc-tools { flex: 0 1 auto; min-width: 0; max-width: 100%; }
+  body.tc-fixed #tc-root .tc-compose-foot [data-pp-bar].pp-inline { flex-wrap: wrap; min-width: 0; max-width: 100%; }
   body.tc-fixed #tc-root .tc-compose-foot .tc-sync { margin-left: 0; }
 }
 
@@ -490,4 +494,23 @@ body.tc-fixed .panel[data-panel="team-chat"] .tc-help[open] .tc-help-body { max-
   body.tc-fixed.tc-kb #tc-root .tc-compose-foot { display: none; }
   body.tc-fixed.tc-kb .layout { padding-top: 6px; }
   body.tc-fixed.tc-kb #tc-root .tc-timeline { margin-bottom: 6px; }
+}
+
+/* ───────── 📱 폰 팀 채팅 간소화 (2026-12-15 v=137 · 부장님 #669 ~ #679) ─────────
+   폰(≤640px)에서는 입력칸 언저리에 늘어선 것들을 덜어 대화 칸을 넓힌다.
+     · 입력창 위 @코코 @주디 @리나 @전체 칩 숨김(#669·#670) — 부르는 곳은 위 AI 칩과 아래 「📣 셋 다」
+     · 제목 줄의 「테스트」 숨김(#671) — 알림이 진짜 오는지는 PC 화면에서 확인
+     · 하단 상태 문구(‘서버와 연결됨 · 방금 전’ · ‘10초마다 새로고침’) 숨김(#677·#678)
+     · 🔄 새로고침 · 🧹 방 비우기는 이모지만(#678·#679)
+       — aria-label·title 은 그대로 두어 화면 낭독기·길게 눌러 설명은 예전과 같다.
+   데스크톱(>640px)은 손대지 않는다 — 칩·글씨 모두 그대로 남는다. */
+@media (max-width: 640px) {
+  #tc-root .tc-mentions { display: none !important; }
+  .panel[data-panel="team-chat"] .panel-title-row .tc-notify-test { display: none !important; }
+  #tc-root .tc-compose-foot .tc-auto,
+  #tc-root .tc-compose-foot .tc-sync { display: none !important; }
+  #tc-root .tc-compose-foot .tc-txt { display: none; }
+  /* 이모지만 남은 두 버튼이 너무 동그랗게 붙지 않게 살짝 여백만 준다. */
+  #tc-root .tc-compose-foot #tc-refresh,
+  #tc-root .tc-compose-foot #tc-clear-room { padding: 4px 8px; font-size: 13px; line-height: 1.2; }
 }

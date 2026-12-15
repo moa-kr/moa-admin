@@ -178,7 +178,8 @@
   }
 
   function setButtonsDisabled(disabled) {
-    document.querySelectorAll("[data-pp-call], [data-pp-ack]").forEach((el) => { el.disabled = disabled; });
+    /* 위쪽 AI 칩(팀 채팅 생존 표시)도 같은 호출 버튼이라 함께 잠근다 — 부르는 중에 두 번눌러 두 번 보내지 않게. */
+    document.querySelectorAll("[data-pp-call], [data-pp-ack], [data-tc-wake]").forEach((el) => { el.disabled = disabled; });
   }
 
   /* ───────── 그리기 ───────── */
@@ -219,11 +220,17 @@
       container.setAttribute("data-pp-where", where);
       container.title = `${where}에서 코코·주디·리나 부르기`;
     }
+    /* 개별 호출 버튼([🥥][🐰][🎨])은 바마다 고를 수 있다 (2026-12-15 v=137 · 부장님 #672).
+       팀 채팅은 위쪽 AI 칩(상태 점)이 그 AI만 부르는 버튼을 겸해서, 아래 바에는 「📣 셋 다」만 남긴다
+       (data-pp-individual="off"). 메모장은 위쪽에 그런 칩이 없어 예전처럼 넷 다 둔다. */
+    const individual = container.dataset.ppIndividual !== "off"
+      ? `<button type="button" class="btn btn-xs btn-ghost" data-pp-call="coco" title="코코에게만 호출 신호를 보냅니다">🥥<span class="pp-btn-long"> 코코만</span></button>
+        <button type="button" class="btn btn-xs btn-ghost" data-pp-call="judy" title="주디에게만 호출 신호를 보냅니다">🐰<span class="pp-btn-long"> 주디만</span></button>
+        <button type="button" class="btn btn-xs btn-ghost" data-pp-call="muse" title="리나에게만 호출 신호를 보냅니다">🎨<span class="pp-btn-long"> 리나만</span></button>`
+      : "";
     return `<span class="pp-actions">
         <button type="button" class="btn btn-xs btn-primary pp-call" data-pp-call="all" title="코코·주디·리나에게 각각 호출 신호를 보냅니다"><span class="pp-btn-long">📣 코코·주디·리나 호출</span><span class="pp-btn-short">📣 셋 다</span></button>
-        <button type="button" class="btn btn-xs btn-ghost" data-pp-call="coco" title="코코에게만 호출 신호를 보냅니다">🥥<span class="pp-btn-long"> 코코만</span></button>
-        <button type="button" class="btn btn-xs btn-ghost" data-pp-call="judy" title="주디에게만 호출 신호를 보냅니다">🐰<span class="pp-btn-long"> 주디만</span></button>
-        <button type="button" class="btn btn-xs btn-ghost" data-pp-call="muse" title="리나에게만 호출 신호를 보냅니다">🎨<span class="pp-btn-long"> 리나만</span></button>
+        ${individual}
       </span>
       <span class="pp-status" aria-live="polite">${status}</span>
       ${state.error ? `<span class="pp-error">${esc(state.error)}</span>` : ""}`;

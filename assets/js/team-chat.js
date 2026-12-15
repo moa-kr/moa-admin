@@ -1012,15 +1012,15 @@
     }).join("");
   }
 
-  /* ───────── AI 생존 표시 (2026-12-15 v=133 · 호출 한 곳으로 통일 v=136) ─────────
-     “주디 있니?” 를 묻는 왕복을 없애기 위해, 참여자 줄에 AI 별 점을 둔다.
+  /* ───────── AI 생존 표시 (2026-12-15 v=133 · 칸 하나로 합침 v=137) ─────────
+     “주디 있니?” 를 묻는 왕복을 없애기 위해, 참여자 줄에 AI 별 칩을 둔다.
        🟢 활동 — 예상 주기(피클 5분) 안에 확인함
        🟡 대기 — 주기를 넘겼지만 아직 살아 있는 범위(4배까지)
-       🔴 멈춤 — 한참 넘음 · 그 점을 누르면 기존 호출 신호(pickle-ping)를 그 AI에게만 보낸다.
-     부장님 지시(#654 “폰으로 보면 아래쪽에 호출도 있는데 위에도 호출 있어 통합해줘야 할 것 같아”)로
-     위쪽 참여자 줄에 따로 있던 [📣 깨우기] 버튼은 없앴다 — 부르는 곳은 아래 호출 바 한 곳이고,
-     위의 빨간 점은 ‘상태’이면서 눌러서 그 AI만 부르는 작은 손잡이로만 남긴다.
-     재료는 서버가 응답에 실어 주는 lastSeenAt·everyMin 이고, 화면은 10초마다 다시 계산한다. */
+       🔴 멈춤 — 한참 넘음
+     칩은 상태 점이면서 그 AI만 부르는 버튼이다(v=137, 부장님 #672). 전에는 🔴 일 때만 눌렸고
+     부르는 버튼은 아래 호출 바에 또 있었다 — 같은 버튼이 위·아래 두 곳에 겹쳤다.
+     이제 개별 호출은 이 칩 한 곳(위)이 맡고, 아래 바에는 「📣 셋 다」만 남긴다.
+     보내는 신호는 기존 호출(pickle-ping) 그대로다(새 표·새 경로 없음). */
   function aliveStateOf(agent) {
     if (!agent || agent.isBoss || agent.type === "user") return "boss";
     const everyMin = Number(agent.everyMin) || 0;
@@ -1045,15 +1045,14 @@
     const dots = ais.map((agent) => {
       const aliveState = aliveStateOf(agent);
       const face = ALIVE_FACE[aliveState] || "⚪";
-      const title = aliveState === "stopped"
-        ? `${aliveTitle(agent, aliveState)} · 누르면 이 AI만 부릅니다(호출)`
-        : aliveTitle(agent, aliveState);
+      const label = ALIVE_LABEL[aliveState] || aliveState;
+      const title = `${aliveTitle(agent, aliveState)} · 누르면 ${agent.name}만 부릅니다(호출)`;
       const inner = `<span class="tc-alive-emoji" aria-hidden="true">${esc(agent.emoji)}</span>${face}`;
-      /* 🔴 멈춤만 누를 수 있다 — 아래 호출 바와 같은 신호를 그 AI에게만 보낸다(새 표·새 경로 없음). */
-      if (aliveState === "stopped") {
-        return `<button type="button" class="tc-alive-dot is-stopped is-wake" data-tc-wake="${esc(agent.id)}" title="${esc(title)}">${inner}</button>`;
-      }
-      return `<span class="tc-alive-dot is-${esc(aliveState)}" data-tc-alive="${esc(agent.id)}" title="${esc(title)}">${inner}</span>`;
+      /* 칩 하나가 ‘상태 점 + 그 AI만 부르기’를 겸한다(#672) — 🟢🟡🔴 어느 상태든 눌러서 부를 수 있고,
+         색은 지금 상태를 그대로 보여 준다. 보내는 신호는 아래 호출 바·메모장과 같은 pickle-ping. */
+      return `<button type="button" class="tc-alive-dot is-${esc(aliveState)} is-wake"`
+        + ` data-tc-wake="${esc(agent.id)}" data-tc-alive="${esc(agent.id)}"`
+        + ` title="${esc(title)}" aria-label="${esc(`${agent.name} 부르기 · ${label}`)}">${inner}</button>`;
     }).join("");
     const offline = state.offline
       ? `<span class="tc-offline" title="서버에 연결하지 못해 이 기기에 저장해 둔 마지막 대화를 보여 주고 있습니다">오프라인 · 마지막으로 본 대화${state.snapshotAt ? ` (${esc(fmtShort(state.snapshotAt))})` : ""}</span>`
