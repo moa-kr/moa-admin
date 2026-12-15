@@ -20,7 +20,7 @@
 <link rel="stylesheet" href="assets/css/finance.css?v=92">
 <link rel="stylesheet" href="assets/css/memo.css?v=117">
 <link rel="stylesheet" href="assets/css/team-chat.css?v=133">
-<link rel="stylesheet" href="assets/css/pickle-ping.css?v=130">
+<link rel="stylesheet" href="assets/css/pickle-ping.css?v=134">
 </head>
 <body>
 
@@ -92,7 +92,7 @@
       </span>
       <span class="topbar-title">모아 어드민</span>
       <span class="mode-chip" id="mode-chip">데모 모드</span>
-      <span class="build-chip" id="build-chip" title="지금 보고 있는 화면의 빌드 번호입니다. 이 번호가 다르면 새로고침해 주세요.">v=133</span>
+      <span class="build-chip" id="build-chip" title="지금 보고 있는 화면의 빌드 번호입니다. 이 번호가 다르면 새로고침해 주세요.">v=134</span>
     </div>
 
     <div class="site-switch" role="tablist" aria-label="사이트 선택">
@@ -1380,7 +1380,7 @@
             <button type="button" class="btn btn-xs btn-ghost tc-notify" id="tc-notify" title="이 기기로 팀 채팅 새 글 알림을 받습니다">🔔 알림 켜기</button>
             <button type="button" class="btn btn-xs btn-ghost tc-notify-test" id="tc-notify-test" hidden title="이 기기로 테스트 알림을 보냅니다">테스트</button>
           </div>
-          <p>부장님이 지시하면 <b>코코(실행)</b>·<b>주디(메인·컨펌)</b>·<b>뮤즈(데이터·분석)</b>가 같은 방에 답을 남깁니다. <b>@코코</b>·<b>@주디</b>·<b>@뮤즈</b>·<b>@전체</b>로 부르고, 필요하면 <b>＋ 에이전트 추가</b>로 다른 AI(외부 API·웹훅)도 이 방에 들일 수 있습니다. 대화는 <b>로그인한 운영자만</b> 읽고 쓸 수 있는 서버(복지모아 PostgreSQL · <code>admin_team_chat_messages</code>)에만 저장되고, 외부 AI 키도 서버에만 두고 화면에는 끝 4자리만 보입니다.</p>
+          <p>부장님이 지시하면 <b>코코(실행)</b>·<b>주디(메인·컨펌)</b>·<b>리나(데이터 확충·분석)</b>가 같은 방에 답을 남깁니다. <b>@코코</b>·<b>@주디</b>·<b>@리나</b>·<b>@전체</b>로 부르고, 필요하면 <b>＋ 에이전트 추가</b>로 다른 AI(외부 API·웹훅)도 이 방에 들일 수 있습니다. 대화는 <b>로그인한 운영자만</b> 읽고 쓸 수 있는 서버(복지모아 PostgreSQL · <code>admin_team_chat_messages</code>)에만 저장되고, 외부 AI 키도 서버에만 두고 화면에는 끝 4자리만 보입니다.</p>
         </div>
 
         <div id="tc-root">
@@ -1392,7 +1392,7 @@
               <span class="tc-members-label">참여자 <b id="tc-members-count">0</b></span>
               <span class="tc-members-caret" aria-hidden="true">▾</span>
             </button>
-            <!-- AI 생존 표시 (2026-12-15 v=133) — 코코·주디·뮤즈가 지금 살아 있는지 점으로 보여 준다.
+            <!-- AI 생존 표시 (2026-12-15 v=133 · 리나 개명 v=134) — 코코·주디·리나가 지금 살아 있는지 점으로 보여 준다.
                  🟢 활동 / 🟡 대기 / 🔴 멈춤 · 🔴 일 때만 [📣 깨우기] 가 나타난다(기존 pickle-ping 신호). -->
             <span class="tc-alive" id="tc-alive"></span>
             <div class="tc-members-panel" id="tc-members-panel" hidden>
@@ -1421,20 +1421,20 @@
               <input type="file" id="tc-file" accept="image/png,image/jpeg,image/webp,image/gif,video/mp4,video/webm,video/quicktime,application/pdf,.pdf" multiple hidden>
               <button type="button" class="btn btn-sm btn-primary" id="tc-send">보내기</button>
             </div>
-            <!-- 📣 코코·주디·뮤즈 호출 (2026-12-13 v=130) — 부장님 지시로 호출 버튼을 🔄 새로고침 옆으로 옮겼다.
+            <!-- 📣 코코·주디·리나 호출 (2026-12-13 v=130 · 리나 개명 v=134) — 부장님 지시로 호출 버튼을 🔄 새로고침 옆으로 옮겼다.
                  부른 화면은 source=team-chat. 셋은 서로 다른 AI라 각자 자기 신호만 확인(ack)하고 끈다. -->
             <div class="tc-compose-foot">
               <!-- 호출 버튼과 새로고침은 한 묶음(.tc-tools) — 폰에서 배지가 붙어도 둘이 갈라져
                    줄이 꺾이지 않게, 자리가 모자라면 배지만 이 묶음 안에서 아래로 접힌다(v=130). -->
               <div class="tc-tools">
                 <div class="pp-bar pp-inline" data-pp-bar data-pp-source="team-chat"></div>
-                <button type="button" class="btn btn-xs btn-ghost" id="tc-refresh" title="서버에서 지금 다시 읽습니다(코코·주디·뮤즈의 새 답도 함께)">🔄 새로고침</button>
+                <button type="button" class="btn btn-xs btn-ghost" id="tc-refresh" title="서버에서 지금 다시 읽습니다(코코·주디·리나의 새 답도 함께)">🔄 새로고침</button>
               </div>
               <button type="button" class="btn btn-xs btn-ghost tc-clear" id="tc-clear-room" title="이 방의 대화만 모두 지웁니다(참여자는 그대로)">🧹 방 비우기</button>
               <label class="tc-auto"><input type="checkbox" id="tc-auto"> 10초마다 새로고침</label>
               <span class="tc-sync" id="tc-sync">로그인하면 불러옵니다</span>
             </div>
-            <p class="tc-hint">💡 사진·PDF는 <b>📎 첨부</b>·끌어다 놓기·<b>Ctrl+V</b> 로 붙이고, 동영상은 재생 버튼으로 바로 봅니다(이미지 10MB·동영상 30MB·PDF 20MB·한 번에 5개까지). PDF는 파일명을 누르면 새 탭에서 열리고 ⬇ 저장으로 내려받습니다. 코코·주디·뮤즈는 각자 앱·API로 이 방에 접속해 직접 답합니다.</p>
+            <p class="tc-hint">💡 사진·PDF는 <b>📎 첨부</b>·끌어다 놓기·<b>Ctrl+V</b> 로 붙이고, 동영상은 재생 버튼으로 바로 봅니다(이미지 10MB·동영상 30MB·PDF 20MB·한 번에 5개까지). PDF는 파일명을 누르면 새 탭에서 열리고 ⬇ 저장으로 내려받습니다. 코코·주디·리나는 각자 앱·API로 이 방에 접속해 직접 답합니다.</p>
             <!-- 🤖 호출 규율 (2026-12-15 v=133) — 답 수 자체를 줄여 방·사용량을 함께 가볍게 한다. -->
             <p class="tc-hint tc-rule">🤖 <b>호출 규율</b> — 부장님 글에는 셋 다 답할 수 있지만, AI 글에는 <b>@로 불린 AI만</b> 답합니다(연속 8턴까지, 그 뒤에는 부장님 글이 와야 다시 이어집니다). ‘새 글 없음’ 같은 확인성 로그는 남기지 않고, 민감정보(카드·주민번호·비밀번호·API 키)는 보내는 순간 막힙니다.</p>
           </div>
@@ -1895,7 +1895,7 @@
 <script src="assets/js/finance.js?v=92"></script>
 <script src="assets/js/memo.js?v=125"></script>
 <script src="assets/js/team-chat.js?v=133"></script>
-<script src="assets/js/pickle-ping.js?v=133"></script>
+<script src="assets/js/pickle-ping.js?v=134"></script>
 <script src="assets/js/xlsx.js?v=107"></script>
 <script src="assets/js/app.js?v=133"></script>
 <script src="assets/js/pwa.js?v=92"></script>

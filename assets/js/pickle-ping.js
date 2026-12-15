@@ -1,8 +1,8 @@
-/* 모아 어드민 — 📣 코코·주디·뮤즈 호출 (2026-12-08 v=114 · 한 줄 배치 2026-12-09 v=117~118 · 뮤즈·새로고침 옆 2026-12-13 v=130)
+/* 모아 어드민 — 📣 코코·주디·리나 호출 (2026-12-08 v=114 · 한 줄 배치 2026-12-09 v=117~118 · 새로고침 옆 2026-12-13 v=130 · 뮤즈→리나 개명 2026-12-15 v=134)
    💬 팀 채팅은 🔄 새로고침 옆에, 📝 메모장은 목록 위에 같은 호출 바를 그린다.
 
    - 누르면 복지모아 서버(/api/admin/pickle-ping, admin_pickle_pings 표)에 대상별 신호를 남긴다.
-     코코·주디·뮤즈는 서로 다른 AI라 **각자 자기 신호만** 보고, 처리한 뒤 자기 신호만 끈다
+     코코·주디·리나는 서로 다른 AI라 **각자 자기 신호만** 보고, 처리한 뒤 자기 신호만 끈다
      (POST /api/admin/pickle-ping/ack). 한쪽이 확인해도 다른 쪽 ‘대기’ 배지는 그대로 남는다.
    - 배지는 서버가 돌려준 상태를 그대로 보여 준다. 좁은 화면에서도 한 줄에 들어가게
      ‘호출 중’ / ‘확인됨’ 과 이모지만 남기고, 지난 시간·부른 화면은 title 로 넘긴다(v=117).
@@ -21,7 +21,7 @@
   const TARGETS = [
     { id: "coco", label: "코코", emoji: "🥥" },
     { id: "judy", label: "주디", emoji: "🐰" },
-    { id: "muse", label: "뮤즈", emoji: "🎨" }
+    { id: "muse", label: "리나", emoji: "🎨" }   /* id "muse" 는 서버 키(API 경로·기록)라 그대로 두고 화면 이름만 리나로 (v=134) */
   ];
 
   let request = null;
@@ -75,10 +75,15 @@
     return TARGETS.find((target) => target.id === String(id)) || null;
   }
   function pingOf(id) {
+    const known = targetOf(id);
     const ping = state.pings[String(id)];
-    if (ping) return ping;
-    const known = targetOf(id) || { id: String(id), label: String(id), emoji: "📣" };
-    return { target: known.id, label: known.label, emoji: known.emoji, pending: false, note: "", requestedAt: null, ackedAt: null, sourceLabel: "", ackedBy: "" };
+    if (ping) {
+      /* 화면에 보이는 이름은 코드(TARGETS)가 기준 — 서버가 예전 이름(label: "뮤즈")을 그대로 내려도
+         배지·토스트·대화방 기록이 리나로 나오게 덮어쓴다(2026-12-15 v=134). 신호 상태는 서버 값 그대로. */
+      return known ? Object.assign({}, ping, { label: known.label, emoji: known.emoji }) : ping;
+    }
+    const fallback = known || { id: String(id), label: String(id), emoji: "📣" };
+    return { target: fallback.id, label: fallback.label, emoji: fallback.emoji, pending: false, note: "", requestedAt: null, ackedAt: null, sourceLabel: "", ackedBy: "" };
   }
 
   /* ───────── 서버 ───────── */
@@ -212,13 +217,13 @@
        부른 화면(팀 채팅/메모장)은 바 전체 title 로만 알려 준다. */
     if (container.getAttribute("data-pp-where") !== where) {
       container.setAttribute("data-pp-where", where);
-      container.title = `${where}에서 코코·주디·뮤즈 부르기`;
+      container.title = `${where}에서 코코·주디·리나 부르기`;
     }
     return `<span class="pp-actions">
-        <button type="button" class="btn btn-xs btn-primary pp-call" data-pp-call="all" title="코코·주디·뮤즈에게 각각 호출 신호를 보냅니다"><span class="pp-btn-long">📣 코코·주디·뮤즈 호출</span><span class="pp-btn-short">📣 셋 다</span></button>
+        <button type="button" class="btn btn-xs btn-primary pp-call" data-pp-call="all" title="코코·주디·리나에게 각각 호출 신호를 보냅니다"><span class="pp-btn-long">📣 코코·주디·리나 호출</span><span class="pp-btn-short">📣 셋 다</span></button>
         <button type="button" class="btn btn-xs btn-ghost" data-pp-call="coco" title="코코에게만 호출 신호를 보냅니다">🥥<span class="pp-btn-long"> 코코만</span></button>
         <button type="button" class="btn btn-xs btn-ghost" data-pp-call="judy" title="주디에게만 호출 신호를 보냅니다">🐰<span class="pp-btn-long"> 주디만</span></button>
-        <button type="button" class="btn btn-xs btn-ghost" data-pp-call="muse" title="뮤즈에게만 호출 신호를 보냅니다">🎨<span class="pp-btn-long"> 뮤즈만</span></button>
+        <button type="button" class="btn btn-xs btn-ghost" data-pp-call="muse" title="리나에게만 호출 신호를 보냅니다">🎨<span class="pp-btn-long"> 리나만</span></button>
       </span>
       <span class="pp-status" aria-live="polite">${status}</span>
       ${state.error ? `<span class="pp-error">${esc(state.error)}</span>` : ""}`;
