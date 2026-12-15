@@ -387,6 +387,29 @@ def run():
         # 칩을 눌러 호출한 뒤의 화면(토스트)도 한 장 남긴다.
         page.screenshot(path=os.path.join(SHOT_DIR, "mobile-after-call-390x844.png"))
 
+        # 호출 직후처럼 ‘호출 중’ 배지가 붙은 날에도 가로로 넘치지 않는지 한 번 더 본다.
+        PINGS["pings"]["coco"]["pending"] = True
+        PINGS["pings"]["coco"]["requestedAt"] = iso(now)
+        PINGS["pendingTargets"] = ["coco"]
+        page.reload(wait_until="load")
+        page.wait_for_selector("#tc-timeline .tc-msg", timeout=15000)
+        page.wait_for_timeout(1200)
+        b = page.evaluate(SNAPSHOT_JS)
+        bvis = [x for x in b["footBtns"] if x["r"] and x["r"]["visible"]]
+        tools = [x for x in bvis if x["ppCall"] or x["id"] in ("tc-refresh", "tc-clear-room")]
+        check("폰: 호출 중 배지가 붙어도 화면 밖으로 넘치지 않음",
+              (max(x["r"]["top"] for x in tools) - min(x["r"]["top"] for x in tools)) <= 2
+              and all(x["r"]["right"] <= b["foot"]["right"] + 1 for x in bvis)
+              and b["compose"]["scrollWidth"] <= b["compose"]["clientWidth"] + 1,
+              f"tools={[(x['ppCall'] or x['id'], x['r']['top'], x['r']['right']) for x in tools]} "
+              f"footRight={b['foot']['right']} composeScrollW={b['compose']['scrollWidth']}/{b['compose']['clientWidth']}")
+        page.screenshot(path=os.path.join(SHOT_DIR, "mobile-pending-390x844.png"))
+        PINGS["pings"]["coco"]["pending"] = False
+        PINGS["pendingTargets"] = []
+        page.reload(wait_until="load")
+        page.wait_for_selector("#tc-timeline .tc-msg", timeout=15000)
+        page.wait_for_timeout(900)
+
         # 테스트 버튼 — 알림이 켜져 hidden 이 풀린 상태에서도 폰에서는 숨김
         page.evaluate("() => { const b = document.getElementById('tc-notify-test'); if (b) b.hidden = false; }")
         page.wait_for_timeout(150)
