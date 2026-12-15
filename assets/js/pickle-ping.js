@@ -290,6 +290,8 @@
       render();
     },
     isLoaded() { return state.loaded; },
+    /* 다른 화면(팀 채팅 생존 표시의 [📣 깨우기])에서 같은 신호를 보낼 때 — 2026-12-15 v=133. */
+    call(targets, source) { return callTargets(targets, source || "team-chat"); },
     _debug: { state, load, callTargets, ackTarget }
   };
 })();

@@ -32,6 +32,26 @@
   const POLL_MS = 10000;
   const STALE_MS = 15000;
   const MENTION_ALL = "all";
+  /* 증분 폴링(2026-12-15 v=133 · 팀방 리뉴얼 1단계)
+     예전에는 10초마다 200행 전량(회당 Neon 54.6KB)을 받아 그렸다. 이제는
+       · 마지막으로 받은 번호(state.lastId) 뒤의 글만 ?since= 로 받고,
+       · 서버 지문(state.etag)을 If-None-Match 로 보내 바뀐 것이 없으면 304(본문 0)로 끝낸다.
+     바뀐 것이 없을 때는 다시 그리지도 않는다(깜박임·스크롤 튐 없음).
+     삭제는 서버 총수(total)와 화면 보유 수가 어긋나는 순간 전체를 한 번 다시 받아 맞춘다. */
+  const PAGE_LIMIT = 200;
+  const STATUS_MS = 5 * 60 * 1000;      // 참여자 생존 표시는 5분에 한 번만 가볍게 새로 읽는다
+  const SNAPSHOT_LS = "moa-admin.team-chat.snapshot";
+  const SNAPSHOT_MAX = 60;              // 오프라인에 보여 줄 최근 글 수
+  /* 보내기 전에 화면에서 먼저 걸러 주는 민감정보 모양 — 최종 차단은 서버가 한다(같은 규칙). */
+  const SENSITIVE_GUESS = [
+    { label: "카드번호", re: /(?<![0-9])(?:[0-9]{4}[ -]?){3}[0-9]{4}(?![0-9])/ },
+    { label: "주민등록번호", re: /(?<![0-9])[0-9]{2}(?:0[1-9]|1[0-2])(?:0[1-9]|[12][0-9]|3[01])[ -]?[1-4][0-9]{6}(?![0-9])/ },
+    { label: "API 키", re: /(sk-[A-Za-z0-9_-]{16,}|AKIA[0-9A-Z]{12,}|gh[pousr]_[A-Za-z0-9]{20,}|xox[abprs]-[A-Za-z0-9-]{10,}|AIza[0-9A-Za-z_-]{30,})/ },
+    { label: "비밀번호", re: /(?:password|passwd|pwd)\s*[:=]\s*\S{4,}|(?:비밀번호|비번|패스워드)\s*[:=]\s*\S{4,}/i }
+  ];
+  /* 🟢 활동 / 🟡 대기 / 🔴 멈춤 — 서버가 lastSeenAt·everyMin 을 주면 화면이 그것으로 그린다. */
+  const ALIVE_LABEL = { active: "활동", waiting: "대기", stopped: "멈춤", unknown: "기록 없음", boss: "사람" };
+  const ALIVE_FACE = { active: "🟢", waiting: "🟡", stopped: "🔴", unknown: "⚪", boss: "" };
   /* 폰에서 자동 새로고침 기본값(2026-12-11 v=129) — 부장님 요청: PC는 10초 자동이 편하지만
      폰에서는 수동으로 받고 싶다고 해, 좁은 화면은 체크를 풀어 둔 상태로 열고
      직접 켜고 끈 선택은 이 기기에 기억한다. */
@@ -84,6 +104,15 @@
     replyTo: null,
     auto: true,
     lastSync: "",
+    /* 증분 폴링 상태(2026-12-15 v=133) */
+    lastId: 0,          // 마지막으로 받은 메시지 번호 — 다음 폴링은 이 뒤만 받는다
+    etag: "",           // 서버 지문 — 같으면 304
+    fullAt: 0,          // 마지막 전체 조회 시각
+    statusAt: 0,        // 마지막 참여자 상태(생존) 조회 시각
+    offline: false,     // 서버에 못 붙어 마지막에 본 대화를 보여 주는 중인가
+    snapshotAt: "",     // 그 대화를 받아 둔 시각
+    unread: 0,          // 안 보고 있는 동안 새로 온 글 수(앱 배지에 쓴다)
+    focusId: 0,         // 알림을 눌러 들어왔을 때 콕 찝어 보여 줄 글 번호
     pending: [],
     drafts: [],
     draftSeq: 0,
@@ -164,6 +193,16 @@
     box.hidden = !message;
   }
   function agentOf(id) { return state.byId[String(id)] || null; }
+
+  /* 보내기 전에 화면에서 먼저 보는 민감정보 모양(2026-12-15 v=133). 최종 차단은 서버가 한다. */
+  function sensitiveGuess(text) {
+    const raw = String(text || "");
+    if (!raw) return "";
+    for (const rule of SENSITIVE_GUESS) {
+      if (rule.re.test(raw)) return rule.label;
+    }
+    return "";
+  }
 
   /* 서버 주소 — 이 화면은 moa-kr.github.io 에서 열리므로, 서버가 준 '/api/…' 상대 주소에는
      복지모아 주소를 붙어야 <img>/<video> 가 실제 파일을 찾는다(2026-12-09 v=115).
@@ -571,24 +610,103 @@
 
 
   /* ───────── 서버 ───────── */
-  function api(method, path, body) {
+  function api(method, path, body, headers) {
     if (!request) return Promise.resolve({ ok: false, error: "로그인하면 팀 채팅을 불러옵니다." });
-    return request(path, {
-      method,
-      json: body !== undefined,
-      body: body === undefined ? undefined : JSON.stringify(body)
-    });
+    const options = { method };
+    if (body !== undefined) { options.json = true; options.body = JSON.stringify(body); }
+    if (headers) options.headers = headers;
+    return request(path, options);
+  }
+
+  /* ───────── 오프라인에 보여 줄 마지막 대화 (2026-12-15 v=133) ─────────
+     PWA 로 폰에 설치해 쓰는데 지하철·비행기처럼 연결이 끊기면 화면이 비어 버렸다.
+     마지막으로 받은 대화 60줄을 이 기기에만 저장해 두고, 서버에 못 붙으면 그것을 보며
+     '오프라인 · 마지막으로 본 대화 (n분 전)' 을 띄운다(첨부 파일 자체는 저장하지 않는다). */
+  function saveSnapshot() {
+    if (!state.messages.length) return;
+    try {
+      const rows = state.messages.slice(-SNAPSHOT_MAX).map((row) => ({
+        id: row.id, senderId: row.senderId, senderName: row.senderName, senderEmoji: row.senderEmoji,
+        senderType: row.senderType, senderKind: row.senderKind, owner: row.owner,
+        content: String(row.content || "").slice(0, 1200), mentions: row.mentions, replyTo: row.replyTo,
+        meta: row.meta, createdAt: row.createdAt,
+        attachments: (row.attachments || []).map((att) => ({ id: att.id, kind: att.kind, filename: att.filename, size: att.size, sizeLabel: att.sizeLabel, url: att.url, downloadUrl: att.downloadUrl }))
+      }));
+      localStorage.setItem(SNAPSHOT_LS, JSON.stringify({ at: new Date().toISOString(), agents: state.agents, messages: rows, total: state.total }));
+    } catch (err) { /* 저장 공간이 없으면 그냥 건너뛴다 */ }
+  }
+  function readSnapshot() {
+    try {
+      const raw = localStorage.getItem(SNAPSHOT_LS);
+      if (!raw) return null;
+      const data = JSON.parse(raw);
+      if (!data || !Array.isArray(data.messages) || !data.messages.length) return null;
+      return data;
+    } catch (err) { return null; }
+  }
+  function restoreSnapshot() {
+    const snap = readSnapshot();
+    if (!snap) return false;
+    state.agents = Array.isArray(snap.agents) ? snap.agents : [];
+    state.byId = {};
+    state.agents.forEach((agent) => { state.byId[agent.id] = agent; });
+    state.messages = snap.messages;
+    state.total = Number(snap.total) || state.messages.length;
+    state.snapshotAt = snap.at || "";
+    state.offline = true;
+    state.loaded = true;
+    return true;
+  }
+  function dropSnapshot() {
+    try { localStorage.removeItem(SNAPSHOT_LS); } catch (err) { /* 무시 */ }
+  }
+
+  /* 🔴 안 읽은 수를 폰 앱 아이콘에 (Badging API·안드로이드 PWA). 없으면 조용히 건너뛴다. */
+  function setAppBadge(count) {
+    const value = Math.max(0, Number(count) || 0);
+    try {
+      if (value > 0 && navigator.setAppBadge) navigator.setAppBadge(value);
+      else if (navigator.clearAppBadge) navigator.clearAppBadge();
+      else if (value > 0 && navigator.setAppBadge === undefined) { /* 미지원 */ }
+    } catch (err) { /* 무시 */ }
+  }
+  function roomVisible() {
+    const panel = document.querySelector('[data-panel="team-chat"]');
+    return Boolean(panel && !panel.hidden) && document.visibilityState === "visible";
+  }
+  function bumpUnread(count) {
+    if (!count) return;
+    if (roomVisible()) { state.unread = 0; setAppBadge(0); return; }
+    state.unread += count;
+    setAppBadge(state.unread);
+  }
+  function trimList(list) {
+    return list.length > PAGE_LIMIT ? list.slice(list.length - PAGE_LIMIT) : list;
   }
 
   async function load(options) {
     const opts = options || {};
     if (!request || state.loading) return;
+    /* 전체(full)를 받을 때: 처음 열 때·**🔄 버튼**·삭제 감지·연결 복구. 그 밖에는 증분(since). */
+    const incremental = Boolean(state.loaded && state.lastId > 0 && opts.full !== true && !state.offline);
     state.loading = true;
     if (!opts.silent) setSync("불러오는 중…");
-    const res = await api("GET", `${BASE}/messages?limit=200`);
+    const path = `${BASE}/messages?limit=${PAGE_LIMIT}${incremental ? `&since=${state.lastId}` : ""}`;
+    const headers = incremental && state.etag ? { "If-None-Match": state.etag } : null;
+    const res = await api("GET", path, undefined, headers);
     state.loading = false;
     if (destroyed) return;
     if (!res.ok) {
+      /* 서버에 못 붙었다 — 마지막으로 본 대화가 있으면 그것을 보여 준다(화면이 비지 않게). */
+      if (!state.messages.length || state.offline) {
+        if (restoreSnapshot()) {
+          state.error = "";
+          showWarn("");
+          setSync("오프라인 · 마지막으로 본 대화");
+          renderAll({ keepScroll: Boolean(opts.keepScroll) });
+          return;
+        }
+      }
       if (!opts.silent) {
         state.error = res.error || "팀 채팅을 불러오지 못했습니다.";
         showWarn(state.error);
@@ -598,19 +716,74 @@
       pinBottomSoon();
       return;
     }
+    if (res.notModified) {
+      /* 304 — 바뀐 것이 없다. 다시 그리지 않고 ‘방금 확인함’만 새로 적는다(본문·JSON 파싱도 없다). */
+      state.lastSync = new Date().toISOString();
+      state.offline = false;
+      setSync(`서버와 연결됨 · ${fmtShort(state.lastSync)} · 바뀐 것 없음`, "ok");
+      if (Date.now() - state.statusAt > STATUS_MS) refreshStatus();
+      return;
+    }
     state.error = "";
     showWarn("");
+    state.offline = false;
     const data = res.data || {};
-    state.agents = Array.isArray(data.agents) ? data.agents : [];
-    state.byId = {};
-    state.agents.forEach((agent) => { state.byId[agent.id] = agent; });
-    state.messages = Array.isArray(data.messages) ? data.messages : [];
-    state.total = Number(data.total) || state.messages.length;
+    const incoming = Array.isArray(data.messages) ? data.messages : [];
+    const total = Number(data.total) || incoming.length;
+    let added = 0;
+    if (incremental) {
+      const seen = {};
+      state.messages.forEach((row) => { seen[String(row.id)] = true; });
+      const fresh = incoming.filter((row) => !seen[String(row.id)]);
+      added = fresh.length;
+      state.messages = trimList(state.messages.concat(fresh));
+      /* 삭제 감지 — 서버 총수와 화면 보유 수가 어긋나면(누가 지웠거나 방을 비웠거나) 전체를 한 번 다시 받는다. */
+      const expected = Math.min(total, PAGE_LIMIT);
+      if (state.messages.length !== expected) {
+        await load({ silent: true, keepScroll: true, full: true });
+        return;
+      }
+    } else {
+      state.messages = incoming;
+      state.fullAt = Date.now();
+    }
+    if (Array.isArray(data.agents)) {
+      state.agents = data.agents;
+      state.byId = {};
+      state.agents.forEach((agent) => { state.byId[agent.id] = agent; });
+      state.statusAt = Date.now();
+    }
+    state.total = total;
+    state.sender = SENDER_ID;
     state.loaded = true;
     state.lastSync = data.serverTime || new Date().toISOString();
-    state.sender = SENDER_ID;
+    if (Number(data.nextSince)) state.lastId = Number(data.nextSince);
+    state.etag = res.etag || data.etag || state.etag;
+    saveSnapshot();
+    if (added) bumpUnread(added);
     setSync(`서버와 연결됨 · ${fmtShort(state.lastSync)}`, "ok");
-    renderAll({ keepScroll: Boolean(opts.keepScroll) });
+    /* 바뀐 것이 없으면 다시 그리지 않는다 — 폴링마다 innerHTML 을 갈아 끼우면 스크롤·선택이 튀었다. */
+    if (!incremental || added) renderAll({ keepScroll: Boolean(opts.keepScroll) });
+    else renderAgentsRow();
+    /* 새 글이 200건을 넘어 남아 있으면 바로 이어서 받는다(놓치지 않게). */
+    if (data.hasMore) setTimeout(() => { if (!destroyed) load({ silent: true, keepScroll: true }); }, 60);
+  }
+
+  /* 참여자 상태만 가볍게 새로 읽는다(5분에 한 번) — 대화 200행을 다시 받지 않는다. */
+  async function refreshStatus() {
+    if (!request || destroyed) return;
+    const res = await api("GET", `${BASE}/status`);
+    if (destroyed || !res.ok) return;
+    const data = res.data || {};
+    if (Array.isArray(data.agents)) {
+      state.agents = data.agents;
+      state.byId = {};
+      state.agents.forEach((agent) => { state.byId[agent.id] = agent; });
+    }
+    if (Number(data.total)) state.total = Number(data.total);
+    state.statusAt = Date.now();
+    renderAgentsRow();
+    if (state.membersOpen) renderMembers();
   }
 
   function detectMentions(content) {
@@ -628,6 +801,11 @@
     const input = $("#tc-input");
     if (!input || state.sending) return;
     const content = input.value.replace(/\s+$/, "");
+    const risky = sensitiveGuess(content);
+    if (risky) {
+      toastError(`이 글에는 ${risky}로 보이는 값이 있어 보내지 않았습니다. 방에 한 번 들어가면 회수할 수 없으니 1:1(피클 앱·메일)로 보내 주세요.`);
+      return;
+    }
     if (uploadingDrafts().length) {
       toast("사진·동영상을 올리는 중입니다. 잠시만 기다려 주세요.");
       return;
@@ -784,7 +962,10 @@
     const color = String(($("#tc-f-color") || {}).value || "").trim();
     const type = String(($("#tc-f-type") || {}).value || "pickle");
     if (!name) { toastError("에이전트 이름을 적어 주세요."); const f = $("#tc-f-name"); if (f) f.focus(); return; }
-    const body = { name, role, emoji, color, type };
+    const editing = state.modal && state.modal.mode === "edit" ? state.modal.agent : null;
+    const body = { name, role, emoji, color };
+    /* 부장님(사람) 자리의 연결 방식은 보내지 않는다 — 사람 자리는 하나뿐(2026-12-15 v=133). */
+    if (!(editing && editing.type === "user")) body.type = type;
     if (type === "external_api") {
       body.provider = String(($("#tc-f-provider") || {}).value || "");
       body.model = String(($("#tc-f-model") || {}).value || "").trim();
@@ -794,7 +975,6 @@
     } else if (type === "webhook") {
       body.endpoint = String(($("#tc-f-hook") || {}).value || "").trim();
     }
-    const editing = state.modal && state.modal.mode === "edit" ? state.modal.agent : null;
     const btn = $("#tc-f-save");
     if (btn) { btn.disabled = true; btn.textContent = "저장 중…"; }
     const res = editing
@@ -830,6 +1010,68 @@
         + `<span>${esc(agent.name)}</span>`
         + `</button>`;
     }).join("");
+  }
+
+  /* ───────── AI 생존 표시 (2026-12-15 v=133) ─────────
+     “주디 있니?” 를 묻는 왕복을 없애기 위해, 참여자 줄에 AI 별 점을 둔다.
+       🟢 활동 — 예상 주기(피클 5분) 안에 확인함
+       🟡 대기 — 주기를 넘겼지만 아직 살아 있는 범위(4배까지)
+       🔴 멈춤 — 한참 넘음 · [📣 깨우기] 버튼이 이길 때만 보인다(기존 pickle-ping 재사용)
+     재료는 서버가 응답에 실어 주는 lastSeenAt·everyMin 이고, 화면은 10초마다 다시 계산한다. */
+  function aliveStateOf(agent) {
+    if (!agent || agent.isBoss || agent.type === "user") return "boss";
+    const everyMin = Number(agent.everyMin) || 0;
+    if (!everyMin) return agent.lastSeenAt ? "active" : "unknown";
+    if (!agent.lastSeenAt) return "unknown";
+    const diffMin = (Date.now() - Date.parse(agent.lastSeenAt)) / 60000;
+    if (!isFinite(diffMin)) return "unknown";
+    if (diffMin <= everyMin * 1.5) return "active";
+    if (diffMin <= everyMin * 4) return "waiting";
+    return "stopped";
+  }
+  function aliveTitle(agent, aliveState) {
+    const parts = [`${agent.name} · ${ALIVE_LABEL[aliveState] || aliveState}`];
+    if (agent.everyMin) parts.push(`보통 ${agent.everyMin}분마다 확인`);
+    if (agent.lastSeenAt) parts.push(`마지막 확인 ${fmtShort(agent.lastSeenAt)}`);
+    else parts.push("아직 확인 기록이 없습니다");
+    return parts.join(" · ");
+  }
+  function aliveHtml() {
+    const ais = state.agents.filter((agent) => agent.type !== "user" && !agent.isBoss);
+    if (!ais.length) return "";
+    const stopped = [];
+    const dots = ais.map((agent) => {
+      const aliveState = aliveStateOf(agent);
+      if (aliveState === "stopped") stopped.push(agent);
+      const face = ALIVE_FACE[aliveState] || "⚪";
+      return `<span class="tc-alive-dot is-${esc(aliveState)}" data-tc-alive="${esc(agent.id)}" title="${esc(aliveTitle(agent, aliveState))}">`
+        + `<span class="tc-alive-emoji" aria-hidden="true">${esc(agent.emoji)}</span>${face}`
+        + `</span>`;
+    }).join("");
+    const wake = stopped.length
+      ? `<button type="button" class="tc-wake" data-tc-wake="${esc(stopped.map((agent) => agent.id).join(","))}" title="한참 조용한 AI 에게 확인 신호를 보냅니다(코코·주디는 최대 5분 안에 깨어나 이 방을 읽습니다)">📣 깨우기</button>`
+      : "";
+    const offline = state.offline
+      ? `<span class="tc-offline" title="서버에 연결하지 못해 이 기기에 저장해 둔 마지막 대화를 보여 주고 있습니다">오프라인 · 마지막으로 본 대화${state.snapshotAt ? ` (${esc(fmtShort(state.snapshotAt))})` : ""}</span>`
+      : "";
+    return `<span class="tc-alive">${dots}${wake}${offline}</span>`;
+  }
+  function renderAgentsRow() {
+    const bar = $("#tc-agents");
+    if (bar) bar.innerHTML = agentBadgesHtml();
+    const alive = $("#tc-alive");
+    if (alive) alive.innerHTML = aliveHtml();
+  }
+
+  /* 📣 깨우기 — 기존 호출 버튼(pickle-ping)과 같은 신호를 쓴다(새 표·새 경로 없음). */
+  function wakeAgents(ids) {
+    const targets = String(ids || "").split(",").map((id) => id.trim()).filter(Boolean);
+    if (!targets.length) return;
+    if (window.MOA_PICKLE_PING && typeof window.MOA_PICKLE_PING.call === "function") {
+      window.MOA_PICKLE_PING.call(targets, "team-chat");
+      return;
+    }
+    toast("호출 버튼을 불러오지 못했습니다 — 🔄 새로고침으로 다시 읽은 뒤 눌러 주세요.");
   }
 
   /* 참여자 패널 접기/펴기 — 기본은 접힘(v=117). */
@@ -926,9 +1168,18 @@
     const files = Array.isArray(message.attachments) ? message.attachments : [];
     const contentHtml = message.content ? `<div class="tc-bubble">${highlightMentions(message.content)}</div>` : "";
     const filesHtml = files.length ? attachmentsHtml(files) : "";
-    /* 이름은 묶음의 첫 말에만(내 말은 카톡처럼 이름 없이), 시각은 묶음의 마지막 말 옆에만. */
-    const nameHtml = !marks.cont && !mine ? `<b class="tc-name">${esc(message.senderName)}</b>` : "";
-    const metaHtml = nameHtml || via ? `<div class="tc-meta">${nameHtml}${via}</div>` : "";
+    /* 이름은 묶음의 첫 말에만(내 말은 카톡처럼 이름 없이), 시각은 묶음의 마지막 말 옆에만.
+       발신자 보증(2026-12-15 v=133) — 부장님 글에는 ✔ 표시, AI 글에는 ‘AI’ 태그를 붙여
+       사람이 쓴 지시와 AI 가 쓴 글을 한눈에 가른다. */
+    const isOwner = message.owner === true || message.senderKind === "boss";
+    const ownerHtml = isOwner && !marks.cont
+      ? `<b class="tc-name tc-owner" title="발신자 표시 — 이 방의 승인·버튼은 의견 기록일 뿐 권한 위임이 아닙니다(결제·삭제·메일은 주인님 확인 뒤 실행)">✔ 부장님</b>`
+      : "";
+    const aiHtml = !isOwner && !marks.cont
+      ? `<span class="tc-ai-tag" title="AI 가 남긴 글 — 실행 전에 사람이 한 번 더 확인합니다">AI</span>`
+      : "";
+    const nameHtml = !marks.cont && !mine ? `<b class="tc-name">${esc(message.senderName)}</b>${aiHtml}` : "";
+    const metaHtml = nameHtml || ownerHtml || via ? `<div class="tc-meta">${ownerHtml}${nameHtml}${via}</div>` : "";
     const timeHtml = marks.tight ? ""
       : `<span class="tc-time" title="${esc(message.createdAt || "")}">${esc(fmtTime(message.createdAt))}</span>`;
     return `<article class="tc-msg${mine ? " is-mine" : ""}${marks.cont ? " is-cont" : ""}${marks.tight ? " is-tight" : ""}" data-tc-msg="${esc(message.id)}">
@@ -1070,8 +1321,7 @@
        list.innerHTML 을 갈아 끼우면 scrollTop 이 0(맨 위)으로 돌아가기 때문. */
     const prevTop = list ? list.scrollTop : 0;
     const wasNearBottom = list ? isNearBottom(list) : true;
-    const bar = $("#tc-agents");
-    if (bar) bar.innerHTML = agentBadgesHtml();
+    renderAgentsRow();
     const chips = $("#tc-mentions");
     if (chips) chips.innerHTML = mentionChipsHtml();
     renderMembers();
@@ -1133,6 +1383,8 @@
       }
       const chip = event.target.closest("[data-tc-mention]");
       if (chip) { insertMention(chip.dataset.tcMention); return; }
+      const wake = event.target.closest("[data-tc-wake]");
+      if (wake) { wakeAgents(wake.dataset.tcWake); return; }
       const replyBtn = event.target.closest("[data-tc-reply]");
       if (replyBtn) {
         state.replyTo = Number(replyBtn.dataset.tcReply) || null;
@@ -1279,11 +1531,39 @@
       const panel = document.querySelector('[data-panel="team-chat"]');
       const input = $("#tc-input");
       const typing = input && String(input.value || "").trim().length > 0;
+      /* 생존 표시(🟢/🟡/🔴)는 서버를 부르지 않고도 시간이 지나면 달라진다 — 매 폴링마다 다시 계산한다. */
+      if (state.loaded) renderAgentsRow();
       if (request && state.auto && panel && !panel.hidden && document.visibilityState === "visible" && !typing && !state.sending && !state.modal) {
         load({ silent: true, keepScroll: true });
       }
       state.pollTimer = setTimeout(tick, POLL_MS);
     }, POLL_MS);
+  }
+
+  /* 🔔 알림을 눌러 그 글까지 바로 보기 (2026-12-15 v=133) — 주소의 ?m=<번호> 를 읽어
+     그 말풍선을 가운데로 데려오고 3초 번붉힌다. 주소에서는 지운다(다음에 열 때 또 번붉지 않게). */
+  function focusFromUrl() {
+    let id = 0;
+    try { id = Number(new URLSearchParams(location.search).get("m")) || 0; } catch (err) { id = 0; }
+    if (!id) return;
+    try {
+      const url = new URL(location.href);
+      url.searchParams.delete("m");
+      history.replaceState(null, "", url.pathname + (url.search ? url.search : "") + url.hash);
+    } catch (err) { /* 무시 */ }
+    state.focusId = id;
+    focusMessage(id);
+    setTimeout(() => focusMessage(id), 350);
+  }
+  function focusMessage(id) {
+    const list = timelineEl();
+    if (!list || !id) return;
+    const el = list.querySelector(`[data-tc-msg="${id}"]`);
+    if (!el) return;
+    state.stickBottom = false;
+    try { el.scrollIntoView({ block: "center" }); } catch (err) { el.scrollIntoView(); }
+    el.classList.add("is-focus");
+    setTimeout(() => el.classList.remove("is-focus"), 3200);
   }
 
   window.MOA_TEAM_CHAT = {
@@ -1293,8 +1573,10 @@
       state.auto = defaultAuto();
       syncAutoBox();
       state.stickBottom = true;
+      /* 연결이 없을 때도 빈 화면 대신 마지막에 본 대화를 보여 준다(2026-12-15 v=133). */
+      if (typeof navigator !== "undefined" && navigator.onLine === false) restoreSnapshot();
       renderAll({});
-      setSync("로그인하면 불러옵니다");
+      setSync(state.offline ? "오프라인 · 마지막으로 본 대화" : "로그인하면 불러옵니다");
       startPolling();
       refreshPush(true);
     },
@@ -1303,11 +1585,16 @@
     async enter() {
       if (!request) return;
       state.stickBottom = true;
+      /* 방을 보고 있으니 안 읽은 배지는 지운다(2026-12-15 v=133). */
+      state.unread = 0;
+      setAppBadge(0);
       const stale = !state.loaded || (Date.now() - Date.parse(state.lastSync || 0)) > STALE_MS;
-      if (stale) await load({ keepScroll: false });
+      if (state.offline) await load({ keepScroll: false, full: true });
+      else if (stale) await load({ keepScroll: false });
       else renderAll({});
       pinBottomSoon();
       refreshPush();
+      focusFromUrl();
     },
     /* 로그아웃·세션 만료 — 화면과 메모리에 있는 대화를 지운다. */
     clear() {
@@ -1324,6 +1611,16 @@
       state.error = "";
       state.membersOpen = false;
       state.sender = SENDER_ID;
+      /* 증분 폴링·오프라인 사본도 함께 비운다 — 로그아웃한 기기에 대화가 남으면 안 된다(2026-12-15 v=133). */
+      state.lastId = 0;
+      state.etag = "";
+      state.fullAt = 0;
+      state.statusAt = 0;
+      state.offline = false;
+      state.snapshotAt = "";
+      state.unread = 0;
+      setAppBadge(0);
+      dropSnapshot();
       closeModal();
       closeLightbox();
       clearDrafts();
@@ -1348,6 +1645,8 @@
       load({ silent: true, keepScroll: true });
     },
     isLoaded() { return state.loaded; },
-    _debug: { state, push, load, send, openModal, saveAgent, addFiles, removeDraft, uploadDraft, renderMembers, refreshPush, enablePush, disablePush }
+    /* 🔔 알림으로 들어올 때 그 글을 콕 집어 보여 준다(2026-12-15 v=133). */
+    focus(id) { state.focusId = Number(id) || 0; focusMessage(Number(id) || 0); },
+    _debug: { state, push, load, send, openModal, saveAgent, addFiles, removeDraft, uploadDraft, renderMembers, refreshPush, enablePush, disablePush, refreshStatus, aliveStateOf, focusMessage }
   };
 })();

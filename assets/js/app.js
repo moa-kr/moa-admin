@@ -312,12 +312,17 @@
     bindDeepLinks.done = true;
     /* 주소 끝의 #만 바뀌면 문서가 다시 열리지 않는다 — 해시 변화를 직접 받는다. */
     window.addEventListener("hashchange", () => { openDeepLink(tabFromUrl()); });
-    /* 서비스 워커(sw.js)가 알림을 눌렀을 때 보내는 신호. */
+    /* 서비스 워커(sw.js)가 알림을 눌렀을 때 보내는 신호.
+       2026-12-15 v=133 — 주소에 ?m=<번호> 가 있으면 그 말풍선을 콕 집어 보여 준다. */
     if ("serviceWorker" in navigator && navigator.serviceWorker) {
       navigator.serviceWorker.addEventListener("message", (event) => {
         const data = event.data || {};
         if (data.type !== "moa-admin-open") return;
         openDeepLink(tabFromUrlText(data.url));
+        try {
+          const focusId = Number(new URL(String(data.url || ""), location.href).searchParams.get("m")) || 0;
+          if (focusId && window.MOA_TEAM_CHAT && window.MOA_TEAM_CHAT.focus) window.MOA_TEAM_CHAT.focus(focusId);
+        } catch (err) { /* 주소에 m 이 없으면 그냥 팀 채팅만 연다 */ }
       });
     }
   }
@@ -584,14 +589,19 @@
     let data = null;
     const text = await res.text();
     if (text) { try { data = JSON.parse(text); } catch (err) { data = null; } }
+    /* 304 Not Modified (2026-12-15 v=133) — 팀 채팅이 If-None-Match 로 보낸 지문과 서버 내용이 같으면
+       본문 없이 304 가 온다. fetch 의 res.ok 는 2xx 만 참이라 여기서 먼저 걸러 준다(오류로 보지 않는다). */
+    if (res.status === 304) {
+      return { ok: true, status: 304, notModified: true, etag: res.headers.get("etag") || "", data: null };
+    }
     if (!res.ok || (data && data.ok === false)) {
       const error = (data && data.error) || `서버 오류 (HTTP ${res.status})`;
       /* 서버가 보낸 JSON 오류(ok:false)일 때만 세션 만료로 본다 — 보안 확인 페이지 같은
          HTML 응답의 401·403 으로 로그인 화면에 내몰지 않는다(v=95). */
       if ((res.status === 401 || res.status === 403) && data && data.ok === false) sessionExpired(error);
-      return { ok: false, status: res.status, error, data };
+      return { ok: false, status: res.status, error, data, code: (data && data.code) || "" };
     }
-    return { ok: true, status: res.status, data };
+    return { ok: true, status: res.status, etag: res.headers.get("etag") || "", data };
   }
 
   /* 토큰이 만료·위조됐을 때: 조용히 게이트로 돌려보내고 이유를 알려준다. */

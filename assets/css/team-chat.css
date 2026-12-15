@@ -28,7 +28,7 @@
 /* ───────── 참여자 패널 (2026-12-09 v=117 · 기본 접힘) ─────────
    목록은 ‘👥 참여자 N’ 토글을 누를 때만 펼쳐진다. 접힌 상태에서는 한 줄 버튼만 남아
    대화가 화면의 주인공이 된다. */
-#tc-root .tc-members { margin-bottom: 12px; }
+#tc-root .tc-members { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 12px; }
 #tc-root .tc-members-toggle {
   display: inline-flex; align-items: center; gap: 7px;
   border: 1px solid var(--tc-line); background: #fff; color: var(--tc-muted);
@@ -44,9 +44,50 @@
 #tc-root .tc-members.is-open .tc-members-caret { transform: rotate(180deg); }
 #tc-root .tc-members-panel {
   display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
-  margin-top: 8px; background: #fff; border: 1px solid var(--tc-line); border-radius: 14px;
+  flex: 1 1 100%; order: 3;
+  margin-top: 0; background: #fff; border: 1px solid var(--tc-line); border-radius: 14px;
   padding: 10px 12px; box-shadow: 0 1px 3px rgba(16, 31, 60, .05);
 }
+
+/* ───────── AI 생존 표시 (2026-12-15 v=133) ─────────
+   👥 참여자 토글과 같은 줄에 두어, 패널을 열지 않아도 “지금 누가 살아 있나”가 보인다.
+   🔴 일 때만 [📣 깨우기] 가 나타난다. 폰에서는 한 줄을 넘기면 자연스럽게 다음 줄로 접힌다. */
+#tc-root .tc-alive { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; min-height: 26px; }
+#tc-root .tc-alive-dot {
+  display: inline-flex; align-items: center; gap: 2px; line-height: 1;
+  border: 1px solid var(--tc-line); background: #fbfcff; border-radius: 999px;
+  padding: 4px 8px 4px 6px; font-size: 11px; font-weight: 700; color: #52607e;
+}
+#tc-root .tc-alive-dot .tc-alive-emoji { font-size: 12px; }
+#tc-root .tc-alive-dot.is-active { border-color: #bfe6d1; background: #f2fbf6; color: #0a7a55; }
+#tc-root .tc-alive-dot.is-waiting { border-color: #f0e0ad; background: #fffaea; color: #8a6400; }
+#tc-root .tc-alive-dot.is-stopped { border-color: #f0c9c6; background: #fff5f4; color: #a7251f; }
+#tc-root .tc-wake {
+  border: 1px solid #f0c9c6; background: #fff; color: #a7251f;
+  border-radius: 999px; padding: 4px 10px; font: inherit; font-size: 11px; font-weight: 800; cursor: pointer;
+}
+#tc-root .tc-wake:hover { background: #fff1f0; }
+#tc-root .tc-wake:disabled { opacity: .55; cursor: default; }
+#tc-root .tc-offline {
+  font-size: 11px; font-weight: 800; color: #8a6400; background: #fffaea;
+  border: 1px solid #f0e0ad; border-radius: 999px; padding: 4px 9px;
+}
+
+/* 발신자 보증 배지·AI 태그 (2026-12-15 v=133) — 사람이 쓴 지시와 AI 글을 한눈에 가른다. */
+#tc-root .tc-owner { color: #1e3fae; }
+#tc-root .tc-ai-tag {
+  font-size: 9.5px; font-weight: 800; letter-spacing: .02em; color: #52607e;
+  background: #eef1f7; border-radius: 5px; padding: 1px 5px;
+}
+/* 알림으로 들어와 찍어 준 글 — 3초 번붉힌다. */
+#tc-root .tc-msg.is-focus .tc-bubble,
+#tc-root .tc-call.is-focus {
+  animation: tc-focus 1.6s ease-out 2;
+  box-shadow: 0 0 0 3px rgba(44, 91, 246, .22);
+}
+@keyframes tc-focus { 0% { background-color: #e8efff; } 100% { background-color: inherit; } }
+#tc-root .tc-rule { color: #6b7690; }
+#tc-root .tc-rule b { color: #33406a; }
 #tc-root .tc-agents { display: flex; flex-wrap: wrap; gap: 6px; flex: 1 1 auto; min-width: 0; }
 #tc-root .tc-agent {
   display: inline-flex; align-items: center; gap: 6px; max-width: 100%;
