@@ -1426,6 +1426,22 @@
       testBtn.addEventListener("click", () => { sendTestPush(); });
     }
 
+    /* 🔄 새로고침·🧹 방 비우기(v=140) — v=139에서 제목 줄로 옮기며 #tc-root 바깥으로 나가
+       아래 클릭 위임(r.addEventListener)에 잡히지 않았다. 알림 버튼처럼 id 로 직접 건다. */
+    const refreshBtn = document.getElementById("tc-refresh");
+    if (refreshBtn && !refreshBtn.__tcBound) {
+      refreshBtn.__tcBound = true;
+      refreshBtn.addEventListener("click", () => {
+        setSync("새로 읽는 중…");
+        load({ keepScroll: true });
+      });
+    }
+    const clearBtn = document.getElementById("tc-clear-room");
+    if (clearBtn && !clearBtn.__tcBound) {
+      clearBtn.__tcBound = true;
+      clearBtn.addEventListener("click", () => { clearRoom(); });
+    }
+
     r.addEventListener("click", (event) => {
       if (event.target.closest("#tc-members-toggle")) {
         state.membersOpen = !state.membersOpen;
