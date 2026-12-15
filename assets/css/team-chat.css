@@ -451,7 +451,7 @@ body.tc-fixed .panel[data-panel="team-chat"] .tc-help[open] .tc-help-body { max-
   body.tc-fixed #tc-root #tc-input { min-height: 44px; max-height: 140px; }
   body.tc-fixed #tc-root .tc-compose-foot { margin-top: 7px; gap: 8px; }
 
-  /* 폰에서는 채팅에 필요 없는 위쪽 군다리기를 접어 대화 칸을 넓힌다.
+  /* 폰에서는 채팅에 필요 없는 위쪽 군더더기를 접어 대화 칸을 넓힌다.
      · .site-switch(포케모아·복지모아 고르기) — 한 방을 쓰는 화면이라 쓸모가 없다(나가면 그대로 돌아온다)
      · .topbar2-right(순서 편집·시작 화면·채팅 보내기) — 보내기는 입력칸 옆에 있고 나머지는 설정 화면용
      탭 줄(.tabs)은 남긴다 — 채팅에서 다른 관리 화면으로 갈 길이 막히면 안 된다. */
@@ -467,7 +467,7 @@ body.tc-fixed .panel[data-panel="team-chat"] .tc-help[open] .tc-help-body { max-
 }
 
 /* ───── 키보드가 올라와 자리가 빠듯할 때 (.tc-kb · team-chat.js syncDensity) ─────
-   화면에 남은 높이로 대화 칸 150px 조차 안 나오면, 치는 동안만 군다리기를 접고
+   화면에 남은 높이로 대화 칸 150px 조차 안 나오면, 치는 동안만 군더더기를 접고
    말풍선 + 입력칸만 남긴다. 키보드가 내려가면(또는 화면이 커지면) 스스로 돌아온다.
    데스크톱 창이 아주 낮아도 이 규칙은 폰 폭에서만 걸린다. */
 @media (max-width: 640px) {
