@@ -178,7 +178,7 @@
   }
 
   function setButtonsDisabled(disabled) {
-    /* 위쪽 AI 칩(팀 채팅 생존 표시)도 같은 호출 버튼이라 함께 잠근다 — 부르는 중에 두 번눌러 두 번 보내지 않게. */
+    /* 위쪽 AI 칩(팀 채팅 생존 표시)도 같은 호출 버튼이라 함께 잠근다 — 부르는 중에 두 번 눌러 두 번 보내지 않게. */
     document.querySelectorAll("[data-pp-call], [data-pp-ack], [data-tc-wake]").forEach((el) => { el.disabled = disabled; });
   }
 
