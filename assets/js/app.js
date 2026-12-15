@@ -646,6 +646,8 @@
   function showGate() {
     $("#gate").hidden = false;
     $("#app").hidden = true;
+    // 💬 팀 채팅 고정(body.tc-fixed)은 로그인 화면에서 풀어 둔다 — 잠금 화면이 스크롤을 잃지 않게(v=135).
+    document.body.classList.remove("tc-fixed");
     setTimeout(() => { const el = $("#gate-id"); if (el) el.focus(); }, 30);
   }
 
@@ -1004,6 +1006,9 @@
     if (layout) layout.classList.toggle("is-wide", wideView);
     // ‘미리보기’ 버튼은 헤더(topbar2)에 있어 .layout 안쪽 선택자로는 숨길 수 없다 — body 에도 표시한다.
     document.body.classList.toggle("is-wide-view", wideView);
+    // 💬 팀 채팅(v=135) — 방을 보는 동안만 화면을 카톡처럼 고정한다(body.tc-fixed, team-chat.css).
+    //  로그인 전(게이트)·다른 탭으로 나가면 바로 풀어, 다른 화면의 스크롤을 건드리지 않는다.
+    document.body.classList.toggle("tc-fixed", state.tab === TEAMCHAT_TAB && signedIn());
     // 넓게 보는 화면으로 들어갈 때는 폰에서 열어 둔 미리보기 오버레이를 닫는다(v=96).
     // 그대로 두면 그 화면에서 숨는 건 숨어도, 다른 탭으로 나올 때 어느새 열려 있게 된다.
     if (wideView) {

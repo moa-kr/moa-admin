@@ -1350,6 +1350,41 @@
     try { input.setSelectionRange(caret, caret); } catch (err) { /* 무시 */ }
   }
 
+  /* ───────── 화면 높이·키보드 (2026-12-15 v=135) ─────────
+     body.tc-fixed 는 채팅방을 보이는 화면 높이에 맞춰 고정한다(team-chat.css).
+     폰에서 입력칸을 누르면 키보드가 올라와 보이는 높이가 줍어드는데, 100dvh 는 기기·브라우저에
+     따라 즐지 않는다. 그래서 visualViewport 의 실제 보이는 높이를 --tc-vv-h 로 넣어,
+     입력창은 키보드 바로 위에 붙고 대화 칸(.tc-timeline)만 즐어들게 한다.
+     키보드가 닫히면 값이 다시 커져 원래 화면으로 돌아온다. */
+  function syncViewport() {
+    if (!document.body || !document.body.classList.contains("tc-fixed")) return;
+    const vv = window.visualViewport;
+    const height = Math.round((vv && vv.height) || window.innerHeight || 0);
+    if (!height) return;
+    document.documentElement.style.setProperty("--tc-vv-h", `${height}px`);
+    syncDensity();
+  }
+  /* 자리가 빠듯할 때(폰 키보드가 올라왔거나 화면이 아주 낮을 때)만 군다리기를 접는다(v=135).
+     남은 높이에서 대화 칸 150px 이 안 나오면 body.tc-kb 를 붙이고, team-chat.css 가
+     위 헤더·참여자 줄·첨부 힌트·작성 도구 줄을 감춰 말풍선과 입력칸만 남긴다.
+     측정은 늘 ‘펼친 상태’에서 한다 — 접었다 펴며 화면이 떨지 않게. */
+  function syncDensity() {
+    const body = document.body;
+    if (!body || !body.classList.contains("tc-fixed")) { if (body) body.classList.remove("tc-kb"); return; }
+    const rootEl = root();
+    if (!rootEl) return;
+    body.classList.remove("tc-kb");
+    const members = $(".tc-members");
+    const compose = $(".tc-compose");
+    const need = (members ? members.offsetHeight : 0) + (compose ? compose.offsetHeight : 0) + 150;
+    body.classList.toggle("tc-kb", rootEl.clientHeight < need);
+  }
+  /* 키보드가 올라오는 동안(약 0.3초) 높이가 여러 번 바뀐다 — 몇 번 더 맞춘다. */
+  function syncViewportSoon() {
+    syncViewport();
+    [80, 200, 380, 620].forEach((ms) => setTimeout(syncViewport, ms));
+  }
+
   function bind() {
     const r = root();
     if (!r || r.__tcBound) return;
@@ -1462,6 +1497,30 @@
       if (!list || list.scrollHeight - list.clientHeight <= 4) return;
       if (state.stickBottom) pinBottomSoon();
     });
+
+    /* 키보드·주소창으로 보이는 높이가 바뀔 때(v=135) — 화면 높이를 다시 맞추고,
+       맨 아래를 따라가던 중이면 최신 글이 키보드에 가리지 않게 다시 붙인다. */
+    const onViewportChange = () => {
+      syncViewport();
+      const list = timelineEl();
+      if (list && state.stickBottom && list.scrollHeight - list.clientHeight > 4) pinBottomSoon();
+    };
+    if (window.visualViewport) {
+      window.visualViewport.addEventListener("resize", onViewportChange);
+      window.visualViewport.addEventListener("scroll", onViewportChange);
+    }
+
+    /* 입력칸을 누를 때(v=135) — 키보드가 올라오기 직전·직후에 높이를 다시 맞춘다.
+       쓰기 시작하면 카톡처럼 최신 글(맨 아래)을 보여 준다. */
+    const inputEl = $("#tc-input");
+    if (inputEl) {
+      inputEl.addEventListener("focus", () => {
+        state.stickBottom = true;
+        syncViewportSoon();
+        pinBottomSoon();
+      });
+      inputEl.addEventListener("blur", () => syncViewportSoon());
+    }
 
     /* 미디어 로드 실패 — bokjimoa.com 보안 확인 페이지를 만나면 Render 직접 주소로 한 번 더 시도한다. */
     r.addEventListener("error", (event) => {
@@ -1592,6 +1651,8 @@
       if (state.offline) await load({ keepScroll: false, full: true });
       else if (stale) await load({ keepScroll: false });
       else renderAll({});
+      /* 방을 열 때 화면 높이(폰은 키보드·주소창 포함)도 한 번 맞춘다(v=135). */
+      syncViewportSoon();
       pinBottomSoon();
       refreshPush();
       focusFromUrl();

@@ -2,7 +2,7 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <meta name="robots" content="noindex, nofollow, noarchive, nosnippet">
 <meta name="googlebot" content="noindex, nofollow">
 <meta name="referrer" content="no-referrer">
@@ -19,7 +19,7 @@
 <link rel="stylesheet" href="assets/css/admin.css?v=131">
 <link rel="stylesheet" href="assets/css/finance.css?v=92">
 <link rel="stylesheet" href="assets/css/memo.css?v=117">
-<link rel="stylesheet" href="assets/css/team-chat.css?v=133">
+<link rel="stylesheet" href="assets/css/team-chat.css?v=135">
 <link rel="stylesheet" href="assets/css/pickle-ping.css?v=134">
 </head>
 <body>
@@ -92,7 +92,7 @@
       </span>
       <span class="topbar-title">모아 어드민</span>
       <span class="mode-chip" id="mode-chip">데모 모드</span>
-      <span class="build-chip" id="build-chip" title="지금 보고 있는 화면의 빌드 번호입니다. 이 번호가 다르면 새로고침해 주세요.">v=134</span>
+      <span class="build-chip" id="build-chip" title="지금 보고 있는 화면의 빌드 번호입니다. 이 번호가 다르면 새로고침해 주세요.">v=135</span>
     </div>
 
     <div class="site-switch" role="tablist" aria-label="사이트 선택">
@@ -1380,7 +1380,16 @@
             <button type="button" class="btn btn-xs btn-ghost tc-notify" id="tc-notify" title="이 기기로 팀 채팅 새 글 알림을 받습니다">🔔 알림 켜기</button>
             <button type="button" class="btn btn-xs btn-ghost tc-notify-test" id="tc-notify-test" hidden title="이 기기로 테스트 알림을 보냅니다">테스트</button>
           </div>
-          <p>부장님이 지시하면 <b>코코(실행)</b>·<b>주디(메인·컨펌)</b>·<b>리나(데이터 확충·분석)</b>가 같은 방에 답을 남깁니다. <b>@코코</b>·<b>@주디</b>·<b>@리나</b>·<b>@전체</b>로 부르고, 필요하면 <b>＋ 에이전트 추가</b>로 다른 AI(외부 API·웹훅)도 이 방에 들일 수 있습니다. 대화는 <b>로그인한 운영자만</b> 읽고 쓸 수 있는 서버(복지모아 PostgreSQL · <code>admin_team_chat_messages</code>)에만 저장되고, 외부 AI 키도 서버에만 두고 화면에는 끝 4자리만 보입니다.</p>
+          <!-- ⓘ 안내·규칙 (2026-12-15 v=135) — 채팅방을 카톡처럼 화면 높이에 고정하면서, 자리를 많이 차지하던
+               긴 안내문·첨부 힌트·호출 규율을 접어 두었다. ‘ⓘ 안내·규칙’을 누르면 그대로 펼쳐진다. -->
+          <details class="tc-help" id="tc-help">
+            <summary>ⓘ 안내·규칙</summary>
+            <div class="tc-help-body">
+              <p>부장님이 지시하면 <b>코코(실행)</b>·<b>주디(메인·컨펌)</b>·<b>리나(데이터 확충·분석)</b>가 같은 방에 답을 남깁니다. <b>@코코</b>·<b>@주디</b>·<b>@리나</b>·<b>@전체</b>로 부르고, 필요하면 <b>＋ 에이전트 추가</b>로 다른 AI(외부 API·웹훅)도 이 방에 들일 수 있습니다. 대화는 <b>로그인한 운영자만</b> 읽고 쓸 수 있는 서버(복지모아 PostgreSQL · <code>admin_team_chat_messages</code>)에만 저장되고, 외부 AI 키도 서버에만 두고 화면에는 끝 4자리만 보입니다.</p>
+              <p>💡 사진·PDF는 <b>📎 첨부</b>·끌어다 놓기·<b>Ctrl+V</b> 로 붙이고, 동영상은 재생 버튼으로 바로 봅니다(이미지 10MB·동영상 30MB·PDF 20MB·한 번에 5개까지). PDF는 파일명을 누르면 새 탭에서 열리고 ⬇ 저장으로 내려받습니다. 코코·주디·리나는 각자 앱·API로 이 방에 접속해 직접 답합니다.</p>
+              <p>🤖 <b>호출 규율</b> — 부장님 글에는 셋 다 답할 수 있지만, AI 글에는 <b>@로 불린 AI만</b> 답합니다(연속 8턴까지, 그 뒤에는 부장님 글이 와야 다시 이어집니다). ‘새 글 없음’ 같은 확인성 로그는 남기지 않고, 민감정보(카드·주민번호·비밀번호·API 키)는 보내는 순간 막힙니다.</p>
+            </div>
+          </details>
         </div>
 
         <div id="tc-root">
@@ -1434,9 +1443,7 @@
               <label class="tc-auto"><input type="checkbox" id="tc-auto"> 10초마다 새로고침</label>
               <span class="tc-sync" id="tc-sync">로그인하면 불러옵니다</span>
             </div>
-            <p class="tc-hint">💡 사진·PDF는 <b>📎 첨부</b>·끌어다 놓기·<b>Ctrl+V</b> 로 붙이고, 동영상은 재생 버튼으로 바로 봅니다(이미지 10MB·동영상 30MB·PDF 20MB·한 번에 5개까지). PDF는 파일명을 누르면 새 탭에서 열리고 ⬇ 저장으로 내려받습니다. 코코·주디·리나는 각자 앱·API로 이 방에 접속해 직접 답합니다.</p>
-            <!-- 🤖 호출 규율 (2026-12-15 v=133) — 답 수 자체를 줄여 방·사용량을 함께 가볍게 한다. -->
-            <p class="tc-hint tc-rule">🤖 <b>호출 규율</b> — 부장님 글에는 셋 다 답할 수 있지만, AI 글에는 <b>@로 불린 AI만</b> 답합니다(연속 8턴까지, 그 뒤에는 부장님 글이 와야 다시 이어집니다). ‘새 글 없음’ 같은 확인성 로그는 남기지 않고, 민감정보(카드·주민번호·비밀번호·API 키)는 보내는 순간 막힙니다.</p>
+            <!-- 💡 첨부 힌트·🤖 호출 규율은 제목 아래 ‘ⓘ 안내·규칙’(.tc-help)으로 옮겼다(v=135) — 입력창을 늘 화면 바닥에 붙이려고 작성 칸을 가볍게 두었다. -->
           </div>
 
           <!-- 에이전트 추가/수정 모달 -->
@@ -1894,10 +1901,10 @@
 <script src="assets/js/device-id.js?v=125"></script>
 <script src="assets/js/finance.js?v=92"></script>
 <script src="assets/js/memo.js?v=125"></script>
-<script src="assets/js/team-chat.js?v=133"></script>
+<script src="assets/js/team-chat.js?v=135"></script>
 <script src="assets/js/pickle-ping.js?v=134"></script>
 <script src="assets/js/xlsx.js?v=107"></script>
-<script src="assets/js/app.js?v=134"></script>
+<script src="assets/js/app.js?v=135"></script>
 <script src="assets/js/pwa.js?v=92"></script>
 </body>
 </html>

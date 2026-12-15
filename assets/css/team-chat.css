@@ -390,3 +390,93 @@
 @media (max-width: 480px) {
   .panel-title-row .tc-notify { font-size: 11.5px; padding: 4px 8px; margin-left: 0; }
 }
+
+/* ───────── ⓘ 안내·규칙 접기 (2026-12-15 v=135) ─────────
+   제목 아래 한 줄만 두고, 누르면 예전 안내문·첨부 힌트·호출 규율이 펼쳐진다.
+   대화 칸과 입력창이 화면을 다 쓰도록 긴 글은 접어 둔 상태로 시작한다. */
+.panel[data-panel="team-chat"] .tc-help { margin: 7px 0 0; font-size: 12.5px; color: var(--ink-soft); }
+.panel[data-panel="team-chat"] .tc-help > summary {
+  display: inline-flex; align-items: center; gap: 4px; cursor: pointer;
+  font-weight: 800; color: #52607e; border: 1px solid #e3e7ef; background: #fff;
+  border-radius: 999px; padding: 3px 10px; list-style: none;
+}
+.panel[data-panel="team-chat"] .tc-help > summary::-webkit-details-marker { display: none; }
+.panel[data-panel="team-chat"] .tc-help > summary:hover { background: #f6f8fd; border-color: #cfdcf8; color: #1d4ed8; }
+.panel[data-panel="team-chat"] .tc-help[open] > summary { background: #eef3ff; border-color: #c7d8fd; color: #1d4ed8; margin-bottom: 8px; }
+.panel[data-panel="team-chat"] .tc-help-body { display: flex; flex-direction: column; gap: 6px; }
+.panel[data-panel="team-chat"] .tc-help-body p { margin: 0; font-size: 12.5px; line-height: 1.65; color: var(--ink-soft); }
+.panel[data-panel="team-chat"] .tc-help-body p + p { color: #8b96ad; font-size: 11.5px; }
+.panel[data-panel="team-chat"] .tc-help-body b { color: #33406a; }
+
+/* ───────── 💬 채팅방을 화면에 고정 — 카톡·피클 대화창과 같은 구조 (2026-12-15 v=135) ─────────
+   부장님 요청(#647): “쓸 때마다 아래로 내려서 입력하는 게 번거롭고, 작성 중에 내용도 안 보인다.”
+   → 💬 팀 채팅을 보는 동안만 app.js 가 body 에 .tc-fixed 를 붙인다. 그때만 아래 규칙이 살아난다.
+     ① 화면 전체(헤더·탭 줄 포함)를 보이는 높이에 딱 맞춰 고정하고 바깥 페이지 스크롤을 없앤다.
+        높이는 100dvh, 폰에서 키보드가 올라오면 team-chat.js 가 넣어 주는 --tc-vv-h(visualViewport)를 쓴다.
+     ② 남는 높이는 전부 채팅이 쓴다(.layout → .editor → .panel → #tc-root 로 이어지는 flex).
+     ③ 가운데 대화(.tc-timeline)만 안에서 스크롤하고, 입력창(.tc-compose)은 늘 화면 바닥에 붙는다.
+   채팅 화면이 아니면 .tc-fixed 가 없어 예전 레이아웃 그대로다(다른 탭·인쇄·미리보기 영향 없음). */
+body.tc-fixed { height: 100dvh; height: var(--tc-vv-h, 100dvh); overflow: hidden; }
+body.tc-fixed .app { height: 100%; min-height: 0; }
+body.tc-fixed .topbar, body.tc-fixed .topbar2 { flex: none; }
+body.tc-fixed .layout {
+  flex: 1 1 auto; min-height: 0; overflow: hidden; align-items: stretch;
+  grid-template-rows: minmax(0, 1fr);
+  padding: 12px 18px calc(12px + env(safe-area-inset-bottom, 0px));
+}
+body.tc-fixed .layout > .editor { height: 100%; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
+body.tc-fixed .panel[data-panel="team-chat"] {
+  flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; overflow: hidden;
+}
+body.tc-fixed .panel[data-panel="team-chat"] > .panel-head { flex: none; margin-bottom: 10px; }
+body.tc-fixed #tc-root { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
+body.tc-fixed #tc-root .tc-members { flex: none; margin-bottom: 8px; }
+body.tc-fixed #tc-root .tc-warn { flex: none; }
+body.tc-fixed #tc-root .tc-timeline {
+  flex: 1 1 auto; min-height: 0; max-height: none; margin-bottom: 8px;
+  overscroll-behavior: contain; -webkit-overflow-scrolling: touch;
+}
+body.tc-fixed #tc-root .tc-compose { flex: none; }
+/* 제목·참여자 줄은 한 줄로 — 대화가 쓸 높이를 아낀다. */
+body.tc-fixed .panel[data-panel="team-chat"] .panel-title-row h2 { font-size: 17px; }
+body.tc-fixed .panel[data-panel="team-chat"] .tc-help[open] .tc-help-body { max-height: min(34vh, 260px); overflow-y: auto; }
+@media (max-width: 640px) {
+  body.tc-fixed .layout { padding: 8px 10px calc(8px + env(safe-area-inset-bottom, 0px)); }
+  body.tc-fixed .panel[data-panel="team-chat"] > .panel-head { margin-bottom: 8px; }
+  body.tc-fixed .panel[data-panel="team-chat"] .panel-title-row h2 { font-size: 16px; }
+  body.tc-fixed .panel[data-panel="team-chat"] .tc-help { font-size: 12px; }
+  body.tc-fixed #tc-root .tc-members { margin-bottom: 6px; gap: 6px; }
+  body.tc-fixed #tc-root .tc-timeline { padding: 10px 8px 2px; border-radius: 14px; }
+  body.tc-fixed #tc-root .tc-compose { padding: 9px; border-radius: 14px; }
+  body.tc-fixed #tc-root #tc-input { min-height: 44px; max-height: 140px; }
+  body.tc-fixed #tc-root .tc-compose-foot { margin-top: 7px; gap: 8px; }
+
+  /* 폰에서는 채팅에 필요 없는 위쪽 군다리기를 접어 대화 칸을 넓힌다.
+     · .site-switch(포케모아·복지모아 고르기) — 한 방을 쓰는 화면이라 쓸모가 없다(나가면 그대로 돌아온다)
+     · .topbar2-right(순서 편집·시작 화면·채팅 보내기) — 보내기는 입력칸 옆에 있고 나머지는 설정 화면용
+     탭 줄(.tabs)은 남긴다 — 채팅에서 다른 관리 화면으로 갈 길이 막히면 안 된다. */
+  body.tc-fixed .topbar .site-switch { display: none; }
+  body.tc-fixed .topbar2-right { display: none; }
+  /* 작성 도구 줄도 한 줄로 — 자리가 모자라면 그 줄 안에서만 옆으로 민다(높이를 더 쓰지 않게). */
+  body.tc-fixed #tc-root .tc-compose-foot { flex-wrap: nowrap; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
+  body.tc-fixed #tc-root .tc-compose-foot::-webkit-scrollbar { height: 0; }
+  body.tc-fixed #tc-root .tc-compose-foot > * { flex: none; }
+  body.tc-fixed #tc-root .tc-compose-foot .tc-tools { flex: none; }
+  body.tc-fixed #tc-root .tc-compose-foot [data-pp-bar].pp-inline { flex-wrap: nowrap; }
+  body.tc-fixed #tc-root .tc-compose-foot .tc-sync { margin-left: 0; }
+}
+
+/* ───── 키보드가 올라와 자리가 빠듯할 때 (.tc-kb · team-chat.js syncDensity) ─────
+   화면에 남은 높이로 대화 칸 150px 조차 안 나오면, 치는 동안만 군다리기를 접고
+   말풍선 + 입력칸만 남긴다. 키보드가 내려가면(또는 화면이 커지면) 스스로 돌아온다.
+   데스크톱 창이 아주 낮아도 이 규칙은 폰 폭에서만 걸린다. */
+@media (max-width: 640px) {
+  body.tc-fixed.tc-kb .topbar,
+  body.tc-fixed.tc-kb .topbar2,
+  body.tc-fixed.tc-kb .panel[data-panel="team-chat"] > .panel-head,
+  body.tc-fixed.tc-kb #tc-root .tc-members,
+  body.tc-fixed.tc-kb #tc-root .tc-mentions,
+  body.tc-fixed.tc-kb #tc-root .tc-compose-foot { display: none; }
+  body.tc-fixed.tc-kb .layout { padding-top: 6px; }
+  body.tc-fixed.tc-kb #tc-root .tc-timeline { margin-bottom: 6px; }
+}
