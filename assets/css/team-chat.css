@@ -542,6 +542,10 @@ body.tc-fixed .panel[data-panel="team-chat"] .tc-help[open] .tc-help-body { max-
   .panel[data-panel="team-chat"] .panel-title-row .tc-tools { gap: 5px; }
   .panel[data-panel="team-chat"] .panel-title-row #tc-refresh,
   .panel[data-panel="team-chat"] .panel-title-row #tc-clear-room { padding: 4px 8px; font-size: 13px; line-height: 1.2; }
+  /* 폰에서는 확인이 끝난 배지(확인 …·지남)를 접는다 — 제목 줄이 한 줄로 남고, ‘호출 중’ 배지만 뜬다.
+     AI 생존 점(참여자 줄)과 🔴 일 때 [📣 깨우기] 는 그대로라 상태는 계속 보인다. */
+  .panel[data-panel="team-chat"] > .panel-head [data-pp-bar] .pp-badge.is-done,
+  .panel[data-panel="team-chat"] > .panel-head [data-pp-bar] .pp-badge.is-idle { display: none; }
 }
 /* 아주 좁은 폰(≤430px) — 제목 줄에 다 들어가도록 🔔·ⓘ 글자도 뺀다(이모지만).
    기능은 그대로라 눌러서 쓰는 데 지장이 없고, 설명은 title·aria-label 이 진다. */
