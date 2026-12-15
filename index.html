@@ -19,7 +19,7 @@
 <link rel="stylesheet" href="assets/css/admin.css?v=131">
 <link rel="stylesheet" href="assets/css/finance.css?v=92">
 <link rel="stylesheet" href="assets/css/memo.css?v=117">
-<link rel="stylesheet" href="assets/css/team-chat.css?v=138">
+<link rel="stylesheet" href="assets/css/team-chat.css?v=139">
 <link rel="stylesheet" href="assets/css/pickle-ping.css?v=134">
 </head>
 <body>
@@ -92,7 +92,7 @@
       </span>
       <span class="topbar-title">모아 어드민</span>
       <span class="mode-chip" id="mode-chip">데모 모드</span>
-      <span class="build-chip" id="build-chip" title="지금 보고 있는 화면의 빌드 번호입니다. 이 번호가 다르면 새로고침해 주세요.">v=138</span>
+      <span class="build-chip" id="build-chip" title="지금 보고 있는 화면의 빌드 번호입니다. 이 번호가 다르면 새로고침해 주세요.">v=139</span>
     </div>
 
     <div class="site-switch" role="tablist" aria-label="사이트 선택">
@@ -1377,19 +1377,32 @@
                켜진 뒤에는 「테스트」로 이 기기에 바로 확인할 수 있다. -->
           <div class="panel-title-row">
             <h2>💬 팀 채팅</h2>
+            <!-- 제목 줄 오른쪽 한 묶음 (2026-12-15 v=139 · 부장님 #728) — 🔔 알림 켜기와 조작 버튼(📣·🔄·🧹)·ⓘ 를
+                 한 덩어리로 묶어 오른쪽에 붙인다. margin-left:auto 를 한 곳에만 주어 가운데가 비지 않게. -->
+            <div class="tc-title-tools">
             <button type="button" class="btn btn-xs btn-ghost tc-notify" id="tc-notify" title="이 기기로 팀 채팅 새 글 알림을 받습니다">🔔 알림 켜기</button>
             <button type="button" class="btn btn-xs btn-ghost tc-notify-test" id="tc-notify-test" hidden title="이 기기로 테스트 알림을 보냅니다">테스트</button>
+            <!-- 📣 조작 버튼을 제목 줄로 (2026-12-15 v=139 · 부장님 #728 “알림켜짐 옆에 새로고침 비우기 호출 버튼 옮기자, 한 줄 줄이고 싶어”).
+                 v=138에서 대화 위에 따로 세웠던 조작 줄(#tc-topbar)을 없애고, 호출·새로고침·방 비우기를
+                 🔔 알림 켜기 옆에 붙인다 — 대화 칸이 그만큼 한 줄 넓어진다. 입력칸은 늘 화면 바닥 그대로.
+                 id(tc-refresh·tc-clear-room)와 data-pp-bar 는 그대로 두어 스크립트·호출 로직은 손대지 않는다. -->
+            <div class="tc-tools">
+              <div class="pp-bar pp-inline" data-pp-bar data-pp-source="team-chat" data-pp-individual="off"></div>
+              <button type="button" class="btn btn-xs btn-ghost" id="tc-refresh" title="서버에서 지금 다시 읽습니다(코코·주디·리나의 새 답도 함께)" aria-label="새로고침">🔄<span class="tc-txt"> 새로고침</span></button>
+              <button type="button" class="btn btn-xs btn-ghost tc-clear" id="tc-clear-room" title="이 방의 대화만 모두 지웁니다(참여자는 그대로)" aria-label="방 비우기">🧹<span class="tc-txt"> 방 비우기</span></button>
+            </div>
             <!-- ⓘ 안내·규칙 (2026-12-15 v=136) — 부장님 지시(#653 “알림 켜기 옆으로 옮기자, 칸이 너무 작다”).
                  제목 아래 한 줄을 따로 쓰던 것을 🔔 알림 켜기 옆 칩으로 옮기고, 펼친 글은 제목 줄 아래에
                  떠 있는 판(.tc-help-body)으로 띄운다 — 접힌 상태의 높이는 예전과 같고(한 줄), 펼쳐도 대화 칸을 밀지 않는다. -->
             <details class="tc-help" id="tc-help">
-              <summary>ⓘ 안내·규칙</summary>
+              <summary>ⓘ<span class="tc-help-txt"> 안내·규칙</span></summary>
               <div class="tc-help-body">
                 <p>부장님이 지시하면 <b>코코(실행)</b>·<b>주디(메인·컨펌)</b>·<b>리나(데이터 확충·분석)</b>가 같은 방에 답을 남깁니다. <b>@코코</b>·<b>@주디</b>·<b>@리나</b>·<b>@전체</b>로 부르고, <b>@ 없이 이름만 불러도</b>(예: “코코 대리님”, “리나야”) 서로 호출로 잡힙니다. 필요하면 <b>＋ 에이전트 추가</b>로 다른 AI(외부 API·웹훅)도 이 방에 들일 수 있습니다. 대화는 <b>로그인한 운영자만</b> 읽고 쓸 수 있는 서버(복지모아 PostgreSQL · <code>admin_team_chat_messages</code>)에만 저장되고, 외부 AI 키도 서버에만 두고 화면에는 끝 4자리만 보입니다.</p>
                 <p>💡 사진·PDF는 <b>📎 첨부</b>·끌어다 놓기·<b>Ctrl+V</b> 로 붙이고, 동영상은 재생 버튼으로 바로 봅니다(이미지 10MB·동영상 30MB·PDF 20MB·한 번에 5개까지). PDF는 파일명을 누르면 새 탭에서 열리고 ⬇ 저장으로 내려받습니다. 코코·주디·리나는 각자 앱·API로 이 방에 접속해 직접 답합니다.</p>
                 <p>🤖 <b>호출 규율</b> — 부장님 글에는 셋 다 답할 수 있지만, AI 글에는 <b>불린 AI만</b> 답합니다(연속 20턴까지, 그 뒤에는 부장님 글이 와야 다시 이어집니다). ‘새 글 없음’ 같은 확인성 로그는 남기지 않고, 민감정보(카드·주민번호·비밀번호·API 키)는 보내는 순간 막힙니다.</p>
               </div>
             </details>
+            </div>
           </div>
         </div>
 
@@ -1413,24 +1426,6 @@
 
           <div class="tc-warn" id="tc-warn" hidden></div>
 
-          <!-- 📣 조작 줄 — 호출(📣 셋 다)·🔄 새로고침·🧹 방 비우기를 대화 **위**로 올렸다(2026-12-15 v=138 · 부장님 #713).
-               입력칸(.tc-compose)은 늘 화면 바닥에 두고, 손이 자주 가는 조작만 위에 모은다.
-               부른 화면은 source=team-chat. 셋은 서로 다른 AI라 각자 자기 신호만 확인(ack)하고 끈다. -->
-          <div class="tc-topbar tc-compose-foot" id="tc-topbar">
-              <!-- 호출 버튼과 새로고침은 한 묶음(.tc-tools) — 폰에서 배지가 붙어도 둘이 갈라져
-                   줄이 꺾이지 않게, 자리가 모자라면 배지만 이 묶음 안에서 아래로 접힌다(v=130). -->
-              <div class="tc-tools">
-                <!-- 📣 셋 다 호출만 여기 남긴다 (2026-12-15 v=137 · 부장님 #672) — 개별 AI 호출([🥥][🐰][🎨])은
-                     위쪽 참여자 줄의 AI 칩이 맡는다. 그 칩은 상태 점이면서 눌러서 그 AI만 부르는 버튼이라,
-                     같은 버튼이 위·아래 두 곳에 겹쳐 있던 것을 위 한 곳으로 모았다. 메모장 호출 바는 그대로 둔다. -->
-                <div class="pp-bar pp-inline" data-pp-bar data-pp-source="team-chat" data-pp-individual="off"></div>
-                <button type="button" class="btn btn-xs btn-ghost" id="tc-refresh" title="서버에서 지금 다시 읽습니다(코코·주디·리나의 새 답도 함께)" aria-label="새로고침">🔄<span class="tc-txt"> 새로고침</span></button>
-              </div>
-              <button type="button" class="btn btn-xs btn-ghost tc-clear" id="tc-clear-room" title="이 방의 대화만 모두 지웁니다(참여자는 그대로)" aria-label="방 비우기">🧹<span class="tc-txt"> 방 비우기</span></button>
-              <label class="tc-auto"><input type="checkbox" id="tc-auto"> 10초마다 새로고침</label>
-              <span class="tc-sync" id="tc-sync">로그인하면 불러옵니다</span>
-            </div>
-
           <!-- 타임라인 — team-chat.js 가 말풍선을 그린다 -->
           <div class="tc-timeline" id="tc-timeline" aria-live="polite">
             <p class="tc-empty">로그인하면 팀 채팅을 불러옵니다.</p>
@@ -1450,6 +1445,12 @@
               <button type="button" class="btn btn-sm btn-primary" id="tc-send">보내기</button>
             </div>
             <!-- 💡 첨부 힌트·🤖 호출 규율은 제목 아래 ‘ⓘ 안내·규칙’(.tc-help)으로 옮겼다(v=135) — 입력창을 늘 화면 바닥에 붙이려고 작성 칸을 가볍게 두었다. -->
+            <!-- 10초마다 새로고침·연결 상태 (2026-12-15 v=139 · 부장님 #728) — 제목 줄에서 덜어 낸 작은 상태 줄을
+                 입력칸 **아래**로 내린다. 대화 칸 높이를 먹지 않고, 폰(≤640px)에서는 예전처럼 숨긴다. -->
+            <div class="tc-compose-foot tc-status-foot">
+              <label class="tc-auto"><input type="checkbox" id="tc-auto"> 10초마다 새로고침</label>
+              <span class="tc-sync" id="tc-sync">로그인하면 불러옵니다</span>
+            </div>
           </div>
 
           <!-- 에이전트 추가/수정 모달 -->
@@ -1907,10 +1908,10 @@
 <script src="assets/js/device-id.js?v=125"></script>
 <script src="assets/js/finance.js?v=92"></script>
 <script src="assets/js/memo.js?v=125"></script>
-<script src="assets/js/team-chat.js?v=138"></script>
-<script src="assets/js/pickle-ping.js?v=138"></script>
+<script src="assets/js/team-chat.js?v=139"></script>
+<script src="assets/js/pickle-ping.js?v=139"></script>
 <script src="assets/js/xlsx.js?v=107"></script>
-<script src="assets/js/app.js?v=138"></script>
+<script src="assets/js/app.js?v=139"></script>
 <script src="assets/js/pwa.js?v=92"></script>
 </body>
 </html>

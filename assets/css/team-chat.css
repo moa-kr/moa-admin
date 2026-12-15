@@ -205,9 +205,27 @@
 #tc-root #tc-input:focus { outline: none; border-color: #9db4f8; box-shadow: 0 0 0 3px rgba(44, 91, 246, .12); }
 #tc-root #tc-send { flex: none; }
 #tc-root .tc-compose-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 9px; font-size: 11.5px; color: var(--tc-muted); }
-/* 📣 조작 줄을 대화 위로 (2026-12-15 v=138 · 부장님 #713) — 호출·새로고침·방 비우기는 입력칸 위가 아니라
-   대화 **위**(참여자 줄 아래)에 둔다. 입력칸은 늘 화면 바닥 그대로라, 손이 두 번 가지 않는다. */
+/* 📣 조작 줄을 대화 위로 (2026-12-15 v=138 · 부장님 #713) — v=139(#728)에서 제목 줄로 다시 올렸다.
+   옛 규칙은 지우지 않고 남겨 둔다 — 예전 화면(캐시된 v=138 HTML)에서도 조작 줄이 제자리에 서도록. */
 #tc-root .tc-topbar.tc-compose-foot { margin: 0 0 10px; padding: 0 2px; }
+
+/* 📣 호출·🔄 새로고침·🧹 방 비우기를 **제목 줄**로 (2026-12-15 v=139 · 부장님 #728
+   “알림켜짐 옆에 새로고침 비우기 호출 버튼 옮기자 한 줄 줄이고 싶어”).
+   v=138의 조작 줄(.tc-topbar)을 없애고 🔔 알림 켜기 옆에 붙인다 — 대화 칸이 한 줄 넓어진다.
+   제목 줄 오른쪽에 한 묶음(.tc-title-tools)으로 모아, 가운데가 비지 않고 한 줄로 선다. */
+.panel-title-row .tc-title-tools {
+  display: flex; align-items: center; gap: 6px; flex-wrap: wrap; min-width: 0; margin-left: auto;
+}
+.panel-title-row .tc-title-tools .tc-notify { margin-left: 0; }
+.panel-title-row .tc-tools { display: flex; align-items: center; gap: 6px; min-width: 0; flex: 0 1 auto; }
+.panel-title-row .tc-tools [data-pp-bar].pp-inline { margin: 0; }
+.panel-title-row #tc-refresh,
+.panel-title-row #tc-clear-room {
+  flex: none; padding: 4px 9px; font-size: 11.5px; font-weight: 700; border-radius: 8px; line-height: 1.2;
+}
+.panel-title-row #tc-clear-room { color: #b4232a; }
+/* 10초마다 새로고침·연결 상태 — 입력칸 아래 작은 줄(v=139). 대화 칸 높이를 먹지 않는다. */
+#tc-root .tc-compose .tc-status-foot { margin-top: 6px; }
 /* 📣 호출 버튼 + 🔄 새로고침 한 묶음(2026-12-13 v=130) — 폰에서도 둘이 한 줄에 붙어 있게,
    자리가 모자라면 이 묶음 안의 호출 바가 줄어들며 ‘호출 중’ 배지만 아래로 접는다. */
 #tc-root .tc-compose-foot .tc-tools { display: flex; align-items: center; gap: 8px; min-width: 0; flex: 0 1 auto; }
@@ -404,7 +422,7 @@
    펼친 글(.tc-help-body)은 제목 줄 아래에 떠 있는 판(absolute)으로 띄운다 — 접힌 높이는 제목 한 줄,
    펼쳐도 대화 칸·입력칸을 밀지 않는다(고정 레이아웃 body.tc-fixed 를 그대로 둔다). */
 .panel[data-panel="team-chat"] > .panel-head { position: relative; }
-.panel[data-panel="team-chat"] .tc-help { position: relative; margin: 0 0 0 auto; font-size: 12.5px; color: var(--ink-soft); z-index: 30; }
+.panel[data-panel="team-chat"] .tc-help { position: relative; margin: 0 0 0 4px; font-size: 12.5px; color: var(--ink-soft); z-index: 30; }
 .panel[data-panel="team-chat"] .tc-help > summary {
   display: inline-flex; align-items: center; gap: 4px; cursor: pointer;
   font-weight: 800; color: #52607e; border: 1px solid #e3e7ef; background: #fff;
@@ -518,4 +536,18 @@ body.tc-fixed .panel[data-panel="team-chat"] .tc-help[open] .tc-help-body { max-
   /* 이모지만 남은 두 버튼이 너무 동그랗게 붙지 않게 살짝 여백만 준다. */
   #tc-root .tc-compose-foot #tc-refresh,
   #tc-root .tc-compose-foot #tc-clear-room { padding: 4px 8px; font-size: 13px; line-height: 1.2; }
+  /* v=139 — 제목 줄로 올라온 📣·🔄·🧹 도 폰에서는 글자를 빼고 이모지만. */
+  .panel[data-panel="team-chat"] .panel-title-row .tc-txt { display: none; }
+  .panel[data-panel="team-chat"] .panel-title-row .tc-title-tools { gap: 5px; }
+  .panel[data-panel="team-chat"] .panel-title-row .tc-tools { gap: 5px; }
+  .panel[data-panel="team-chat"] .panel-title-row #tc-refresh,
+  .panel[data-panel="team-chat"] .panel-title-row #tc-clear-room { padding: 4px 8px; font-size: 13px; line-height: 1.2; }
+}
+/* 아주 좁은 폰(≤430px) — 제목 줄에 다 들어가도록 🔔·ⓘ 글자도 뺀다(이모지만).
+   기능은 그대로라 눌러서 쓰는 데 지장이 없고, 설명은 title·aria-label 이 진다. */
+@media (max-width: 430px) {
+  .panel[data-panel="team-chat"] .panel-title-row .tc-notify-txt,
+  .panel[data-panel="team-chat"] .panel-title-row .tc-help-txt { display: none; }
+  .panel[data-panel="team-chat"] .panel-title-row { gap: 5px; }
+  .panel[data-panel="team-chat"] .panel-title-row h2 { font-size: 15px; }
 }

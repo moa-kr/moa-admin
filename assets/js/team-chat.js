@@ -298,7 +298,13 @@
     const label = push.unsupported ? "🔕 알림 미지원"
       : push.busy ? "⏳ 준비 중…"
         : (push.on ? "🔔 알림 켜짐" : "🔔 알림 켜기");
-    btn.textContent = label;
+    /* v=139(#728) — 아주 좁은 폰에서 이모지만 남기고 글자를 뺄 수 있게 두 조각으로 나눠 그린다.
+       글자 전체(textContent)는 예전과 같은 “🔔 알림 켜기”라 검사·화면 낭독기·title 은 그대로다. */
+    const cut = label.indexOf(" ");
+    btn.innerHTML = cut > 0
+      ? `${label.slice(0, cut)}<span class="tc-notify-txt"> ${label.slice(cut + 1)}</span>`
+      : label;
+    btn.setAttribute("aria-label", label);
     btn.classList.toggle("is-on", Boolean(push.on));
     btn.disabled = Boolean(push.busy || push.unsupported || !request);
     btn.title = push.unsupported
