@@ -49,25 +49,24 @@
   padding: 10px 12px; box-shadow: 0 1px 3px rgba(16, 31, 60, .05);
 }
 
-/* ───────── AI 생존 표시 (2026-12-15 v=133) ─────────
+/* ───────── AI 생존 표시 (2026-12-15 v=133 · 호출 한 곳으로 통일 v=136) ─────────
    👥 참여자 토글과 같은 줄에 두어, 패널을 열지 않아도 “지금 누가 살아 있나”가 보인다.
-   🔴 일 때만 [📣 깨우기] 가 나타난다. 폰에서는 한 줄을 넘기면 자연스럽게 다음 줄로 접힌다. */
+   🔴 점만 누를 수 있고(그 AI에게만 호출 신호), 부르는 곳은 아래 호출 바 한 곳이다(#654).
+   폰에서는 한 줄을 넘기면 자연스럽게 다음 줄로 접힌다. */
 #tc-root .tc-alive { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; min-height: 26px; }
 #tc-root .tc-alive-dot {
   display: inline-flex; align-items: center; gap: 2px; line-height: 1;
   border: 1px solid var(--tc-line); background: #fbfcff; border-radius: 999px;
-  padding: 4px 8px 4px 6px; font-size: 11px; font-weight: 700; color: #52607e;
+  padding: 4px 8px 4px 6px; font-family: inherit; font-size: 11px; font-weight: 700; color: #52607e;
 }
 #tc-root .tc-alive-dot .tc-alive-emoji { font-size: 12px; }
 #tc-root .tc-alive-dot.is-active { border-color: #bfe6d1; background: #f2fbf6; color: #0a7a55; }
 #tc-root .tc-alive-dot.is-waiting { border-color: #f0e0ad; background: #fffaea; color: #8a6400; }
 #tc-root .tc-alive-dot.is-stopped { border-color: #f0c9c6; background: #fff5f4; color: #a7251f; }
-#tc-root .tc-wake {
-  border: 1px solid #f0c9c6; background: #fff; color: #a7251f;
-  border-radius: 999px; padding: 4px 10px; font: inherit; font-size: 11px; font-weight: 800; cursor: pointer;
-}
-#tc-root .tc-wake:hover { background: #fff1f0; }
-#tc-root .tc-wake:disabled { opacity: .55; cursor: default; }
+/* 🔴 멈춤 점만 버튼(누르면 그 AI만 부름) — 위쪽에는 따로 [📣 깨우기] 버튼을 두지 않는다(v=136, #654). */
+#tc-root button.tc-alive-dot.is-wake { cursor: pointer; }
+#tc-root button.tc-alive-dot.is-wake:hover { background: #fff1f0; border-color: #e6a7a2; }
+#tc-root button.tc-alive-dot.is-wake:disabled { opacity: .55; cursor: default; }
 #tc-root .tc-offline {
   font-size: 11px; font-weight: 800; color: #8a6400; background: #fffaea;
   border: 1px solid #f0e0ad; border-radius: 999px; padding: 4px 9px;
@@ -389,21 +388,33 @@
 .panel-title-row .tc-notify-test:hover { background: #f6f8fd; color: #1d4ed8; border-color: #cfdcf8; }
 @media (max-width: 480px) {
   .panel-title-row .tc-notify { font-size: 11.5px; padding: 4px 8px; margin-left: 0; }
+  .panel[data-panel="team-chat"] .tc-help > summary { font-size: 11.5px; padding: 4px 9px; min-height: 26px; }
+  .panel[data-panel="team-chat"] .tc-help-body { width: calc(100vw - 28px); padding: 10px 12px; }
 }
 
-/* ───────── ⓘ 안내·규칙 접기 (2026-12-15 v=135) ─────────
-   제목 아래 한 줄만 두고, 누르면 예전 안내문·첨부 힌트·호출 규율이 펼쳐진다.
-   대화 칸과 입력창이 화면을 다 쓰도록 긴 글은 접어 둔 상태로 시작한다. */
-.panel[data-panel="team-chat"] .tc-help { margin: 7px 0 0; font-size: 12.5px; color: var(--ink-soft); }
+/* ───────── ⓘ 안내·규칙 — 🔔 알림 켜기 옆 칩 (2026-12-15 v=136) ─────────
+   부장님 지시(#653): “채팅창에 안내 규칙, 알림 켜기 옆으로 옮기자. 칸이 너무 작다.”
+   안내·규칙은 제목 줄(.panel-title-row) 안에서 🔔 알림 켜기 바로 뒤(오른쪽 끝)에 붙는 칩이다.
+   펼친 글(.tc-help-body)은 제목 줄 아래에 떠 있는 판(absolute)으로 띄운다 — 접힌 높이는 제목 한 줄,
+   펼쳐도 대화 칸·입력칸을 밀지 않는다(고정 레이아웃 body.tc-fixed 를 그대로 둔다). */
+.panel[data-panel="team-chat"] > .panel-head { position: relative; }
+.panel[data-panel="team-chat"] .tc-help { position: relative; margin: 0 0 0 auto; font-size: 12.5px; color: var(--ink-soft); z-index: 30; }
 .panel[data-panel="team-chat"] .tc-help > summary {
   display: inline-flex; align-items: center; gap: 4px; cursor: pointer;
   font-weight: 800; color: #52607e; border: 1px solid #e3e7ef; background: #fff;
-  border-radius: 999px; padding: 3px 10px; list-style: none;
+  border-radius: 999px; padding: 5px 12px; min-height: 28px; list-style: none;
 }
 .panel[data-panel="team-chat"] .tc-help > summary::-webkit-details-marker { display: none; }
 .panel[data-panel="team-chat"] .tc-help > summary:hover { background: #f6f8fd; border-color: #cfdcf8; color: #1d4ed8; }
-.panel[data-panel="team-chat"] .tc-help[open] > summary { background: #eef3ff; border-color: #c7d8fd; color: #1d4ed8; margin-bottom: 8px; }
-.panel[data-panel="team-chat"] .tc-help-body { display: flex; flex-direction: column; gap: 6px; }
+.panel[data-panel="team-chat"] .tc-help[open] > summary { background: #eef3ff; border-color: #c7d8fd; color: #1d4ed8; }
+.panel[data-panel="team-chat"] .tc-help-body {
+  position: absolute; right: 0; top: calc(100% + 6px); z-index: 40;
+  width: min(560px, calc(100vw - 48px));
+  display: flex; flex-direction: column; gap: 6px;
+  background: #fff; border: 1px solid #e3e7ef; border-radius: 14px;
+  padding: 12px 14px; box-shadow: 0 14px 30px rgba(23, 32, 63, .16);
+  max-height: min(52vh, 340px); overflow-y: auto;
+}
 .panel[data-panel="team-chat"] .tc-help-body p { margin: 0; font-size: 12.5px; line-height: 1.65; color: var(--ink-soft); }
 .panel[data-panel="team-chat"] .tc-help-body p + p { color: #8b96ad; font-size: 11.5px; }
 .panel[data-panel="team-chat"] .tc-help-body b { color: #33406a; }

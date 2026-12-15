@@ -1012,11 +1012,14 @@
     }).join("");
   }
 
-  /* ───────── AI 생존 표시 (2026-12-15 v=133) ─────────
+  /* ───────── AI 생존 표시 (2026-12-15 v=133 · 호출 한 곳으로 통일 v=136) ─────────
      “주디 있니?” 를 묻는 왕복을 없애기 위해, 참여자 줄에 AI 별 점을 둔다.
        🟢 활동 — 예상 주기(피클 5분) 안에 확인함
        🟡 대기 — 주기를 넘겼지만 아직 살아 있는 범위(4배까지)
-       🔴 멈춤 — 한참 넘음 · [📣 깨우기] 버튼이 이길 때만 보인다(기존 pickle-ping 재사용)
+       🔴 멈춤 — 한참 넘음 · 그 점을 누르면 기존 호출 신호(pickle-ping)를 그 AI에게만 보낸다.
+     부장님 지시(#654 “폰으로 보면 아래쪽에 호출도 있는데 위에도 호출 있어 통합해줘야 할 것 같아”)로
+     위쪽 참여자 줄에 따로 있던 [📣 깨우기] 버튼은 없앴다 — 부르는 곳은 아래 호출 바 한 곳이고,
+     위의 빨간 점은 ‘상태’이면서 눌러서 그 AI만 부르는 작은 손잡이로만 남긴다.
      재료는 서버가 응답에 실어 주는 lastSeenAt·everyMin 이고, 화면은 10초마다 다시 계산한다. */
   function aliveStateOf(agent) {
     if (!agent || agent.isBoss || agent.type === "user") return "boss";
@@ -1039,22 +1042,23 @@
   function aliveHtml() {
     const ais = state.agents.filter((agent) => agent.type !== "user" && !agent.isBoss);
     if (!ais.length) return "";
-    const stopped = [];
     const dots = ais.map((agent) => {
       const aliveState = aliveStateOf(agent);
-      if (aliveState === "stopped") stopped.push(agent);
       const face = ALIVE_FACE[aliveState] || "⚪";
-      return `<span class="tc-alive-dot is-${esc(aliveState)}" data-tc-alive="${esc(agent.id)}" title="${esc(aliveTitle(agent, aliveState))}">`
-        + `<span class="tc-alive-emoji" aria-hidden="true">${esc(agent.emoji)}</span>${face}`
-        + `</span>`;
+      const title = aliveState === "stopped"
+        ? `${aliveTitle(agent, aliveState)} · 누르면 이 AI만 부릅니다(호출)`
+        : aliveTitle(agent, aliveState);
+      const inner = `<span class="tc-alive-emoji" aria-hidden="true">${esc(agent.emoji)}</span>${face}`;
+      /* 🔴 멈춤만 누를 수 있다 — 아래 호출 바와 같은 신호를 그 AI에게만 보낸다(새 표·새 경로 없음). */
+      if (aliveState === "stopped") {
+        return `<button type="button" class="tc-alive-dot is-stopped is-wake" data-tc-wake="${esc(agent.id)}" title="${esc(title)}">${inner}</button>`;
+      }
+      return `<span class="tc-alive-dot is-${esc(aliveState)}" data-tc-alive="${esc(agent.id)}" title="${esc(title)}">${inner}</span>`;
     }).join("");
-    const wake = stopped.length
-      ? `<button type="button" class="tc-wake" data-tc-wake="${esc(stopped.map((agent) => agent.id).join(","))}" title="한참 조용한 AI 에게 확인 신호를 보냅니다(코코·주디는 최대 5분 안에 깨어나 이 방을 읽습니다)">📣 깨우기</button>`
-      : "";
     const offline = state.offline
       ? `<span class="tc-offline" title="서버에 연결하지 못해 이 기기에 저장해 둔 마지막 대화를 보여 주고 있습니다">오프라인 · 마지막으로 본 대화${state.snapshotAt ? ` (${esc(fmtShort(state.snapshotAt))})` : ""}</span>`
       : "";
-    return `<span class="tc-alive">${dots}${wake}${offline}</span>`;
+    return `<span class="tc-alive">${dots}${offline}</span>`;
   }
   function renderAgentsRow() {
     const bar = $("#tc-agents");
