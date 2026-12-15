@@ -786,12 +786,27 @@
     if (state.membersOpen) renderMembers();
   }
 
+  /* 이름 뒤에 붙는 말 — "코코가"·"리나한테"·"주디 대리님"처럼 조사·호칭이 붙어도 이름으로 알아본다.
+     긴 것부터 늘어놓아야 "대리님"이 "님"보다 먼저 잡힌다. */
+  const NAME_TAILS = ["대리님", "과장님", "에게서", "한테서", "이라는", "으로서", "에게", "한테", "이랑", "부터", "까지", "보다", "처럼", "께서", "라고", "라는", "로서", "님", "씨", "야", "아", "의", "가", "이", "는", "은", "을", "를", "도", "만", "랑", "와", "과", "께", "요"];
+
+  /* 본문에 그 이름이 '부르는 말'로 나왔는지 — 앞뒤가 다른 글자에 붙어 있으면(코코넛·주디스) 부른 게 아니다.
+     2026-12-15 v=138 · 부장님 #714: "@"를 붙이지 않아도 서로 부를 수 있게. */
+  function callsName(text, name) {
+    if (!name) return false;
+    const esc = (raw) => String(raw).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const tails = NAME_TAILS.map(esc).join("|");
+    const re = new RegExp(`(^|[^가-힣A-Za-z0-9@])${esc(name)}(?:${tails}){0,2}(?![가-힣A-Za-z0-9])`);
+    return re.test(text);
+  }
+
   function detectMentions(content) {
     const text = String(content || "");
     const found = [];
     state.agents.forEach((agent) => {
       if (agent.type === "user") return;
-      if (text.indexOf(`@${agent.name}`) !== -1 && found.indexOf(agent.id) === -1) found.push(agent.id);
+      if (found.indexOf(agent.id) !== -1) return;
+      if (text.indexOf(`@${agent.name}`) !== -1 || callsName(text, agent.name)) found.push(agent.id);
     });
     if (text.indexOf("@전체") !== -1) found.push(MENTION_ALL);
     return found;

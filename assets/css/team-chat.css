@@ -205,6 +205,9 @@
 #tc-root #tc-input:focus { outline: none; border-color: #9db4f8; box-shadow: 0 0 0 3px rgba(44, 91, 246, .12); }
 #tc-root #tc-send { flex: none; }
 #tc-root .tc-compose-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 9px; font-size: 11.5px; color: var(--tc-muted); }
+/* 📣 조작 줄을 대화 위로 (2026-12-15 v=138 · 부장님 #713) — 호출·새로고침·방 비우기는 입력칸 위가 아니라
+   대화 **위**(참여자 줄 아래)에 둔다. 입력칸은 늘 화면 바닥 그대로라, 손이 두 번 가지 않는다. */
+#tc-root .tc-topbar.tc-compose-foot { margin: 0 0 10px; padding: 0 2px; }
 /* 📣 호출 버튼 + 🔄 새로고침 한 묶음(2026-12-13 v=130) — 폰에서도 둘이 한 줄에 붙어 있게,
    자리가 모자라면 이 묶음 안의 호출 바가 줄어들며 ‘호출 중’ 배지만 아래로 접는다. */
 #tc-root .tc-compose-foot .tc-tools { display: flex; align-items: center; gap: 8px; min-width: 0; flex: 0 1 auto; }
@@ -446,6 +449,7 @@ body.tc-fixed .panel[data-panel="team-chat"] > .panel-head { flex: none; margin-
 body.tc-fixed #tc-root { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
 body.tc-fixed #tc-root .tc-members { flex: none; margin-bottom: 8px; }
 body.tc-fixed #tc-root .tc-warn { flex: none; }
+body.tc-fixed #tc-root .tc-topbar { flex: none; }
 body.tc-fixed #tc-root .tc-timeline {
   flex: 1 1 auto; min-height: 0; max-height: none; margin-bottom: 8px;
   overscroll-behavior: contain; -webkit-overflow-scrolling: touch;
@@ -464,6 +468,7 @@ body.tc-fixed .panel[data-panel="team-chat"] .tc-help[open] .tc-help-body { max-
   body.tc-fixed #tc-root .tc-compose { padding: 9px; border-radius: 14px; }
   body.tc-fixed #tc-root #tc-input { min-height: 44px; max-height: 140px; }
   body.tc-fixed #tc-root .tc-compose-foot { margin-top: 7px; gap: 8px; }
+  body.tc-fixed #tc-root .tc-topbar.tc-compose-foot { margin: 0 0 8px; }
 
   /* 폰에서는 채팅에 필요 없는 위쪽 군더더기를 접어 대화 칸을 넓힌다.
      · .site-switch(포케모아·복지모아 고르기) — 한 방을 쓰는 화면이라 쓸모가 없다(나가면 그대로 돌아온다)
