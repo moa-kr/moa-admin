@@ -349,6 +349,8 @@
     people: { loading: false, error: "", users: null, subs: null, filter: "", selected: [], companyView: "all", schoolView: "all", schoolFilter: "", typeFilter: "", loadedAt: "" },
     // 🏢🏫 회사·학교 등록 신청 (2026-12-01 v=91) — company_requests + school_requests
     registrations: { loading: false, error: "", data: null, filter: "", loadedAt: "" },
+    // 🤖 AI 봇 차단 · 유입 (2026-12-17 v=142) — 복지모아 GET /api/admin/ai-traffic, 기본 최근 14일
+    aiTraffic: { loading: false, error: "", data: null, days: 14, loadedAt: "" },
     // 🧾 회원가입 시도 로그 — 회사명·@도메인·결과·사유·시각(이메일 원문 없음)
     attempts: { loading: false, error: "", data: null, filter: "", loadedAt: "" },
     // 🚨 신고 접수 · 임시 숨김 관리 (2026-11-29 v=75) — 복지모아 GET /api/admin/reports
@@ -1502,6 +1504,19 @@
     // 👥 가입자·글 — 조회·찾기(찾기는 이미 받은 목록을 화면에서만 거른다)
     const peopleRefresh = $("#people-refresh");
     if (peopleRefresh) peopleRefresh.addEventListener("click", loadPeople);
+    // 🤖 AI 봇 차단 · 유입 (2026-12-17 v=142) — 기간(7·14·30일)과 새로고침
+    const aiTrafficRefresh = $("#ai-traffic-refresh");
+    if (aiTrafficRefresh) aiTrafficRefresh.addEventListener("click", loadAiTraffic);
+    const aiTrafficRange = $("#ai-traffic-range");
+    if (aiTrafficRange) {
+      aiTrafficRange.addEventListener("click", (event) => {
+        const btn = event.target.closest("button[data-ai-days]");
+        if (!btn) return;
+        state.aiTraffic.days = Number(btn.dataset.aiDays) || 14;
+        syncAiTrafficControls();
+        loadAiTraffic();
+      });
+    }
     const peopleFilter = $("#people-filter");
     if (peopleFilter) {
       peopleFilter.addEventListener("input", () => {
@@ -3639,6 +3654,8 @@
     loadCompanyCommentsAdmin();
     // 복지 수정·삭제 이력도 따로 읽는다(2026-12-04 v=100 — 서버가 v0.87.7 이전이면 카드만 안내).
     loadWelfareHistory();
+    // 🤖 AI 봇 차단·유입도 따로 읽는다(2026-12-17 v=142 — 서버가 v1.334.0 이전이면 카드만 안내).
+    loadAiTraffic();
     // 목록에서 사라진 회원은 선택에서도 뺀다(제재 직후 새로고침 대비).
     const alive = new Set((usersRes.data && usersRes.data.users || []).map((user) => Number(user.id)));
     state.people.selected = peopleSelection().filter((id) => alive.has(Number(id)));
@@ -3648,6 +3665,110 @@
     const s = state.people.subs || {};
     msg.textContent = `가입자 ${fmtCount(u.total)}명 · 새로 쓴 복지 정보 ${fmtCount(s.itemTotal)}건 · 한 줄 팁 ${fmtCount(s.tipTotal)}건`;
     renderPeople();
+  }
+
+  /* ── 🤖 AI 봇 차단 · 유입 (2026-12-17 v=142, 부장님 지시 — 주디 경유) ──
+     복지모아 GET /api/admin/ai-traffic 이 내려주는 ai_traffic_daily 집계를 그린다.
+       blocked_ai     bot-guard 가 403 으로 막은 AI 학습·수집 봇(GPTBot·ClaudeBot…)
+       blocked_script 같은 차단 중 스크립트·수집 도구(python-requests·curl…)
+       ai_referrer    ChatGPT·Perplexity 같은 AI 서비스에서 들어온 실제 방문(정적 에셋 제외)
+     서버는 하루·구분·이름당 한 행(hits UPSERT)으로만 쌓으므로 화면도 표 한 장이면 충분하다.
+     서버가 v1.334.0 이전이면 404 가 오므로 카드 안에서만 조용히 안내한다(다른 카드는 그대로). */
+  const AI_TRAFFIC_KIND = { blocked_ai: "AI 봇", blocked_script: "스크립트", ai_referrer: "AI 유입" };
+
+  function syncAiTrafficControls() {
+    $$("#ai-traffic-range button[data-ai-days]").forEach((btn) => {
+      btn.classList.toggle("is-active", Number(btn.dataset.aiDays) === Number(state.aiTraffic.days));
+    });
+  }
+
+  function renderAiTraffic() {
+    const data = state.aiTraffic.data;
+    const msg = $("#ai-traffic-msg");
+    const table = $("#ai-traffic-table");
+    const summary = $("#ai-traffic-summary");
+    const guardNote = $("#ai-traffic-guard");
+    if (!table || !data) return;
+    const totals = data.totals || {};
+    const span = data.since && data.until ? ` · ${data.since} ~ ${data.until}` : "";
+    if (msg) msg.textContent = `최근 ${data.days || state.aiTraffic.days}일${span} — 서버가 45초에 한 번 모아 저장합니다.`;
+    if (summary) {
+      summary.hidden = false;
+      summary.innerHTML = [
+        ["AI 봇 차단", totals.blocked_ai || 0, "GPTBot·ClaudeBot 같은 학습·수집 봇"],
+        ["스크립트 차단", totals.blocked_script || 0, "python-requests·curl 같은 수집 도구"],
+        ["AI 유입", totals.ai_referrer || 0, "ChatGPT·Perplexity 등에서 온 방문"]
+      ].map((item) => `<div class="stat-card"><span>${esc(item[0])}</span><strong>${fmtCount(item[1])}</strong><em>${esc(item[2])}</em></div>`).join("");
+    }
+    const rows = Array.isArray(data.byAgent) ? data.byAgent : [];
+    const tbody = table.querySelector("tbody");
+    if (tbody) {
+      tbody.innerHTML = rows.length
+        ? rows.map((row) => `<tr>
+          <td><b>${esc(row.agent)}</b></td>
+          <td>${esc(AI_TRAFFIC_KIND[row.kind] || row.kindLabel || row.kind || "—")}</td>
+          <td class="num">${fmtCount(row.hits)}</td>
+          <td class="muted small">${esc(row.lastPath || "—")}</td>
+          <td class="muted small">${esc(fmtDateTime(row.lastAt))}</td>
+        </tr>`).join("")
+        : '<tr><td colspan="5" class="muted small">지금까지 감지된 건이 없어요 — 수집은 시작됐고, 봇이나 AI 서비스 방문이 잡히면 여기에 쌓입니다.</td></tr>';
+    }
+    if (guardNote) {
+      const guard = data.guard || {};
+      const aiList = Array.isArray(guard.aiAgents) ? guard.aiAgents : [];
+      const scriptList = Array.isArray(guard.scriptAgents) ? guard.scriptAgents : [];
+      if (guard.enabled === false) {
+        guardNote.textContent = "지금은 봇 차단이 꺼져 있습니다(BOT_GUARD_DISABLE). 켜면 다음 요청부터 다시 막고 셉니다.";
+      } else if (aiList.length) {
+        guardNote.textContent = `지금 차단 중 — AI 봇 ${aiList.length}종(${aiList.slice(0, 6).join("·")}${aiList.length > 6 ? " 등" : ""}) · 스크립트 ${scriptList.length}종(${scriptList.slice(0, 4).join("·")}${scriptList.length > 4 ? " 등" : ""}). 검색·광고 봇(Googlebot·AdsBot·NaverBot·bingbot)과 우리 앱은 막지 않습니다.`;
+      } else {
+        guardNote.textContent = "";
+      }
+    }
+  }
+
+  async function loadAiTraffic() {
+    const pill = $("#ai-traffic-conn");
+    const msg = $("#ai-traffic-msg");
+    const table = $("#ai-traffic-table");
+    const summary = $("#ai-traffic-summary");
+    if (!pill || !msg || !table) return;
+    syncAiTrafficControls();
+    if (!signedIn()) {
+      state.aiTraffic.data = null;
+      pill.textContent = "로그인 필요";
+      pill.className = "status-pill wait";
+      msg.textContent = "아이디로 로그인하면 AI 봇 차단·유입을 서버에서 불러옵니다.";
+      if (summary) summary.hidden = true;
+      return;
+    }
+    if (state.aiTraffic.loading) return;
+    state.aiTraffic.loading = true;
+    pill.textContent = "불러오는 중";
+    pill.className = "status-pill wait";
+    msg.textContent = "서버에서 AI 봇 차단·유입을 모으는 중…";
+    const days = Number(state.aiTraffic.days) || 14;
+    const res = await apiRequest(`/api/admin/ai-traffic?days=${days}`);
+    state.aiTraffic.loading = false;
+    if (!res.ok || !res.data) {
+      state.aiTraffic.data = null;
+      state.aiTraffic.error = res.error || `HTTP ${res.status}`;
+      pill.textContent = res.status === 404 ? "서버 업데이트 필요" : "오류";
+      pill.className = "status-pill bad";
+      msg.textContent = res.status === 404
+        ? "복지모아 서버(v1.334.0)에 이 집계가 아직 없습니다. 서버 배포 뒤 다시 열어 주세요."
+        : `AI 봇 차단·유입을 불러오지 못했습니다: ${state.aiTraffic.error}`;
+      if (summary) summary.hidden = true;
+      const tbody = table.querySelector("tbody");
+      if (tbody) tbody.innerHTML = '<tr><td colspan="5" class="muted small">불러오지 못했습니다.</td></tr>';
+      return;
+    }
+    state.aiTraffic.error = "";
+    state.aiTraffic.data = res.data;
+    state.aiTraffic.loadedAt = new Date().toISOString();
+    pill.textContent = "연결됨";
+    pill.className = "status-pill ok";
+    renderAiTraffic();
   }
 
   /* ── 🧾 회원가입 시도 로그 (2026-11-28 v=61) ─────────────────────

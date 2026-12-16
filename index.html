@@ -935,17 +935,18 @@
           <span class="subnav-label">세부 메뉴</span>
           <div class="subnav-items" role="tablist">
             <button type="button" class="subnav-item is-active" data-people-jump="people-sec-overview" role="tab"><span class="subnav-no">1</span>조회</button>
-            <button type="button" class="subnav-item" data-people-jump="people-sec-attempts" role="tab"><span class="subnav-no">2</span>회원가입 시도</button>
-            <button type="button" class="subnav-item" data-people-jump="people-sec-companies" role="tab"><span class="subnav-no">3</span>회사별 수합</button>
-            <button type="button" class="subnav-item" data-people-jump="people-sec-schools" role="tab"><span class="subnav-no">4</span>학교별 수합</button>
-            <button type="button" class="subnav-item" data-people-jump="people-sec-registrations" role="tab"><span class="subnav-no">5</span>등록 신청</button>
-            <button type="button" class="subnav-item" data-people-jump="people-sec-users" role="tab"><span class="subnav-no">6</span>가입자</button>
-            <button type="button" class="subnav-item" data-people-jump="people-sec-moderation" role="tab"><span class="subnav-no">7</span>회원 제재</button>
-            <button type="button" class="subnav-item" data-people-jump="people-sec-items" role="tab"><span class="subnav-no">8</span>새로 올린 복지</button>
-            <button type="button" class="subnav-item" data-people-jump="people-sec-tips" role="tab"><span class="subnav-no">9</span>한 줄 팁</button>
-            <button type="button" class="subnav-item" data-people-jump="people-sec-reports" role="tab"><span class="subnav-no">10</span>신고·임시 숨김</button>
-            <button type="button" class="subnav-item" data-people-jump="people-sec-comments" role="tab"><span class="subnav-no">11</span>기업 댓글</button>
-            <button type="button" class="subnav-item" data-people-jump="people-sec-welfare-history" role="tab"><span class="subnav-no">12</span>복지 이력</button>
+            <button type="button" class="subnav-item" data-people-jump="people-sec-ai-traffic" role="tab"><span class="subnav-no">2</span>AI 봇</button>
+            <button type="button" class="subnav-item" data-people-jump="people-sec-attempts" role="tab"><span class="subnav-no">3</span>회원가입 시도</button>
+            <button type="button" class="subnav-item" data-people-jump="people-sec-companies" role="tab"><span class="subnav-no">4</span>회사별 수합</button>
+            <button type="button" class="subnav-item" data-people-jump="people-sec-schools" role="tab"><span class="subnav-no">5</span>학교별 수합</button>
+            <button type="button" class="subnav-item" data-people-jump="people-sec-registrations" role="tab"><span class="subnav-no">6</span>등록 신청</button>
+            <button type="button" class="subnav-item" data-people-jump="people-sec-users" role="tab"><span class="subnav-no">7</span>가입자</button>
+            <button type="button" class="subnav-item" data-people-jump="people-sec-moderation" role="tab"><span class="subnav-no">8</span>회원 제재</button>
+            <button type="button" class="subnav-item" data-people-jump="people-sec-items" role="tab"><span class="subnav-no">9</span>새로 올린 복지</button>
+            <button type="button" class="subnav-item" data-people-jump="people-sec-tips" role="tab"><span class="subnav-no">10</span>한 줄 팁</button>
+            <button type="button" class="subnav-item" data-people-jump="people-sec-reports" role="tab"><span class="subnav-no">11</span>신고·임시 숨김</button>
+            <button type="button" class="subnav-item" data-people-jump="people-sec-comments" role="tab"><span class="subnav-no">12</span>기업 댓글</button>
+            <button type="button" class="subnav-item" data-people-jump="people-sec-welfare-history" role="tab"><span class="subnav-no">13</span>복지 이력</button>
           </div>
         </nav>
 
@@ -961,6 +962,38 @@
             </div>
             <p class="note" id="people-msg">‘👥 가입자·글’ 탭을 열면 최신 목록을 불러옵니다.</p>
             <div class="stat-cards" id="people-summary" hidden></div>
+          </div>
+        </div>
+
+        <!-- 🤖 AI 봇 차단 · 유입 (2026-12-17 v=142 — 부장님 지시, 주디 경유) — 복지모아 GET /api/admin/ai-traffic.
+             bot-guard 가 403 으로 막은 AI 학습·수집 봇(blocked_ai)·스크립트(blocked_script)와, ChatGPT·Perplexity
+             같은 AI 서비스에서 들어온 실제 방문(ai_referrer)을 최근 N일로 본다. 서버는 하루·구분·이름당 한 행
+             (ai_traffic_daily, hits UPSERT)으로만 쌓아 DB 를 거의 쓰지 않는다. -->
+        <div class="card" id="people-sec-ai-traffic">
+          <div class="card-head">
+            <h3>🤖 AI 봇 차단 · 유입 <span class="tag">ai_traffic_daily</span></h3>
+            <span class="status-pill" id="ai-traffic-conn">불러오기 전</span>
+          </div>
+          <div class="card-body">
+            <div class="inline-row stats-controls">
+              <div class="seg" id="ai-traffic-range" role="group" aria-label="AI 봇 집계 기간">
+                <button type="button" data-ai-days="7">7일</button>
+                <button type="button" data-ai-days="14" class="is-active">14일</button>
+                <button type="button" data-ai-days="30">30일</button>
+              </div>
+              <button type="button" class="btn btn-sm btn-ghost" id="ai-traffic-refresh">새로고침</button>
+            </div>
+            <p class="note" id="ai-traffic-msg">‘👥 가입자·글’ 탭을 열면 최근 14일 AI 봇 차단·유입을 불러옵니다.</p>
+            <div class="stat-cards" id="ai-traffic-summary" hidden></div>
+            <div class="stats-table-wrap">
+              <table class="stats-table cards-sm" id="ai-traffic-table">
+                <thead>
+                  <tr><th data-card-title>이름</th><th>구분</th><th class="num">건수</th><th>최근 경로</th><th>최근 시각</th></tr>
+                </thead>
+                <tbody><tr><td colspan="5" class="muted small">아직 불러오지 않았습니다.</td></tr></tbody>
+              </table>
+            </div>
+            <p class="note" id="ai-traffic-guard"></p>
           </div>
         </div>
 
@@ -1914,7 +1947,7 @@
 <script src="assets/js/team-chat.js?v=141"></script>
 <script src="assets/js/pickle-ping.js?v=140"></script>
 <script src="assets/js/xlsx.js?v=107"></script>
-<script src="assets/js/app.js?v=141"></script>
+<script src="assets/js/app.js?v=142"></script>
 <script src="assets/js/pwa.js?v=92"></script>
 </body>
 </html>
