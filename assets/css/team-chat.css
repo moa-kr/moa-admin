@@ -310,6 +310,22 @@
 }
 #tc-root .tc-draft-x:hover { color: #b4232a; background: #fff1f0; }
 #tc-root .tc-draft-count { align-self: center; margin-left: auto; font-size: 10.5px; font-weight: 800; color: #8b96ad; }
+/* 올리는 진행 바 — 서버(Google Drive)로 올릴 때(2026-12-16 v=141) 몇 % 인지 눈에 보이게. */
+#tc-root .tc-draft-bar { display: block; height: 3px; margin-top: 2px; border-radius: 999px; background: #e3e9f6; overflow: hidden; }
+#tc-root .tc-draft-bar i { display: block; height: 100%; background: #1d4ed8; transition: width .2s ease; }
+
+/* 🗄 저장 공간 칩 — 제목 줄 ‘저장 공간 120MB / 14GB’ (2026-12-16 v=141) */
+.panel-title-row .tc-storage {
+  display: inline-flex; align-items: center; gap: 4px;
+  font-size: 11.5px; font-weight: 800; color: #4b5675; background: #f4f6fb;
+  border: 1px solid #e3e7ef; border-radius: 999px; padding: 3px 9px; white-space: nowrap;
+}
+.panel-title-row .tc-storage.is-warn { color: #8a5a00; background: #fff8e8; border-color: #f2dfae; }
+.panel-title-row .tc-storage.is-full { color: #b4232a; background: #fff1f0; border-color: #f3c3c0; }
+/* 폰(좁은 화면)에서는 제목 줄이 좁다 — 알림·조작 버튼을 먼저 두고 칩은 숨긴다(값은 title 로 남는다). */
+@media (max-width: 700px) {
+  .panel-title-row .tc-storage { display: none; }
+}
 
 /* 말풍선 안의 첨부 */
 #tc-root .tc-atts { display: flex; flex-wrap: wrap; gap: 6px; max-width: 100%; }
@@ -323,6 +339,8 @@
   display: block; width: auto; height: auto; max-width: 100%; max-height: 320px; object-fit: contain; background: #f4f6fb;
 }
 #tc-root .tc-att.is-video video { display: block; width: 100%; max-width: 100%; max-height: 320px; background: #000; }
+#tc-root .tc-att.is-audio { min-width: 240px; }
+#tc-root .tc-att.is-audio audio { display: block; width: 100%; padding: 8px 10px 0; }
 #tc-root .tc-att figcaption {
   display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 5px 8px;
   font-size: 10.5px; font-weight: 700; color: #6b7896; background: #fbfcff; border-top: 1px solid var(--tc-line2);

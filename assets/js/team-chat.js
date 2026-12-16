@@ -1,4 +1,4 @@
-/* 모아 어드민 — 💬 팀 채팅 (2026-12-08 v=112 · 첨부 v=115 · UI 개선 v=117 · 🔔 알림 2026-12-09 v=120 · 카톡식 간격 v=121 · 최신글 자동 스크롤 v=123)
+/* 모아 어드민 — 💬 팀 채팅 (2026-12-08 v=112 · 첨부 v=115 · UI 개선 v=117 · 🔔 알림 2026-12-09 v=120 · 카톡식 간격 v=121 · 최신글 자동 스크롤 v=123 · 📎 모든 파일 2026-12-16 v=141)
    부장님·코코·주디가 한 방에서 지시하고 답하는 화면. 나중에 다른 AI 에이전트(외부 API·웹훅)를
    더 붙일 수 있다.
 
@@ -18,6 +18,13 @@
    - 📎 사진·동영상(v=115) — 고르거나 끌어다 놓거나(Ctrl+V) 붙이면 곧바로 서버에 올리고,
      보내기를 누를 때 메시지에 함께 붙는다. 사진은 누르면 라이트박스로 크게 보고 원본을 저장하고,
      동영상은 말풍선 안에서 그대로 재생한다(이미지 10MB·동영상 30MB·한 번에 5개).
+   - 📎 모든 파일(v=141 · 2026-12-16) — 서버가 Google Drive 로 저장할 때는
+     pptx·pdf·압축(zip·7z)·hwp·docx·xlsx·영상(mp4·mov) 처럼 **형식 제한 없이** 붙인다.
+     올리기는 브라우저가 복지모아 서버로(multipart/form-data · XHR 진행 % 표시) 보내고, 서버가 Google Drive 로 다시 올린다.
+     · html·svg·jsp·php·exe·bat·sh 처럼 브라우저에서 열리거나 실행되는 형식은 붙이지 않는다(압축으로 묶으면 된다).
+     · 한 파일 상한·전체 사용량(기본 14GB)은 서버가 정하고, 제목 줄에 ‘저장 공간 120MB / 14GB’ 로 보여 준다.
+     · 내려받기는 늘 복지모아 서버를 거친다 — 위험 형식은 application/octet-stream 으로만 나간다(인라인 렌더링 금지).
+     · 서버에 Google Drive 설정이 없으면 예전처럼 사진·동영상·PDF 만(모드 ‘db’) 그대로 동작한다 — 화면이 모드를 먼저 읽고 길을 고른다.
    - 10초 자동 새로고침을 끄고 ‘🔄 새로고침’으로만 받을 수도 있다(쓰는 중에는 건너뛴다).
    - 🔔 알림(v=120) — 팀 채팅 제목 옆 「🔔 알림 켜기」를 누르면 이 기기(폰 PWA·브라우저)로
      새 글 Web Push 가 온다. 브라우저 권한 → pushManager.subscribe(서버가 준 VAPID 공개키) →
@@ -65,8 +72,17 @@
   const VIDEO_MAX = 30 * 1024 * 1024;
   const PDF_MAX = 20 * 1024 * 1024;
   const ATTACH_TYPES = /^(image\/(png|jpeg|webp|gif)|video\/(mp4|webm|quicktime)|application\/pdf)$/;
+  /* 모든 파일(Google Drive) 모드 — 서버가 알려 준 한도가 없을 때의 기본 상한(서버 기본값과 같다). */
+  const FILE_MAX_DEFAULT = 50 * 1024 * 1024;
+  const SERVER_ACCEPT = "image/png,image/jpeg,image/webp,image/gif,video/mp4,video/webm,video/quicktime,application/pdf,.pdf";
+  /* 브라우저에서 바로 열리거나 실행되는 형식 — 서버(lib/team-chat-gdrive.js BLOCKED_EXT)와 같은 목록이다.
+     여기서 먼저 알려 주면 큰 파일을 올렸다가 기다릴 필요가 없다. */
+  const BLOCKED_EXT = /\.(html?|xhtml|xht|shtml|shtm|svgz?|jspx?|php[0-9]?|phtml|aspx?|ashx|asmx|cgi|pl|exe|com|scr|pif|cpl|msi|msp|bat|cmd|ps1|ps1xml|vbs|vbe|wsf|wsh|hta|jar|sh|bash|zsh|csh|ksh|reg|lnk|url)$/i;
+  const KIND_ICON = { image: "🖼", video: "🎬", audio: "🎵", pdf: "📄", archive: "🗜", doc: "📝", other: "📎" };
+  const KIND_LABEL = { image: "사진", video: "동영상", audio: "소리", pdf: "PDF", archive: "압축", doc: "문서", other: "파일" };
 
   let request = null;
+  let upload = null;
   let destroyed = false;
 
   const root = () => document.getElementById("tc-root");
@@ -116,6 +132,10 @@
     pending: [],
     drafts: [],
     draftSeq: 0,
+    /* 저장 모드 — 서버(/storage)가 알려 주기 전에는 예전 방식('server')으로 본다.
+       'drive' 면 모든 파일을 Google Drive(서버 경유)로, 'server' 면 사진·동영상·PDF 만 예전처럼 서버로 보낸다. */
+    uploadMode: "server",
+    storage: null,
     lightbox: false,
     modal: null,
     pollTimer: 0,
@@ -427,47 +447,131 @@
     const size = Number(bytes) || 0;
     if (size < 1024) return `${size}B`;
     if (size < 1024 * 1024) return `${(size / 1024).toFixed(size < 10 * 1024 ? 1 : 0)}KB`;
-    return `${(size / (1024 * 1024)).toFixed(size < 10 * 1024 * 1024 ? 1 : 0)}MB`;
+    if (size < 1024 * 1024 * 1024) return `${(size / (1024 * 1024)).toFixed(size < 10 * 1024 * 1024 ? 1 : 0)}MB`;
+    return `${(size / (1024 * 1024 * 1024)).toFixed(1)}GB`;
   }
   function draftOf(key) { return state.drafts.find((draft) => draft.key === key) || null; }
   function readyDrafts() { return state.drafts.filter((draft) => draft.status === "ready" && draft.id); }
   function uploadingDrafts() { return state.drafts.filter((draft) => draft.status === "uploading"); }
+  function allFilesMode() { return state.uploadMode === "drive"; }
+
+  /* ───────── 저장 공간(Google Drive) ─────────
+     서버(/api/admin/team-chat/storage)가 모드·한도·사용량을 준다. 화면은 그걸로
+     ① 올리는 길을 고르고 ② 제목 옆에 ‘저장 공간 120MB / 14GB’ 를 그린다.
+     서버에 Google Drive 설정이 없으면 mode:'db' — 예전 방식 그대로이고 칩은 숨긴다(엔드포인트도 안 깨진다). */
+  function applyStorage(storage) {
+    if (!storage || typeof storage !== "object") return;
+    state.storage = storage;
+    state.uploadMode = storage.mode === "gdrive" ? "drive" : "server";
+    const file = $("#tc-file");
+    if (file) {
+      /* 모든 파일 모드에서는 형식 제한을 걸지 않는다(위험 형식은 고른 뒤 addFiles 가 막는다). */
+      if (allFilesMode()) file.removeAttribute("accept");
+      else file.setAttribute("accept", SERVER_ACCEPT);
+    }
+    renderStorage();
+    renderHint();
+  }
+
+  async function loadStorage() {
+    if (!request) return;
+    const res = await api("GET", `${BASE}/storage`);
+    if (destroyed) return;
+    if (!res.ok) {
+      /* 사용량을 못 읽어도 예전 모드로는 계속 쓸 수 있다(화면을 막지 않는다). */
+      if (res.data && res.data.storage) applyStorage(res.data.storage);
+      return;
+    }
+    applyStorage(res.data && res.data.storage);
+  }
+
+  function renderStorage() {
+    /* 칩은 #tc-root 바깥(패널 제목 줄)에 있다 — $ 는 #tc-root 안만 찾으므로 document 로 찾는다. */
+    const chip = document.getElementById("tc-storage");
+    if (!chip) return;
+    const storage = state.storage;
+    if (!storage || storage.mode !== "gdrive") { chip.hidden = true; chip.textContent = ""; chip.removeAttribute("title"); return; }
+    const used = storage.sizeLabel || fmtSize(storage.bytes || 0);
+    const limit = storage.limitLabel || "14GB";
+    chip.hidden = false;
+    chip.textContent = `저장 공간 ${used} / ${limit}`;
+    chip.className = `tc-storage is-${storage.level || "ok"}`;
+    const pct = Number(storage.usedPct) || 0;
+    chip.title = storage.level === "full"
+      ? (storage.message || "저장 공간을 다 썼습니다. 오래된 파일을 지워 주세요.")
+      : `팀 채팅 파일 저장 공간 — ${used} / ${limit} (${pct}%). 한 파일 ${storage.maxFileLabel || fmtSize(FILE_MAX_DEFAULT)}까지, 파일 ${storage.files || 0}개.`;
+  }
+
+  function renderHint() {
+    /* 안내 문구는 #tc-root 바깥(ⓘ 안내·규칙 펼침)에 있다 — document 로 찾는다. */
+    const hint = document.getElementById("tc-hint");
+    if (!hint) return;
+    const maxLabel = (state.storage && state.storage.maxFileLabel) || fmtSize(FILE_MAX_DEFAULT);
+    hint.innerHTML = allFilesMode()
+      ? `💡 <b>📎 첨부</b>·끌어다 놓기·<b>Ctrl+V</b> 로 어떤 파일이든 붙입니다 — 문서(pptx·docx·xlsx)·PDF·압축(zip·7z)·한글(hwp·hwpx)·사진·영상까지(한 파일 ${esc(maxLabel)}·한 번에 ${ATTACH_MAX}개). 사진·영상은 말풍선에서 바로 보이고 나머지는 <b>⬇ 저장</b> 으로 내려받습니다. html·svg·exe 처럼 실행되는 형식은 압축으로 묶어 올려 주세요.`
+      : `💡 사진·PDF는 <b>📎 첨부</b>·끌어다 놓기·<b>Ctrl+V</b> 로 붙이고, 동영상은 재생 버튼으로 바로 봅니다(이미지 10MB·동영상 30MB·PDF 20MB·한 번에 5개까지). PDF는 파일명을 누르면 새 탭에서 열리고 ⬇ 저장으로 내려받습니다. 코코·주디는 피클 앱에서 이 방에 접속해 직접 답합니다.`;
+  }
+
+  /* 파일 이름의 확장자·종류 — 서버가 정한 kind 와 별개로, 고른 순간 아이콘을 그리려고 쓴다. */
+  function kindOfName(name, mime) {
+    const ext = (String(name || "").match(/\.([A-Za-z0-9]{1,8})$/) || [])[1]
+      ? String((String(name || "").match(/\.([A-Za-z0-9]{1,8})$/) || [])[1]).toLowerCase()
+      : "";
+    if (/^(png|jpe?g|webp|gif|bmp|avif|tiff?|heic|heif)$/.test(ext)) return "image";
+    if (/^(mp4|m4v|mov|webm|mkv|avi|wmv|mpe?g)$/.test(ext)) return "video";
+    if (/^(mp3|wav|ogg|oga|m4a|flac|aac|opus)$/.test(ext)) return "audio";
+    if (ext === "pdf") return "pdf";
+    if (/^(zip|7z|rar|tar|gz|tgz|bz2|xz|alz|egg|iso)$/.test(ext)) return "archive";
+    if (/^(docx?|xlsx?|pptx?|hwp|hwpx|txt|md|csv|tsv|rtf|odt|ods|odp|json|xml|ya?ml|log|srt|vtt)$/.test(ext)) return "doc";
+    const type = String(mime || "").toLowerCase();
+    if (type.indexOf("image/") === 0) return "image";
+    if (type.indexOf("video/") === 0) return "video";
+    if (type.indexOf("audio/") === 0) return "audio";
+    if (type === "application/pdf") return "pdf";
+    return "other";
+  }
 
   /* 고른 파일을 한도(5개·형식·용량) 안에서 받아 바로 올린다. */
   function addFiles(fileList) {
     const files = Array.from(fileList || []);
     if (!files.length) return;
-    if (!request) { toastError("로그인하면 사진·동영상·PDF를 붙일 수 있습니다."); return; }
-    let rejected = 0;
+    if (!request) { toastError("로그인하면 파일을 붙일 수 있습니다."); return; }
+    const anyFile = allFilesMode();
+    const maxBytes = anyFile ? Number((state.storage && state.storage.maxFileBytes) || FILE_MAX_DEFAULT) : 0;
     files.forEach((file) => {
-      if (rejected) return;
       if (state.drafts.length >= ATTACH_MAX) {
-        toastError(`사진·동영상·PDF는 한 번에 ${ATTACH_MAX}개까지 붙일 수 있습니다. 보내거나 ✕ 로 지운 뒤 더 붙여 주세요.`);
-        rejected += 1;
+        toastError(`파일은 한 번에 ${ATTACH_MAX}개까지 붙일 수 있습니다. 보내거나 ✕ 로 지운 뒤 더 붙여 주세요.`);
         return;
       }
+      const name = file.name || "파일";
       const mime = String(file.type || "").toLowerCase();
-      if (!ATTACH_TYPES.test(mime)) {
-        toastError(`‘${file.name || "파일"}’ 은(는) 붙일 수 없는 형식입니다 — 사진(PNG·JPG·WEBP·GIF)·동영상(MP4·WEBM·MOV)·PDF만 됩니다.`);
+      if (BLOCKED_EXT.test(name)) {
+        toastError(`‘${name}’ 은(는) 브라우저에서 열리거나 실행될 수 있는 형식이라 붙일 수 없습니다 — 압축(zip)으로 묶어 올려 주세요.`);
         return;
       }
-      const video = mime.indexOf("video/") === 0;
-      const pdf = mime === "application/pdf";
-      const limit = video ? VIDEO_MAX : pdf ? PDF_MAX : IMAGE_MAX;
+      if (!anyFile && !ATTACH_TYPES.test(mime)) {
+        toastError(`‘${name}’ 은(는) 지금은 붙일 수 없는 형식입니다 — 사진(PNG·JPG·WEBP·GIF)·동영상(MP4·WEBM·MOV)·PDF만 됩니다. (모든 파일 올리기는 저장소 설정 뒤에 켜집니다.)`);
+        return;
+      }
+      const kind = anyFile ? kindOfName(name, mime) : (mime.indexOf("video/") === 0 ? "video" : mime === "application/pdf" ? "pdf" : "image");
+      const limit = anyFile ? maxBytes : (kind === "video" ? VIDEO_MAX : kind === "pdf" ? PDF_MAX : IMAGE_MAX);
       if (file.size > limit) {
-        toastError(`‘${file.name || "파일"}’ 은(는) ${video ? "30MB" : pdf ? "20MB" : "10MB"}를 넘습니다 (${fmtSize(file.size)}). 줄여서 다시 올려 주세요.`);
+        toastError(`‘${name}’ 은(는) ${fmtSize(limit)}를 넘습니다 (${fmtSize(file.size)}). 줄여서 다시 올려 주세요.`);
         return;
       }
+      if (!file.size) { toastError(`‘${name}’ 은(는) 빈 파일이라 붙일 수 없습니다.`); return; }
       state.draftSeq += 1;
       const draft = {
         key: `d${state.draftSeq}`,
         file,
-        name: file.name || (video ? "동영상" : pdf ? "PDF 문서" : "사진"),
+        name,
         size: file.size,
-        kind: video ? "video" : pdf ? "pdf" : "image",
+        kind,
         mime,
-        preview: video || pdf ? "" : URL.createObjectURL(file),
+        mode: state.uploadMode,
+        preview: kind === "image" ? URL.createObjectURL(file) : "",
         status: "uploading",
+        progress: 0,
         id: "",
         url: "",
         error: ""
@@ -481,6 +585,7 @@
   async function uploadDraft(key) {
     const draft = draftOf(key);
     if (!draft || !request) return;
+    if (draft.mode === "drive") return uploadToDrive(draft);
     const path = `${BASE}/attachments?filename=${encodeURIComponent(draft.name)}`;
     const res = await request(path, {
       method: "POST",
@@ -510,6 +615,53 @@
     renderDrafts();
   }
 
+  /* 브라우저 → 복지모아 서버(multipart/form-data) — app.js 가 XHR 로 보내며 올리는 % 를 알려 준다.
+     서버(bokjinabi)가 Google Drive 로 다시 올리고 메타 행을 돌려준다(브라우저 → Drive 직접 전송 아님). */
+  async function uploadToDrive(draft) {
+    const start = draftOf(draft.key);
+    if (!start) return;
+    if (typeof upload !== "function") {
+      start.status = "error";
+      start.error = "화면(app.js)을 새로 불러온 뒤 다시 시도해 주세요(v=141).";
+      renderDrafts();
+      return;
+    }
+    const path = `${BASE}/attachments/upload?filename=${encodeURIComponent(start.name)}&type=${encodeURIComponent(start.mime || "")}`;
+    const res = await upload(path, start.file, {
+      onProgress: (pct) => {
+        const live = draftOf(draft.key);
+        if (!live || live.status !== "uploading") return;
+        live.progress = pct;
+        renderDrafts();
+      }
+    });
+    if (destroyed) return;
+    const final = draftOf(draft.key);
+    if (!final) return;
+    if (!res || !res.ok) {
+      final.status = "error";
+      final.error = (res && res.error) || "파일을 올리지 못했습니다.";
+      if (res && res.data && res.data.storage) applyStorage(res.data.storage);
+      renderDrafts();
+      return;
+    }
+    const data = res.data || {};
+    const attachment = data.attachment || null;
+    if (!attachment || !attachment.id) {
+      final.status = "error";
+      final.error = "서버가 첨부 주소를 주지 않았습니다.";
+      renderDrafts();
+      return;
+    }
+    final.progress = 100;
+    final.status = "ready";
+    final.id = attachment.id;
+    final.url = attachment.url || `${BASE}/attachments/${attachment.id}`;
+    final.error = "";
+    renderDrafts();
+    if (data.storage) applyStorage(data.storage);
+  }
+
   /* 미리보기에서 ✕ — 아직 보내지 않은 첨부는 서버에서도 지운다(실패해도 화면은 지운다). */
   async function removeDraft(key) {
     const index = state.drafts.findIndex((draft) => draft.key === key);
@@ -520,6 +672,7 @@
     renderDrafts();
     if (draft.status === "ready" && draft.id && request) {
       request(`${BASE}/attachments/${draft.id}`, { method: "DELETE" });
+      if (draft.mode === "drive") loadStorage();
     }
   }
 
@@ -530,17 +683,19 @@
   }
 
   function draftHtml(draft) {
+    const icon = KIND_ICON[draft.kind] || "📎";
     const thumb = draft.kind === "image" && draft.preview
       ? `<img src="${esc(draft.preview)}" alt="">`
-      : `<span class="tc-draft-icon">${draft.kind === "video" ? "🎬" : draft.kind === "pdf" ? "📄" : "🖼"}</span>`;
+      : `<span class="tc-draft-icon">${icon}</span>`;
+    const pct = Math.max(0, Math.min(100, Number(draft.progress) || 0));
     const state1 = draft.status === "uploading"
-      ? `<span class="tc-draft-state is-loading">올리는 중…</span>`
+      ? `<span class="tc-draft-state is-loading">${pct > 0 ? `올리는 중… ${pct}%` : "올리는 중…"}</span>${draft.mode === "drive" ? `<span class="tc-draft-bar"><i style="width:${pct}%"></i></span>` : ""}`
       : draft.status === "error"
         ? `<span class="tc-draft-state is-bad" title="${esc(draft.error)}">⚠ ${esc(draft.error)}</span>`
         : `<span class="tc-draft-state is-ok">✓ 올라갔습니다</span>`;
     return `<div class="tc-draft${draft.status === "error" ? " is-bad" : ""}" data-tc-draft="${esc(draft.key)}">
       <div class="tc-draft-thumb">${thumb}</div>
-      <div class="tc-draft-meta"><b title="${esc(draft.name)}">${esc(draft.name)}</b><span>${esc(fmtSize(draft.size))} · ${draft.kind === "video" ? "동영상" : draft.kind === "pdf" ? "PDF" : "사진"}</span>${state1}</div>
+      <div class="tc-draft-meta"><b title="${esc(draft.name)}">${esc(draft.name)}</b><span>${esc(fmtSize(draft.size))} · ${esc(KIND_LABEL[draft.kind] || "파일")}</span>${state1}</div>
       <button type="button" class="tc-draft-x" data-tc-draft-remove="${esc(draft.key)}" aria-label="이 첨부 취소">✕</button>
     </div>`;
   }
@@ -554,33 +709,46 @@
     box.hidden = false;
   }
 
-  /* 말풍선 안의 첨부 — 사진은 누르면 라이트박스, 동영상은 그 자리에서 재생. */
+  /* 말풍선 안의 첨부 — 사진은 누르면 라이트박스, 동영상은 그 자리에서 재생, 소리는 재생 바,
+     나머지(문서·압축·PPT·HWP …)는 파일 카드 + ⬇ ᄂ려받기. 미리보기가 안전한 형식(att.preview)만
+     화면에 바로 그린다 — html·svg 같은 위험한 형식은 서버가 octet-stream 으로만 주므로
+     어차피 이미지로 그려지지 않는다. */
   function attachmentsHtml(list) {
     const items = list.map((att) => {
       const name = esc(att.filename || "첨부파일");
       const size = esc(att.sizeLabel || fmtSize(att.size));
       const url = esc(absoluteUrl(att.url || ""));
       const download = esc(absoluteUrl(att.downloadUrl || att.url || ""));
-      if (att.kind === "pdf") {
-        return `<figure class="tc-att is-file">
-          <a class="tc-att-file" href="${url}" target="_blank" rel="noopener" title="새 탭에서 열기">
-            <span class="tc-att-file-icon" aria-hidden="true">📄</span>
-            <span class="tc-att-file-name" title="${name}">${name}</span>
-          </a>
-          <figcaption><span class="tc-att-size">${size} · PDF</span><a class="tc-att-save" href="${download}" download title="내려받기">⬇ 저장</a></figcaption>
-        </figure>`;
-      }
-      if (att.kind === "video") {
+      const kind = att.kind || "other";
+      const kindText = KIND_LABEL[kind] || "파일";
+      if (kind === "video") {
         return `<figure class="tc-att is-video">
           <video src="${url}" controls playsinline preload="metadata"></video>
           <figcaption><span class="tc-att-name" title="${name}">${name}</span><span class="tc-att-size">${size}</span><a class="tc-att-save" href="${download}" download title="원본 저장">⬇ 저장</a></figcaption>
         </figure>`;
       }
-      return `<figure class="tc-att is-image">
+      if (kind === "image") {
+        return `<figure class="tc-att is-image">
         <button type="button" class="tc-att-open" data-tc-photo="${esc(att.id)}" data-tc-photo-url="${url}" data-tc-photo-name="${name}" data-tc-photo-dl="${download}" title="크게 보기">
           <img src="${url}" alt="${name}" loading="lazy">
         </button>
         <figcaption><span class="tc-att-name" title="${name}">${name}</span><span class="tc-att-size">${size}</span><a class="tc-att-save" href="${download}" download title="원본 저장">⬇ 저장</a></figcaption>
+      </figure>`;
+      }
+      if (kind === "audio") {
+        return `<figure class="tc-att is-audio">
+          <audio src="${url}" controls preload="metadata"></audio>
+          <figcaption><span class="tc-att-name" title="${name}">${name}</span><span class="tc-att-size">${size}</span><a class="tc-att-save" href="${download}" download title="원본 저장">⬇ 저장</a></figcaption>
+        </figure>`;
+      }
+      /* 문서·압축·PPT·HWP·PDF·기타 — 이름을 누르면 새 탭(=내려받기), ⬇ 저장으로 바로 받는다. */
+      const icon = KIND_ICON[kind] || "📎";
+      return `<figure class="tc-att is-file">
+        <a class="tc-att-file" href="${download}" target="_blank" rel="noopener" title="내려받기">
+          <span class="tc-att-file-icon" aria-hidden="true">${icon}</span>
+          <span class="tc-att-file-name" title="${name}">${name}</span>
+        </a>
+        <figcaption><span class="tc-att-size">${size} · ${esc(kindText)}</span><a class="tc-att-save" href="${download}" download title="내려받기">⬇ 저장</a></figcaption>
       </figure>`;
     });
     return `<div class="tc-atts${items.length > 1 ? " is-multi" : ""}">${items.join("")}</div>`;
@@ -828,13 +996,13 @@
       return;
     }
     if (uploadingDrafts().length) {
-      toast("사진·동영상을 올리는 중입니다. 잠시만 기다려 주세요.");
+      toast("파일을 올리는 중입니다. 잠시만 기다려 주세요.");
       return;
     }
     const ready = readyDrafts();
     if (!content.trim() && !ready.length) {
       if (state.drafts.length) toastError("올리지 못한 첨부가 있습니다. ✕ 로 지우거나 다시 골라 주세요.");
-      else { input.focus(); toast("보낼 내용을 적거나 사진·동영상을 붙여 주세요."); }
+      else { input.focus(); toast("보낼 내용을 적거나 파일을 붙여 주세요."); }
       return;
     }
     const mentions = detectMentions(content);
@@ -914,6 +1082,8 @@
     toast("메시지를 지웠습니다.");
     renderTimeline();
     pinBottomSoon();
+    /* 첨부도 함께 지워지므로 저장 공간 숫자를 다시 읽는다. */
+    if (allFilesMode()) loadStorage();
   }
 
   async function clearRoom() {
@@ -926,6 +1096,8 @@
     state.replyTo = null;
     toast("방을 비웠습니다.");
     renderAll({});
+    /* 방을 비우면 파일도 함께 지워진다(서버) — 저장 공간 숫자도 다시 읽는다. */
+    loadStorage();
   }
 
   /* ───────── 에이전트 추가/수정 ───────── */
@@ -1140,8 +1312,10 @@
     if (text) return text;
     const files = Array.isArray(row.attachments) ? row.attachments : [];
     if (!files.length) return "";
-    if (files.some((att) => att.kind === "pdf")) return "[PDF]";
-    return files.some((att) => att.kind === "video") ? "[동영상]" : "[사진]";
+    const first = files[0];
+    const label = KIND_LABEL[first && first.kind] || "파일";
+    const more = files.length > 1 ? ` 외 ${files.length - 1}개` : "";
+    return `[${label}]${more}`;
   }
 
   /* ───────── 카톡식 말풍선 묶음 (2026-12-09 v=121) ─────────
@@ -1668,6 +1842,7 @@
   window.MOA_TEAM_CHAT = {
     init(options) {
       request = options && options.request ? options.request : null;
+      upload = options && typeof options.upload === "function" ? options.upload : null;
       bind();
       state.auto = defaultAuto();
       syncAutoBox();
@@ -1678,6 +1853,7 @@
       setSync(state.offline ? "오프라인 · 마지막으로 본 대화" : "로그인하면 불러옵니다");
       startPolling();
       refreshPush(true);
+      loadStorage();
     },
     /* 탭을 열 때 — 처음이거나 15초 넘게 지났으면 서버에서 다시 읽는다.
        어느 경우든 #team-chat 을 여는 순간엔 최신 글(맨 아래)이 보이게 붙인다(v=123). */
@@ -1696,6 +1872,7 @@
       pinBottomSoon();
       refreshPush();
       focusFromUrl();
+      loadStorage();
     },
     /* 로그아웃·세션 만료 — 화면과 메모리에 있는 대화를 지운다. */
     clear() {
@@ -1725,6 +1902,9 @@
       closeModal();
       closeLightbox();
       clearDrafts();
+      state.storage = null;
+      state.uploadMode = "server";
+      renderStorage();
       const input = $("#tc-input");
       if (input) input.value = "";
       renderReplyBar();
@@ -1737,7 +1917,7 @@
       const input = $("#tc-input");
       const typed = input && String(input.value || "").trim();
       if (typed || state.drafts.length) { send(); return true; }
-      toast("보낼 내용을 적거나 사진·동영상을 붙여 주세요.");
+      toast("보낼 내용을 적거나 파일을 붙여 주세요.");
       return false;
     },
     /* 📣 호출 기록(pickle-ping)이 방에 남은 뒤 — 열려 있는 타임라인을 조용히 다시 읽는다(v=117). */
@@ -1748,6 +1928,6 @@
     isLoaded() { return state.loaded; },
     /* 🔔 알림으로 들어올 때 그 글을 콕 집어 보여 준다(2026-12-15 v=133). */
     focus(id) { state.focusId = Number(id) || 0; focusMessage(Number(id) || 0); },
-    _debug: { state, push, load, send, openModal, saveAgent, addFiles, removeDraft, uploadDraft, renderMembers, refreshPush, enablePush, disablePush, refreshStatus, aliveStateOf, focusMessage }
+    _debug: { state, push, load, send, openModal, saveAgent, addFiles, removeDraft, uploadDraft, renderMembers, refreshPush, enablePush, disablePush, refreshStatus, aliveStateOf, focusMessage, loadStorage, renderStorage, uploadToDrive }
   };
 })();

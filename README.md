@@ -1,3 +1,13 @@
+## 2026-12-16 · v=141 — 📎 팀 채팅 모든 파일 업로드 (Google Drive)
+
+`#team-chat` 의 `📎` 가 **형식 제한 없이** 모든 파일을 받습니다 — pptx·docx·xlsx·pdf·hwp/hwpx·압축(zip·7z)·사진·영상(mp4·mov)까지(한 파일 기본 50MB·한 번에 5개).
+- **올리기** — 브라우저가 복지모아 서버(`bokjinabi`)로 **multipart/form-data(XHR · `upload.onprogress`)** 로 보내면, 서버가 acewoni3717@gmail.com 개인 **Google Drive**(OAuth 2.0 Refresh Token · `drive.file` 스코프)로 다시 올립니다. 카드에 올리는 중 % 진행률과 진행 바가 보입니다.
+- **막는 것** — html·svg·jsp·php·exe·bat·sh·ps1 처럼 브라우저에서 열리거나 실행되는 형식은 고른 순간 안내하고 막습니다(압축으로 묶으면 됩니다). 서버도 같은 목록으로 다시 검사합니다.
+- **내려받기** — 늘 복지모아 서버를 거치는 프록시입니다. 위험 형식은 `application/octet-stream` + `Content-Disposition: attachment` + `X-Content-Type-Options: nosniff` 로만 나가고, 사진·영상·소리·PDF 만 말풍선에서 바로 보입니다. 문서·압축은 파일 카드(아이콘·이름·용량)와 `⬇ 저장`.
+- **저장 공간** — 제목 줄에 `저장 공간 120MB / 14GB` 칩(기본 상한 14GB). 85% 부터 노랑, 한도에 닿으면 빨강으로 바뀌고 새 올리기가 `507` 로 막힙니다. 폰(≤700px)에서는 제목 줄이 좁아 칩을 숨깁니다(값은 title 로 남음).
+- **설정이 없을 때** — 서버에 Google Drive 환경변수가 없으면 화면은 예전 모드(`db`)로 사진·동영상·PDF 만(10·30·20MB) 그대로 올립니다. 예전 화면(v=140)과 새 서버가 서로 깨지지 않습니다.
+- 캐시 `?v=141`(화면·team-chat.js·team-chat.css·app.js) · `version.json` `v=141` · 서비스 워커 `VERSION 141`. 서버 문서: `bokjinabi` `docs/team-chat-gdrive-upload-2026-12-16.md`(Render 환경변수·Google Cloud 설정·OAuth 토큰 받기).
+
 ## 2026-12-15 · v=138 — 📣 조작 줄을 대화 위로 · '@' 없이 이름만 불러도 서로 호출 · 호출 규율 8턴 → 20턴
 
 부장님 지시 3건(`#713` “어드민 사이트에 호출 버튼이랑 새로고침 채팅창 비우기 이거 다 위로 옮기자” · `#714` “주디 코코 리나 서로 대화할 때 @ 이거 안 붙여도 서로 소통하게 해줘” · `#718` “8턴 말고 20턴 제한으로 바꾸자”).

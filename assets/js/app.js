@@ -605,6 +605,54 @@
   }
 
   /* 토큰이 만료·위조됐을 때: 조용히 게이트로 돌려보내고 이유를 알려준다. */
+  /* 팀 채팅 모든 파일 올리기(v=141 · Google Drive) — 브라우저 → 복지모아 서버(multipart/form-data).
+     fetch 에는 올리는 진행률이 없어 XHR 로 보낸다. serverFetch 와 같은 주소 폴백을 쓴다. */
+  function apiUploadFile(path, file, options) {
+    const opts = options || {};
+    const bases = Array.from(new Set([API_BASE].concat(API_FALLBACK_BASES).filter(Boolean)));
+    const attempt = (index) => new Promise((resolve) => {
+      let xhr;
+      try { xhr = new XMLHttpRequest(); } catch (err) { resolve({ ok: false, status: 0, error: "이 브라우저에서는 파일을 올릴 수 없습니다.", data: null }); return; }
+      xhr.open("POST", bases[index] + path, true);
+      const headers = apiHeaders(null);
+      Object.keys(headers || {}).forEach((name) => { try { xhr.setRequestHeader(name, headers[name]); } catch (err) { /* 무시 */ } });
+      xhr.timeout = 10 * 60 * 1000;
+      if (xhr.upload && typeof opts.onProgress === "function") {
+        xhr.upload.onprogress = (event) => {
+          if (!event || !event.lengthComputable) return;
+          opts.onProgress(Math.max(1, Math.min(99, Math.round((event.loaded / event.total) * 100))));
+        };
+      }
+      let settled = false;
+      const finish = (result) => { if (settled) return; settled = true; resolve(result); };
+      xhr.onload = () => {
+        let data = null;
+        try { data = JSON.parse(xhr.responseText || "null"); } catch (err) { data = null; }
+        const type = String((typeof xhr.getResponseHeader === "function" && xhr.getResponseHeader("content-type")) || "");
+        /* 보안 확인 페이지(HTML)가 오면 다음 주소로 다시 시도한다(serverFetch 와 같은 규칙). */
+        if (type.indexOf("html") !== -1 && index < bases.length - 1) { attempt(index + 1).then(finish); return; }
+        if (!(xhr.status >= 200 && xhr.status < 300) || (data && data.ok === false)) {
+          const error = (data && data.error) || `서버 오류 (HTTP ${xhr.status})`;
+          if ((xhr.status === 401 || xhr.status === 403) && data && data.ok === false) sessionExpired(error);
+          finish({ ok: false, status: xhr.status, error, data, code: (data && data.code) || "" });
+          return;
+        }
+        if (typeof opts.onProgress === "function") opts.onProgress(100);
+        finish({ ok: true, status: xhr.status, data });
+      };
+      xhr.onerror = () => {
+        if (index < bases.length - 1) { attempt(index + 1).then(finish); return; }
+        finish({ ok: false, status: 0, error: "복지모아 서버에 연결하지 못했습니다. 잠시 뒤 다시 시도해 주세요.", data: null });
+      };
+      xhr.ontimeout = () => finish({ ok: false, status: 0, error: "올리는 시간이 너무 오래 걸립니다. 잠시 뒤 다시 시도해 주세요.", data: null });
+      xhr.onabort = () => finish({ ok: false, status: 0, error: "올리기를 멈췄습니다.", data: null });
+      const form = new FormData();
+      form.append("file", file, (file && file.name) || "첨부파일");
+      try { xhr.send(form); } catch (err) { finish({ ok: false, status: 0, error: "파일을 보내지 못했습니다.", data: null }); }
+    });
+    return attempt(0);
+  }
+
   function sessionExpired(message) {
     const session = state.session || {};
     if (session.mode !== "idpw") return;
@@ -796,7 +844,10 @@
     }
     // 💬 팀 채팅도 같은 방식 — 로그인한 뒤에만 서버 대화를 읽는다(v=112).
     if (window.MOA_TEAM_CHAT) {
-      window.MOA_TEAM_CHAT.init({ request: (path, opts) => apiRequest(path, opts) });
+      window.MOA_TEAM_CHAT.init({
+        request: (path, opts) => apiRequest(path, opts),
+        upload: (path, file, opts) => apiUploadFile(path, file, opts)
+      });
       if (signedIn() && state.tab === TEAMCHAT_TAB) window.MOA_TEAM_CHAT.enter();
       if (!signedIn()) window.MOA_TEAM_CHAT.clear();
     }
