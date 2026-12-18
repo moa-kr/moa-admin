@@ -1,4 +1,4 @@
-/* 모아 어드민 — 💬 팀 채팅 (2026-12-08 v=112 · 첨부 v=115 · UI 개선 v=117 · 🔔 알림 2026-12-09 v=120 · 카톡식 간격 v=121 · 최신글 자동 스크롤 v=123 · 📎 모든 파일 2026-12-16 v=141)
+/* 모아 어드민 — 💬 팀 채팅 (2026-12-08 v=112 · 첨부 v=115 · UI 개선 v=117 · 🔔 알림 2026-12-09 v=120 · 카톡식 간격 v=121 · 최신글 자동 스크롤 v=123 · 📎 모든 파일 2026-12-16 v=141 · 🧹 화면 비우기 2026-12-18 v=143)
    부장님·코코·주디가 한 방에서 지시하고 답하는 화면. 나중에 다른 AI 에이전트(외부 API·웹훅)를
    더 붙일 수 있다.
 
@@ -25,6 +25,11 @@
      · 한 파일 상한·전체 사용량(기본 14GB)은 서버가 정하고, 제목 줄에 ‘저장 공간 120MB / 14GB’ 로 보여 준다.
      · 내려받기는 늘 복지모아 서버를 거친다 — 위험 형식은 application/octet-stream 으로만 나간다(인라인 렌더링 금지).
      · 서버에 Google Drive 설정이 없으면 예전처럼 사진·동영상·PDF 만(모드 ‘db’) 그대로 동작한다 — 화면이 모드를 먼저 읽고 길을 고른다.
+   - 🧹 화면 비우기(v=143 · 2026-12-18) — 예전에는 이 버튼이 DB 의 대화·첨부를 지웠다(DELETE).
+     그러면 코코·주디·리나·버드가 그 앞의 맥락을 다시 읽을 수 없고 되돌릴 수도 없다.
+     이제 서버는 지우지 않고 기준 번호(clearedBeforeId)만 남기고, 화면은 그 이후 글만 그린다.
+     · state.clearedBeforeId / state.hiddenCount 를 서버 응답에서 받아 제목 줄 🧹 칩에 보관 건수를 보여 준다.
+     · 숨긴 앞 대화는 팀원 조회(includeHidden=1)로 그대로 읽히고, 비우기를 되돌리면(기준 0) 다시 보인다.
    - 10초 자동 새로고침을 끄고 ‘🔄 새로고침’으로만 받을 수도 있다(쓰는 중에는 건너뛴다).
    - 🔔 알림(v=120) — 팀 채팅 제목 옆 「🔔 알림 켜기」를 누르면 이 기기(폰 PWA·브라우저)로
      새 글 Web Push 가 온다. 브라우저 권한 → pushManager.subscribe(서버가 준 VAPID 공개키) →
@@ -115,6 +120,10 @@
     byId: {},
     messages: [],
     total: 0,
+    /* 화면에서 비우기(2026-12-18 v=143) — 서버는 지우지 않고 기준 번호만 남긴다.
+       clearedBeforeId 이후 글만 보이고, 그 앞 hiddenCount 건은 DB에 보관되어 있다. */
+    clearedBeforeId: 0,
+    hiddenCount: 0,
     sender: SENDER_ID,
     membersOpen: false,
     replyTo: null,
@@ -928,6 +937,9 @@
       state.statusAt = Date.now();
     }
     state.total = total;
+    /* 비우기 상태 — 서버가 알려 준 기준 번호·보관 건수를 그대로 받아 둔다(v=143). */
+    state.clearedBeforeId = Number(data.clearedBeforeId) || 0;
+    state.hiddenCount = Number(data.hiddenCount) || 0;
     state.sender = SENDER_ID;
     state.loaded = true;
     state.lastSync = data.serverTime || new Date().toISOString();
@@ -955,9 +967,12 @@
       state.agents.forEach((agent) => { state.byId[agent.id] = agent; });
     }
     if (Number(data.total)) state.total = Number(data.total);
+    if (Number.isFinite(Number(data.hiddenCount))) state.hiddenCount = Number(data.hiddenCount);
+    if (Number.isFinite(Number(data.clearedBeforeId))) state.clearedBeforeId = Number(data.clearedBeforeId);
     state.statusAt = Date.now();
     renderAgentsRow();
     if (state.membersOpen) renderMembers();
+    renderHiddenChip();
   }
 
   /* 이름 뒤에 붙는 말 — "코코가"·"리나한테"·"주디 대리님"처럼 조사·호칭이 붙어도 이름으로 알아본다.
@@ -1087,16 +1102,25 @@
   }
 
   async function clearRoom() {
-    if (!window.confirm("이 방의 대화를 모두 지울까요?\n참여자(에이전트)는 그대로 남고, 대화만 사라집니다.")) return;
+    /* 2026-12-18 v=143 — 방 비우기는 이제 "DB 보존 · 화면에서만 숨김"이다.
+       부장님이 예전에 🧹 를 눌렀을 때 #868 이전 대화가 DB 에서 사라져 코코·주디·리나가
+       맥락을 잃었다. 이제 지우지 않고 기준 번호(clearedBeforeId)만 남긴다. */
+    const hidden = Number(state.hiddenCount) || 0;
+    const kept = hidden > 0 ? `\n\n(지금도 이전 대화 ${hidden.toLocaleString()}건이 DB에 보관되어 있습니다.)` : "";
+    if (!window.confirm(`화면에서 대화를 비울까요?\n\n· 지금 보이는 대화가 화면에서 사라집니다.\n· 대화는 DB에 그대로 보관되어 코코·주디·리나·버드가 맥락으로 다시 읽을 수 있습니다(지워지지 않습니다).\n· 참여자(에이전트)와 첨부 파일도 그대로입니다.${kept}`)) return;
     const res = await api("DELETE", `${BASE}/messages?scope=all`);
     if (destroyed) return;
     if (!res.ok) { toastError(res.error || "방을 비우지 못했습니다."); return; }
+    const data = (res.data && res.data) || {};
     state.messages = [];
     state.total = 0;
     state.replyTo = null;
-    toast("방을 비웠습니다.");
+    if (Number(data.clearedBeforeId)) state.clearedBeforeId = Number(data.clearedBeforeId);
+    if (Number.isFinite(Number(data.hiddenCount))) state.hiddenCount = Number(data.hiddenCount);
+    toast(`화면을 비웠습니다 — 대화 ${state.hiddenCount.toLocaleString()}건은 DB에 보관됩니다.`);
     renderAll({});
-    /* 방을 비우면 파일도 함께 지워진다(서버) — 저장 공간 숫자도 다시 읽는다. */
+    renderHiddenChip();
+    /* 파일은 지우지 않는다(서버) — 저장 공간 숫자는 그대로지만 서버 값과 한 번 맞춰 둔다. */
     loadStorage();
   }
 
@@ -1413,6 +1437,19 @@
     </div>`;
   }
 
+  /* 🧹 화면에서 비우기 상태 칩(2026-12-18 v=143) — 제목 줄에 ‘이전 대화 N건 보관 중’.
+     데이터는 지우지 않았다는 사실을 화면이 계속 말해 준다(부장님이 데이터 유실로 오해하지 않게).
+     칩은 #tc-root 바깥(제목 줄)에 있어 document 로 찾는다. */
+  function renderHiddenChip() {
+    const chip = document.getElementById("tc-hidden-chip");
+    if (!chip) return;
+    const hidden = Number(state.hiddenCount) || 0;
+    if (!hidden) { chip.hidden = true; chip.textContent = ""; chip.removeAttribute("title"); return; }
+    chip.hidden = false;
+    chip.innerHTML = `🧹<span class="tc-txt"> 이전 대화 ${hidden.toLocaleString()}건 보관 중</span>`;
+    chip.title = `화면에서 비운 이전 대화 ${hidden.toLocaleString()}건이 DB에 보관되어 있습니다(지워지지 않음). 코코·주디·리나·버드는 이전 맥락까지 다시 읽을 수 있습니다.`;
+  }
+
   function renderTimeline() {
     const list = $("#tc-timeline");
     if (!list) return;
@@ -1421,7 +1458,10 @@
       return;
     }
     if (!state.messages.length) {
-      list.innerHTML = `<p class="tc-empty">아직 대화가 없습니다. 아래에서 <b>@코코</b> 처럼 부르며 첫 말을 걸어 보세요.<br>부장님이 지시하면 코코·주디가 이 방에 답을 남깁니다.</p>`;
+      const hidden = Number(state.hiddenCount) || 0;
+      list.innerHTML = hidden
+        ? `<p class="tc-empty">화면에서 비운 상태입니다. 이전 대화 <b>${hidden.toLocaleString()}건</b>은 DB에 그대로 보관되어 있어 코코·주디·리나·버드가 맥락으로 다시 읽습니다.<br>아래에서 <b>@코코</b> 처럼 부르면 다시 이어집니다. 지운 것이 아니라 화면에서만 숨겼습니다.</p>`
+        : `<p class="tc-empty">아직 대화가 없습니다. 아래에서 <b>@코코</b> 처럼 부르며 첫 말을 걸어 보세요.<br>부장님이 지시하면 코코·주디가 이 방에 답을 남깁니다.</p>`;
       return;
     }
     let html = "";
@@ -1524,6 +1564,7 @@
     if (chips) chips.innerHTML = mentionChipsHtml();
     renderMembers();
     renderTimeline();
+    renderHiddenChip();
     if (opts.keepScroll === true && !wasNearBottom) {
       /* 과거 글을 보던 중 — 보던 자리를 그대로 두고 맨 아래로 끌어내리지 않는다. */
       state.stickBottom = false;

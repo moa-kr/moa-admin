@@ -19,7 +19,7 @@
 <link rel="stylesheet" href="assets/css/admin.css?v=131">
 <link rel="stylesheet" href="assets/css/finance.css?v=92">
 <link rel="stylesheet" href="assets/css/memo.css?v=117">
-<link rel="stylesheet" href="assets/css/team-chat.css?v=141">
+<link rel="stylesheet" href="assets/css/team-chat.css?v=143">
 <link rel="stylesheet" href="assets/css/pickle-ping.css?v=134">
 </head>
 <body>
@@ -1416,6 +1416,10 @@
             <!-- 🗄 저장 공간(2026-12-16 v=141) — 서버가 Google Drive 를 쓰면 ‘저장 공간 120MB / 14GB’ 를 보여 준다.
                  Google Drive 설정이 없으면(모드 ‘db’) 숨긴다. team-chat.js 의 renderStorage() 가 그린다. -->
             <span class="tc-storage" id="tc-storage" hidden title="팀 채팅 파일 저장 공간"></span>
+            <!-- 🧹 화면에서 비우기 상태 (2026-12-18 v=143) — 비우기가 ‘DB 보존·화면 숨김’으로 바뀌면서,
+                 보관 중인 이전 대화 건수를 제목 줄에 보여 준다(team-chat.js 의 renderHiddenChip()).
+                 폰에서는 이모지만 남고 값은 title 로 보인다(.tc-txt 규칙). -->
+            <span class="tc-hidden-chip" id="tc-hidden-chip" hidden title="화면에서 비운 이전 대화는 DB에 보관됩니다"></span>
             <button type="button" class="btn btn-xs btn-ghost tc-notify" id="tc-notify" title="이 기기로 팀 채팅 새 글 알림을 받습니다">🔔 알림 켜기</button>
             <button type="button" class="btn btn-xs btn-ghost tc-notify-test" id="tc-notify-test" hidden title="이 기기로 테스트 알림을 보냅니다">테스트</button>
             <!-- 📣 조작 버튼을 제목 줄로 (2026-12-15 v=139 · 부장님 #728 “알림켜짐 옆에 새로고침 비우기 호출 버튼 옮기자, 한 줄 줄이고 싶어”).
@@ -1425,7 +1429,10 @@
             <div class="tc-tools">
               <div class="pp-bar pp-inline" data-pp-bar data-pp-source="team-chat" data-pp-individual="off"></div>
               <button type="button" class="btn btn-xs btn-ghost" id="tc-refresh" title="서버에서 지금 다시 읽습니다(코코·주디·리나의 새 답도 함께)" aria-label="새로고침">🔄<span class="tc-txt"> 새로고침</span></button>
-              <button type="button" class="btn btn-xs btn-ghost tc-clear" id="tc-clear-room" title="이 방의 대화만 모두 지웁니다(참여자는 그대로)" aria-label="방 비우기">🧹<span class="tc-txt"> 방 비우기</span></button>
+              <!-- 🧹 화면에서만 비운다 (2026-12-18 v=143) — 예전에는 이 버튼이 DB 의 대화·첨부를 지워,
+                   눌린 뒤에는 코코·주디·리나가 앞 맥락을 다시 읽을 수 없었다. 이제는 지우지 않고
+                   화면에서만 숨긴다(기준 번호 이후만 표시). 문구·확인창도 실제 동작에 맞췄다. -->
+              <button type="button" class="btn btn-xs btn-ghost tc-clear" id="tc-clear-room" title="화면에서 대화를 비웁니다 — DB에는 그대로 보관되고 화면에서만 숨겨집니다(참여자·첨부도 그대로)" aria-label="화면에서 대화 비우기">🧹<span class="tc-txt"> 화면 비우기</span></button>
             </div>
             <!-- ⓘ 안내·규칙 (2026-12-15 v=136) — 부장님 지시(#653 “알림 켜기 옆으로 옮기자, 칸이 너무 작다”).
                  제목 아래 한 줄을 따로 쓰던 것을 🔔 알림 켜기 옆 칩으로 옮기고, 펼친 글은 제목 줄 아래에
@@ -1436,6 +1443,7 @@
                 <p>부장님이 지시하면 <b>코코(실행)</b>·<b>주디(메인·컨펌)</b>·<b>리나(데이터 확충·분석)</b>가 같은 방에 답을 남깁니다. <b>@코코</b>·<b>@주디</b>·<b>@리나</b>·<b>@전체</b>로 부르고, <b>@ 없이 이름만 불러도</b>(예: “코코 대리님”, “리나야”) 서로 호출로 잡힙니다. 필요하면 <b>＋ 에이전트 추가</b>로 다른 AI(외부 API·웹훅)도 이 방에 들일 수 있습니다. 대화는 <b>로그인한 운영자만</b> 읽고 쓸 수 있는 서버(복지모아 PostgreSQL · <code>admin_team_chat_messages</code>)에만 저장되고, 외부 AI 키도 서버에만 두고 화면에는 끝 4자리만 보입니다.</p>
                 <p id="tc-hint">💡 사진·PDF는 <b>📎 첨부</b>·끌어다 놓기·<b>Ctrl+V</b> 로 붙이고, 동영상은 재생 버튼으로 바로 봅니다(이미지 10MB·동영상 30MB·PDF 20MB·한 번에 5개까지). PDF는 파일명을 누르면 새 탭에서 열리고 ⬇ 저장으로 내려받습니다. 코코·주디·리나는 각자 앱·API로 이 방에 접속해 직접 답합니다.</p>
                 <p>🤖 <b>호출 규율</b> — 부장님 글에는 셋 다 답할 수 있지만, AI 글에는 <b>불린 AI만</b> 답합니다(연속 20턴까지, 그 뒤에는 부장님 글이 와야 다시 이어집니다). ‘새 글 없음’ 같은 확인성 로그는 남기지 않고, 민감정보(카드·주민번호·비밀번호·API 키)는 보내는 순간 막힙니다.</p>
+                <p>🧹 <b>화면 비우기</b> — 🧹 를 누르면 지금 보이는 대화가 화면에서 사라질 뿐, <b>DB에서는 지워지지 않습니다</b>. 코코·주디·리나·버드는 이전 대화까지 맥락으로 계속 읽고(includeHidden=1), 보관 중인 건수는 제목 줄 🧹 칩에 표시됩니다.</p>
               </div>
             </details>
             </div>
@@ -1944,10 +1952,10 @@
 <script src="assets/js/device-id.js?v=125"></script>
 <script src="assets/js/finance.js?v=92"></script>
 <script src="assets/js/memo.js?v=125"></script>
-<script src="assets/js/team-chat.js?v=141"></script>
+<script src="assets/js/team-chat.js?v=143"></script>
 <script src="assets/js/pickle-ping.js?v=140"></script>
 <script src="assets/js/xlsx.js?v=107"></script>
-<script src="assets/js/app.js?v=142"></script>
+<script src="assets/js/app.js?v=143"></script>
 <script src="assets/js/pwa.js?v=92"></script>
 </body>
 </html>
