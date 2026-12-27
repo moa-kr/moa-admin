@@ -16,7 +16,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <link rel="icon" href="favicon.ico" sizes="32x32">
 <link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2032%2032'%3E%3Crect%20width='32'%20height='32'%20rx='9'%20fill='%231E293B'/%3E%3Crect%20x='7.0'%20y='7.0'%20width='7.5'%20height='7.5'%20rx='2.2'%20fill='%23FFFFFF'/%3E%3Crect%20x='17.5'%20y='7.0'%20width='7.5'%20height='7.5'%20rx='2.2'%20fill='%23FFFFFF'%20opacity='.55'/%3E%3Crect%20x='7.0'%20y='17.5'%20width='7.5'%20height='7.5'%20rx='2.2'%20fill='%23FFFFFF'%20opacity='.55'/%3E%3Cpath%20d='M18.35%2021.45L20.55%2023.62L24.55%2018.95'%20fill='none'%20stroke='%23FFFFFF'%20stroke-width='1.62'%20stroke-linecap='round'%20stroke-linejoin='round'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="assets/css/admin.css?v=131">
+<link rel="stylesheet" href="assets/css/admin.css?v=132">
 <link rel="stylesheet" href="assets/css/finance.css?v=92">
 <link rel="stylesheet" href="assets/css/memo.css?v=117">
 <link rel="stylesheet" href="assets/css/team-chat.css?v=143">
@@ -92,7 +92,7 @@
       </span>
       <span class="topbar-title">모아 어드민</span>
       <span class="mode-chip" id="mode-chip">데모 모드</span>
-      <span class="build-chip" id="build-chip" title="지금 보고 있는 화면의 빌드 번호입니다. 이 번호가 다르면 새로고침해 주세요.">v=141</span>
+      <span class="build-chip" id="build-chip" title="지금 보고 있는 화면의 빌드 번호입니다. 이 번호가 다르면 새로고침해 주세요.">v=145</span>
     </div>
 
     <div class="site-switch" role="tablist" aria-label="사이트 선택">
@@ -1126,7 +1126,7 @@
           </div>
           <div class="card-body">
             <p class="note">‘미인증’ 회원은 회사 메일이 막혀 인증 링크를 받지 못한 분들입니다. 명함 5장으로 재직을 확인했으면 그 줄의 <b>✓ 수동 승인</b>을 누르세요 — 이메일 인증 없이 바로 가입 승인되고 로그인할 수 있습니다. (위 ‘사유’ 칸에 메모를 적어 두면 감사 기록에 함께 남습니다.) 스팸·중복 계정은 그 줄의 <b>🗑️ 삭제</b>로 바로 지울 수 있습니다 — 세션·알림 구독을 함께 지우고, 남긴 글·댓글은 작성자 표시만 비웁니다. 위 <b>유형</b> 버튼으로 직장인·대학생·취준생만 골라 볼 수 있고, ‘학교별 수합’에서 학교를 누르면 그 학교 학생만 보입니다.
-              표에는 <b>닉네임·회원유형·인증방식</b>(회사메일·수동승인·학교메일·개인메일·미인증)·<b>최근 접속</b>·<b>활동량</b>(제보·글·댓글)이 함께 나오고, <b>📊 엑셀 다운로드</b>로 지금 보이는 목록을 그대로 파일로 받을 수 있습니다.</p>
+              표에는 <b>닉네임·회원유형·인증방식</b>(회사메일·수동승인·학교메일·개인메일·미인증)·<b>최근 접속</b>·<b>활동량</b>(제보·글·댓글)이 함께 나오고, <b>📊 엑셀 다운로드</b>로 지금 보이는 목록을 그대로 파일로 받을 수 있습니다. 각 줄의 <b>🧭 체류 동선</b>을 누르면 그 회원이 가입 전후에 본 회사·페이지와 머문 시간을 시간순으로 보여 줍니다(가입 때 저장한 익명 세션으로 확정, 예전 가입자는 시간차로 추정).</p>
             <div class="inline-row stats-controls">
               <div class="seg" id="people-type-filter" role="group" aria-label="가입자 유형 필터"></div>
               <button type="button" class="badge" id="people-school-chip" hidden title="학교 필터 해제"></button>
@@ -1948,6 +1948,19 @@
 
 <div class="toast" id="toast" hidden></div>
 
+<!-- 🧭 가입자 체류 동선 모달 (2026-12-27 v=145) — 가입자 표 각 줄의 「🧭 체류 동선」 버튼이
+     복지모아 GET /api/admin/users/:id/journey 를 불러 이 모달에 요약·타임라인을 그린다(app.js). -->
+<div class="uj-modal" id="uj-modal" hidden>
+  <div class="uj-card" role="dialog" aria-modal="true" aria-labelledby="uj-title">
+    <div class="uj-head">
+      <h3 id="uj-title">🧭 체류 동선</h3>
+      <span class="badge" id="uj-match"></span>
+      <button type="button" class="uj-x" id="uj-close" aria-label="닫기" title="닫기 (Esc)">✕</button>
+    </div>
+    <div class="uj-body" id="uj-body"></div>
+  </div>
+</div>
+
 <script src="assets/js/sites.js?v=99"></script>
 <script src="assets/js/device-id.js?v=125"></script>
 <script src="assets/js/finance.js?v=92"></script>
@@ -1955,7 +1968,7 @@
 <script src="assets/js/team-chat.js?v=143"></script>
 <script src="assets/js/pickle-ping.js?v=140"></script>
 <script src="assets/js/xlsx.js?v=107"></script>
-<script src="assets/js/app.js?v=143"></script>
+<script src="assets/js/app.js?v=145"></script>
 <script src="assets/js/pwa.js?v=92"></script>
 </body>
 </html>

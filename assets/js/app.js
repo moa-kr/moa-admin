@@ -347,6 +347,8 @@
     inquiries: { loading: false, error: "", list: [], byStatus: null, total: 0, operatorEmail: "", loadedAt: "" },
     // 👥 가입자·글 — 복지모아 서버의 가입자 목록과 사용자 작성 글·팁
     people: { loading: false, error: "", users: null, subs: null, filter: "", selected: [], companyView: "all", schoolView: "all", schoolFilter: "", typeFilter: "", loadedAt: "" },
+    // 🧭 가입자 체류 동선 (2026-12-27 v=145) — GET /api/admin/users/:id/journey 모달 상태
+    journey: { open: false, loading: false, error: "", data: null, userId: 0, email: "", requestId: 0 },
     // 🏢🏫 회사·학교 등록 신청 (2026-12-01 v=91) — company_requests + school_requests
     registrations: { loading: false, error: "", data: null, filter: "", loadedAt: "" },
     // 🤖 AI 봇 차단 · 유입 (2026-12-17 v=142) — 복지모아 GET /api/admin/ai-traffic, 기본 최근 14일
@@ -1677,6 +1679,16 @@
     if (peopleUsers) {
       peopleUsers.addEventListener("click", handlePeopleUsersClick);
     }
+    // 🧭 가입자 체류 동선 모달 (2026-12-27 v=145) — 닫기 버튼·배경 클릭·Esc 로 닫는다.
+    const journeyClose = $("#uj-close");
+    if (journeyClose) journeyClose.addEventListener("click", closeUserJourney);
+    const journeyModal = $("#uj-modal");
+    if (journeyModal) {
+      journeyModal.addEventListener("click", (event) => { if (event.target === journeyModal) closeUserJourney(); });
+    }
+    document.addEventListener("keydown", (event) => {
+      if (event.key === "Escape" && state.journey && state.journey.open) closeUserJourney();
+    });
     $$("[data-moderate]").forEach((btn) => {
       btn.addEventListener("click", () => moderatePeople(btn.dataset.moderate));
     });
@@ -3533,6 +3545,11 @@
   }
 
   function handlePeopleUsersClick(event) {
+    const journeyBtn = event.target.closest("button[data-journey-user]");
+    if (journeyBtn) {
+      openUserJourney(Number(journeyBtn.dataset.journeyUser), journeyBtn.dataset.email);
+      return;
+    }
     const hrBtn = event.target.closest("button[data-hr-action]");
     if (hrBtn) {
       toggleHrVerify(Number(hrBtn.dataset.id), hrBtn.dataset.email, hrBtn.dataset.hrAction === "grant", hrBtn);
@@ -3571,6 +3588,163 @@
     toast((res.data && res.data.message) || "회원을 삭제했습니다.");
     addLog(`회원 삭제 — ${email || `#${id}`}`);
     await loadPeople();
+  }
+
+  /* ── 🧭 가입자 체류 동선 (2026-12-27 v=145) ──
+     가입자 표 각 줄의 「🧭 체류 동선」 버튼이 복지모아 GET /api/admin/users/:id/journey 를 불러
+     익명 방문 기록(analytics_events)을 시간순 타임라인과 요약으로 보여 준다.
+       confirmed — users.signup_session_id 세션의 기록(확정).
+       estimated — signup_session_id 가 없는 예전 가입자. 가입 시각 전후 가입 퍼널 이벤트로
+                   가장 가까운 세션을 찾은 ‘추정(참고용)’ — 시간차 근거를 함께 보여 준다.
+       none      — 후보 세션도 없는 ‘기록 없음’. */
+  const JOURNEY_EVENT_LABEL = {
+    page_view: "페이지",
+    signup_modal_open: "가입 모달 열림",
+    signup_submit: "가입 시도",
+    signup_success: "가입 접수",
+    signup_blocked: "가입 막힘",
+    email_verified: "이메일 인증"
+  };
+  const JOURNEY_DEVICE_LABEL = { mobile: "모바일", tablet: "태블릿", desktop: "데스크톱", etc: "기타" };
+  const JOURNEY_MATCH_BADGE = { confirmed: "new", estimated: "read", none: "done" };
+
+  function journeyEntryText(entry) {
+    const info = entry || {};
+    const parts = [];
+    if (info.utmSource) parts.push(`utm · ${info.utmSource}`);
+    if (info.referrerHost && info.referrerHost !== "direct") parts.push(info.referrerHost);
+    if (parts.length) return parts.join(" · ");
+    return info.referrerHost === "direct" ? "직접 접속" : "알 수 없음";
+  }
+
+  function journeyEvidenceText(data) {
+    const session = (data && data.session) || {};
+    const evidence = session.evidence || {};
+    if (session.matchType === "confirmed") {
+      return `확정 — 가입 때 저장한 익명 세션 ${session.sessionId || "—"} · 이벤트 ${fmtCount(session.eventCount || 0)}건`;
+    }
+    if (session.matchType === "estimated") {
+      const diff = Number(evidence.diffSec) || 0;
+      const abs = Math.abs(diff);
+      const body = abs < 60 ? `${abs}초` : `${Math.floor(abs / 60)}분 ${abs % 60 ? `${abs % 60}초` : ""}`.trim();
+      const when = diff <= 0 ? `가입 ${body} 전` : `가입 ${body} 후`;
+      const windowInfo = evidence.window || {};
+      const span = windowInfo.beforeMinutes != null ? ` · 탐색 범위 가입 전 ${windowInfo.beforeMinutes}분 ~ 후 ${windowInfo.afterMinutes}분` : "";
+      return `추정(참고용) — 가장 가까운 가입 이벤트 ${evidence.eventName || "—"} · ${when} · 후보 세션 ${fmtCount(evidence.candidateSessionCount || 0)}개${span}`;
+    }
+    return "기록 없음 — 가입 세션 ID 가 없고, 가입 시각 전후 탐색 범위에 가입 이벤트가 있는 후보 세션도 없습니다.";
+  }
+
+  function renderUserJourney() {
+    const body = $("#uj-body");
+    const badge = $("#uj-match");
+    const title = $("#uj-title");
+    if (!body) return;
+    const j = state.journey;
+    if (title) title.textContent = j.email ? `🧭 ${j.email} 체류 동선` : "🧭 체류 동선";
+    if (j.loading) {
+      if (badge) { badge.textContent = "불러오는 중"; badge.className = "badge"; }
+      body.innerHTML = '<div class="uj-empty">복지모아 서버에서 방문 기록을 불러오는 중…</div>';
+      return;
+    }
+    if (j.error) {
+      if (badge) { badge.textContent = "오류"; badge.className = "badge done"; }
+      body.innerHTML = `<div class="uj-error">${esc(j.error)}</div>`;
+      return;
+    }
+    const data = j.data;
+    if (!data) { body.innerHTML = '<div class="uj-empty">표시할 기록이 없습니다.</div>'; return; }
+    const session = data.session || {};
+    const summary = data.summary || {};
+    const matchType = session.matchType || "none";
+    if (badge) {
+      badge.textContent = session.matchLabel || matchType;
+      badge.className = `badge ${JOURNEY_MATCH_BADGE[matchType] || ""}`;
+    }
+    const entry = summary.entry || {};
+    const device = summary.device || {};
+    const deviceLabel = `${JOURNEY_DEVICE_LABEL[device.deviceType] || device.deviceType || "기타"} · ${device.osName || "etc"}`;
+    const trigger = summary.signupTriggerPage
+      ? `${summary.signupTriggerPage}${summary.signupTriggerCompany ? ` (${summary.signupTriggerCompany})` : ""}`
+      : "—";
+    const triggerNote = summary.signupTriggerSource === "signup_modal_open"
+      ? "가입 모달을 연 화면"
+      : (summary.signupTriggerSource === "last_page_view" ? "가입 전 마지막 페이지" : "");
+    const stats = [
+      ["유입 경로", journeyEntryText(entry), entry.source === "user_row" ? "회원 줄의 가입 유입 정보" : (entry.source === "events" ? "첫 방문 기록 기준" : "기록 없음")],
+      ["기기", deviceLabel, summary.pageViewCount ? "첫 방문 기록 기준" : ""],
+      ["첫 관심 회사", summary.firstCompany || "—", summary.firstCompanyAt ? `${fmtDateTime(summary.firstCompanyAt)} 방문` : ""],
+      ["가입 계기 페이지", trigger, triggerNote],
+      ["총 체류시간", `${fmtCount(summary.totalDurationSec || 0)}초`, summary.totalDurationText || ""]
+    ];
+    const companies = Array.isArray(summary.companies) ? summary.companies : [];
+    const companyHtml = companies.length
+      ? `<div class="uj-companies">${companies.map((row) => `<span class="uj-chip">${esc(row.company)} · ${fmtCount(row.seconds)}초 · ${fmtCount(row.views)}회</span>`).join("")}</div>`
+      : "";
+    const notes = Array.isArray(data.notes) ? data.notes : [];
+    const notesHtml = notes.length
+      ? `<ul class="uj-notes">${notes.map((note) => `<li${matchType === "estimated" ? ' class="is-warn"' : ""}>${esc(note)}</li>`).join("")}</ul>`
+      : "";
+    const timeline = Array.isArray(data.timeline) ? data.timeline : [];
+    const rowsHtml = timeline.length
+      ? timeline.map((event) => {
+        const label = JOURNEY_EVENT_LABEL[event.event_type] || event.event_type || "이벤트";
+        const isSignup = event.event_type !== "page_view";
+        const company = event.company_name ? `<span class="uj-company">${esc(event.company_name)}</span>` : "";
+        const path = `<span class="uj-path">${esc(event.decoded_path || event.page_path || "")}</span>`;
+        const tab = event.tab_name ? esc(event.tab_name) : '<span class="muted">—</span>';
+        return `<tr>
+          <td class="uj-time" data-label="시각">${esc(fmtDateTime(event.created_at))}</td>
+          <td data-label="이벤트"><span class="uj-event${isSignup ? " is-signup" : ""}">${esc(label)}</span></td>
+          <td data-label="페이지"><span class="uj-page">${company}${path}</span></td>
+          <td data-label="탭">${tab}</td>
+          <td class="uj-num" data-label="체류">${fmtCount(event.duration_sec || 0)}초</td>
+        </tr>`;
+      }).join("")
+      : `<tr><td colspan="5"><div class="uj-empty">${matchType === "none"
+        ? "가입 전후 방문 기록이 없어 동선을 보여 줄 수 없습니다."
+        : "이 세션의 방문 기록이 남아 있지 않습니다."}</div></td></tr>`;
+    body.innerHTML = `
+      <p class="uj-sub">${esc(journeyEvidenceText(data))}</p>
+      <div class="uj-summary">${stats.map((item) => `<div class="uj-stat"><span>${esc(item[0])}</span><strong>${esc(item[1])}</strong>${item[2] ? `<em>${esc(item[2])}</em>` : ""}</div>`).join("")}</div>
+      ${companies.length ? `<div><p class="uj-sub">본 회사 ${fmtCount(companies.length)}곳 — 회사별 머문 시간</p>${companyHtml}</div>` : ""}
+      ${notesHtml}
+      <div class="uj-table-wrap">
+        <table class="uj-table">
+          <thead><tr><th>시각</th><th>이벤트</th><th>페이지 · 회사</th><th>탭</th><th class="uj-num">체류(초)</th></tr></thead>
+          <tbody>${rowsHtml}</tbody>
+        </table>
+      </div>`;
+  }
+
+  function closeUserJourney() {
+    const modal = $("#uj-modal");
+    if (modal) modal.hidden = true;
+    state.journey = { open: false, loading: false, error: "", data: null, userId: 0, email: "", requestId: (state.journey.requestId || 0) + 1 };
+  }
+
+  async function openUserJourney(userId, email) {
+    if (!userId) return;
+    const modal = $("#uj-modal");
+    if (!modal) return;
+    const requestId = (state.journey.requestId || 0) + 1;
+    state.journey = { open: true, loading: true, error: "", data: null, userId, email: email || "", requestId };
+    modal.hidden = false;
+    renderUserJourney();
+    const res = await apiRequest(`/api/admin/users/${userId}/journey`);
+    if (state.journey.requestId !== requestId) return;
+    if (!res.ok || !res.data) {
+      const status = res.status || 0;
+      state.journey.loading = false;
+      state.journey.error = status === 404 && /API/.test(String(res.error || ""))
+        ? "복지모아 서버에 체류 동선 기능이 아직 없습니다(v1.348.2 배포 뒤 다시 열어 주세요)."
+        : (res.error || `체류 동선을 불러오지 못했습니다 (HTTP ${status}).`);
+      renderUserJourney();
+      return;
+    }
+    state.journey.loading = false;
+    state.journey.data = res.data;
+    renderUserJourney();
   }
 
   function handlePeopleUsersChange(event) {
@@ -4607,7 +4781,7 @@
           <td class="num-cell">${peopleActivityCell(row)}</td>
           <td>${statusCell}${domainCell}</td>
           <td>${esc(fmtDateTime(row.createdAt))}</td>
-          <td class="row-actions"><button type="button" class="btn btn-sm btn-danger" data-delete-user="${id}" data-email="${esc(row.email)}" title="이 회원을 계정째 지웁니다(남긴 글·댓글은 작성자 표시만 비워집니다)">🗑️ 삭제</button></td>
+          <td class="row-actions"><button type="button" class="btn btn-sm btn-ghost" data-journey-user="${id}" data-email="${esc(row.email)}" title="가입 전후 이 브라우저(익명 세션)가 본 페이지·회사와 머문 시간을 봅니다">🧭 체류 동선</button><button type="button" class="btn btn-sm btn-danger" data-delete-user="${id}" data-email="${esc(row.email)}" title="이 회원을 계정째 지웁니다(남긴 글·댓글은 작성자 표시만 비워집니다)">🗑️ 삭제</button></td>
         </tr>`;
       }).join("")
       : `<tr><td colspan="12" class="muted small">${needle || typeFilter || schoolKey ? "조건에 맞는 가입자가 없습니다." : "아직 가입자가 없습니다."}</td></tr>`);

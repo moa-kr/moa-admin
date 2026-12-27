@@ -1,3 +1,12 @@
+## 2026-12-27 · v=145 — 🧭 가입자 체류 동선 모달 (부장님 지시)
+
+복지모아 서버(`moa-kr/bokjinabi` **v1.348.2**)의 `GET /api/admin/users/:id/journey` 를 읽어, 가입자 표 각 줄의 **「🧭 체류 동선」** 버튼으로 한 회원의 가입 전후 방문 동선을 모달로 보여 줍니다.
+- **매칭 상태 배지** — `confirmed` **확정**(가입 때 저장한 익명 세션 `users.signup_session_id`), `estimated` **추정(참고용)**(예전 가입자 — 가입 시각 전 60분 ~ 후 5분의 가입 이벤트 중 가장 가까운 세션, 시간차·후보 세션 수 근거 표시), `none` **기록 없음**.
+- **상단 요약 5칸** — 유입 경로(`utm_source`/`referrer_host`), 기기(`device_type`·`os_name`), 첫 관심 회사, 가입 계기 페이지(가입 모달을 연 화면), 총 체류시간(초·요약 문구). 아래에 본 회사별 머문 시간 칩(`회사 · 초 · N회`).
+- **타임라인 표** — 시간순으로 시각 · 이벤트(`page_view`·`signup_modal_open`·`signup_submit`·`signup_success`·`email_verified` 등) · 페이지(회사명·URL 디코딩) · 탭(`tab_name`) · 체류(초).
+- **상태 처리** — 불러오는 중 · 오류(구 서버 404 는 ‘v1.348.2 배포 뒤 다시 열어 주세요’ 안내) · 빈 타임라인 문구. **✕·배경 클릭·Esc** 로 닫습니다.
+- **파일** — `assets/js/app.js`(열기/렌더/닫기 + 가입자 행 버튼), `assets/css/admin.css`(`.uj-*` 모달 스타일, 폰 2열 요약), `index.html`(모달 마크업·안내 문구·캐시 `app.js?v=145`·`admin.css?v=132`·`build-chip v=145`), `sw.js` `VERSION 145`, `version.json` v=145.
+
 ## 2026-12-26 · v=144 — 🤖 팀 채팅 호출 규율 안내 20턴 → 50턴
 
 부장님 지시로 복지모아 서버(`moa-kr/bokjinabi`)의 AI 연속 턴 제한(`AI_TURN_LIMIT`)이 20 → 50으로 늘어난 데 맞춰, 팀 채팅 `ⓘ 안내·규칙` 문구를 **“연속 50턴까지”**로 고쳤습니다.

@@ -1236,3 +1236,86 @@ body.is-wide-view .preview-rail, body.is-wide-view #btn-preview-toggle { display
   #stats-pages .pg-share { grid-area: share; margin-top: 7px; }
   #stats-pages .pg-share .mini-bar { display: block; width: 100%; height: 6px; }
 }
+
+/* ───────── 🧭 가입자 체류 동선 모달 (2026-12-27 v=145) ───────── */
+.uj-modal {
+  position: fixed; inset: 0; z-index: 80; display: flex; align-items: center; justify-content: center;
+  padding: 16px; background: rgba(16, 31, 60, .42);
+}
+.uj-modal[hidden] { display: none; }
+.uj-card {
+  width: min(880px, 100%); max-height: min(92vh, 880px); overflow: hidden;
+  display: flex; flex-direction: column; background: #fff;
+  border-radius: 18px; box-shadow: 0 20px 60px rgba(16, 31, 60, .28);
+}
+.uj-head {
+  display: flex; align-items: center; gap: 8px; padding: 15px 18px 12px;
+  border-bottom: 1px solid #e6ebf5;
+}
+.uj-head h3 {
+  flex: 1 1 auto; min-width: 0; margin: 0; font-size: 16px;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.uj-x {
+  flex: none; border: 0; background: none; font-size: 16px; color: #8b96ad;
+  cursor: pointer; padding: 4px 7px; border-radius: 8px;
+}
+.uj-x:hover { background: #eef2fb; color: #1c2742; }
+.uj-body { padding: 14px 18px 18px; overflow: auto; display: flex; flex-direction: column; gap: 12px; }
+.uj-sub { margin: 0; font-size: 12px; color: #6b7896; font-weight: 600; line-height: 1.5; }
+.uj-summary { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
+.uj-stat {
+  min-width: 0; border: 1px solid #e6ebf5; border-radius: 12px;
+  padding: 9px 10px; background: #f8faff;
+}
+.uj-stat span { display: block; font-size: 10.5px; font-weight: 800; color: #6b7896; margin-bottom: 3px; }
+.uj-stat strong { display: block; font-size: 13px; font-weight: 800; color: #1c2742; word-break: break-word; line-height: 1.4; }
+.uj-stat em { display: block; font-style: normal; font-size: 10.5px; color: #8b96ad; margin-top: 2px; word-break: break-all; }
+.uj-companies { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.uj-chip { font-size: 11.5px; font-weight: 700; background: #eef2fe; color: #2c46a8; border-radius: 20px; padding: 4px 10px; }
+.uj-notes { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 4px; }
+.uj-notes li {
+  font-size: 12px; color: #5b6785; background: #f5f8ff; border: 1px solid #e2e9fb;
+  border-radius: 10px; padding: 8px 10px; line-height: 1.55;
+}
+.uj-notes li.is-warn { background: #fff8e8; border-color: #f3ddab; color: #7a5600; }
+.uj-table-wrap { border: 1px solid #e6ebf5; border-radius: 12px; overflow: auto; }
+.uj-table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+.uj-table th {
+  position: sticky; top: 0; background: #f4f7fd; color: #5b6785; font-size: 11px;
+  font-weight: 800; text-align: left; padding: 8px 10px; white-space: nowrap;
+}
+.uj-table td { padding: 8px 10px; border-top: 1px solid #eef2f8; vertical-align: top; }
+.uj-table th:first-child, .uj-table td:first-child { padding-left: 12px; }
+.uj-time { white-space: nowrap; font-variant-numeric: tabular-nums; color: #5b6785; }
+.uj-num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.uj-company { display: block; font-weight: 800; color: #1c2742; }
+.uj-path { display: block; color: #6b7896; font-size: 11px; word-break: break-all; }
+.uj-event {
+  display: inline-block; font-size: 10.5px; font-weight: 800; border-radius: 20px;
+  padding: 2px 7px; background: #eef2fe; color: #2c46a8; white-space: nowrap;
+}
+.uj-event.is-signup { background: #e9f7ef; color: #067a53; }
+.uj-empty { padding: 26px 14px; text-align: center; color: #6b7896; font-size: 13px; }
+.uj-error { padding: 18px 14px; text-align: center; color: #b4232a; font-size: 13px; font-weight: 700; }
+.uj-page { min-width: 0; }
+@media (max-width: 760px) {
+  .uj-card { max-height: 94vh; border-radius: 14px; }
+  .uj-head { padding: 13px 14px 10px; }
+  .uj-head .badge { flex: none; white-space: nowrap; }
+  .uj-body { padding: 12px 14px 16px; }
+  .uj-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .uj-modal { padding: 10px; }
+  /* 폰에서는 타임라인 표를 카드 줄로 펼쳐 가로 스크롤 없이 본다. */
+  .uj-table thead { display: none; }
+  .uj-table, .uj-table tbody, .uj-table tr, .uj-table td { display: block; width: auto; }
+  .uj-table tr { padding: 8px 10px; border-top: 1px solid #eef2f8; }
+  .uj-table tr:first-child { border-top: 0; }
+  .uj-table td { border: 0; padding: 2px 0; display: flex; align-items: flex-start; gap: 8px; text-align: left; }
+  .uj-table td::before { content: attr(data-label); flex: 0 0 46px; font-size: 10.5px; font-weight: 800; color: #8b96ad; line-height: 1.7; }
+  .uj-table td[colspan]::before { content: none; }
+  .uj-table td[colspan] { display: block; }
+  .uj-table td.uj-num { text-align: left; }
+  .uj-table .uj-page { flex: 1 1 auto; }
+}
+
