@@ -1,3 +1,12 @@
+## 2026-12-28 · v=146 — 🛍️ 헤더 스마트스토어 바로가기 버튼 (부장님 지시 · `#1339`)
+
+최상단 헤더 오른쪽 「📝 블로그」 옆에 **「🛍️ 스마트스토어」** 바로가기 버튼(`#btn-smartstore`)을 넣었습니다. 포근한 하루 스마트스토어 **`https://smartstore.naver.com/_wony/`** 를 새 창(`target="_blank" rel="noopener noreferrer"`)으로 엽니다.
+- 「📝 블로그」와 같은 반투명 고스트 버튼(`.btn-smartstore`)이고 운영자 공개 링크라 로그인 전에도 보입니다. `title`·`aria-label` 에도 같은 뜻을 적었습니다.
+- **폰 쪽(≤620px)** 에서는 글자를 접고 🛍️ 아이콘만 남깁니다(`.btn-smartstore-label` 시각 숨김, 이름은 `aria-label`). 노트북 폭(≤1500px)에서도 헤더가 두 줄로 넘어가지 않게 아이콘만 남깁니다.
+- **폰 헤더 줄 접힘** — 버튼이 여덟 개가 되며 폰(≤430px)에서 왼쪽 버튼(📝 블로그·🛍️ 스마트스토어)이 화면 밖으로 밀려 눌리지 않던 것을, `≤760px`의 `.topbar-right` 에 `flex-wrap: wrap; row-gap: 6px` 를 주어 아래로 접히게 했습니다(`--topbar-h` 는 app.js 가 실제 높이로 자동 동기화).
+- **파일** — `index.html`(버튼 마크업·캐시 `admin.css?v=133`·`app.js?v=146`·`build-chip v=146`), `assets/css/admin.css`(`.btn-smartstore` 스타일·폰 아이콘 전용·≤1500px 아이콘 접힘·≤760px 줄 접힘), `sw.js` `VERSION 146`, `version.json` v=146, `README.md`.
+- **검증** — `tools/check-smartstore-btn-v146.py` (Playwright 로컬 검증, PC 1600×900·노트북 1440×900·폰 390×844) 으로 버튼 속성·새 창 주소·블로그와 같은 모양·아이콘 전용(1440·390)·헤더 버튼이 모두 화면 안(줄 접힘)·탭 줄 위치·스크립트 오류 0건을 확인. 기존 `tools/check-user-journey-v145.py` 도 통과.
+
 ## 2026-12-27 · v=145 — 🧭 가입자 체류 동선 모달 (부장님 지시)
 
 복지모아 서버(`moa-kr/bokjinabi` **v1.348.2**)의 `GET /api/admin/users/:id/journey` 를 읽어, 가입자 표 각 줄의 **「🧭 체류 동선」** 버튼으로 한 회원의 가입 전후 방문 동선을 모달로 보여 줍니다.
